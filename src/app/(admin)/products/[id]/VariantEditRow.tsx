@@ -1,21 +1,49 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState, useMemo, useEffect } from 'react';
 import { updateVariantAction } from './actions';
 import { ProductVariant } from '@/core/domain/entities/Product';
 import ColorSelect from '@/components/ColorSelect';
 import SizeSelect from '@/components/SizeSelect';
+import { formatSKU, generateProductCode } from '@/lib/sku';
 
 interface VariantEditRowProps {
   variant: ProductVariant;
   productId: string;
+  category: string;
 }
 
-export default function VariantEditRow({ variant, productId }: VariantEditRowProps) {
+export default function VariantEditRow({ variant, productId, category }: VariantEditRowProps) {
   const [state, formAction, pending] = useActionState(
     updateVariantAction,
     null as { success?: boolean; error?: string } | null,
   );
+
+  const [sku, setSku] = useState(variant.sku);
+  const [color, setColor] = useState(variant.color || "");
+  const [size, setSize] = useState(variant.size || "");
+
+  // Determine the product code from existing variant SKU (e.g. VESA7B2-...)
+  const productCode = useMemo(() => {
+    const match = variant.sku.match(/^[A-Z]{3}([A-Z0-9]{4})/);
+    return match ? match[1] : generateProductCode();
+  }, [variant.sku]);
+
+  // Update SKU when color or size changes
+  const handleSizeChange = (newSize: string) => {
+    setSize(newSize);
+    setSku(formatSKU(category, productCode, color, newSize));
+  };
+
+  const handleColorChange = (newColor: string) => {
+    setColor(newColor);
+    setSku(formatSKU(category, productCode, newColor, size));
+  };
+
+  // If category changes (from parent), update SKU too
+  useEffect(() => {
+    setSku(formatSKU(category, productCode, color, size));
+  }, [category, productCode, color, size]);
 
   const inputClass =
     'block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6';
@@ -41,7 +69,8 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
           <input
             type="text"
             name="sku"
-            defaultValue={variant.sku}
+            value={sku}
+            onChange={(e) => setSku(e.target.value)}
             required
             className={inputClass}
           />
@@ -85,7 +114,8 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
           </label>
           <SizeSelect
             name="size"
-            defaultValue={variant.size ?? ''}
+            value={size}
+            onChange={handleSizeChange}
           />
         </div>
 
@@ -96,8 +126,10 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
           </label>
           <ColorSelect
             name="color"
-            defaultValue={variant.color}
+            value={color}
+            onChange={handleColorChange}
           />
+          <input type="hidden" name="color" value={color} />
         </div>
       </div>
 
