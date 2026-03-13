@@ -26,6 +26,7 @@ export default async function NewSalePage() {
           name: p.name,
           sku: v.sku,
           price: v.price,
+          compareAtPrice: v.compareAtPrice,
           size: v.size,
           color: v.color,
           stock: variantStock

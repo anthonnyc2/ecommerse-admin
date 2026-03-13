@@ -204,19 +204,6 @@ export default function NewProductForm() {
                     />
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Precio *
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      name="variant_price"
-                      required
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
-                    />
-                  </div>
-
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-neutral-700">
                       Talla
@@ -237,6 +224,35 @@ export default function NewProductForm() {
                       type="text"
                       name="variant_color"
                       placeholder="Ej. Rojo"
+                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="block text-xs font-medium text-neutral-700">
+                      Precio *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      name="variant_price"
+                      required
+                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className="block text-xs font-medium text-neutral-700">
+                      Precio Original (opcional)
+                      <span className="ml-1 font-normal text-neutral-400">
+                        — dejar vacío si no hay rebaja
+                      </span>
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      name="variant_compare_at_price"
+                      placeholder="Ej. 100.00"
                       className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
                     />
                   </div>

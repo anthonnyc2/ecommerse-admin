@@ -3,8 +3,34 @@ import { IProductRepository } from '@/core/domain/repositories/IProductRepositor
 import { Product, ProductWithDetails, ProductVariant, ProductImage } from '@/core/domain/entities/Product';
 import { DbProductWithRelations, DbVariant, DbImage } from './types';
 
+/** Shared helper: maps a DbVariant to the domain ProductVariant */
+function mapVariant(v: DbVariant): ProductVariant {
+  return {
+    id: v.id,
+    productId: v.product_id,
+    sku: v.sku,
+    price: v.price,
+    compareAtPrice: v.compare_at_price,
+    color: v.color,
+    size: v.size,
+    createdAt: v.created_at,
+    updatedAt: v.updated_at,
+  };
+}
+
+/** Shared helper: maps a DbImage to the domain ProductImage */
+function mapImage(img: DbImage): ProductImage {
+  return {
+    id: img.id,
+    productId: img.product_id,
+    url: img.url,
+    position: img.position,
+    createdAt: img.created_at,
+  };
+}
+
 export class SupabaseProductRepository implements IProductRepository {
-  
+
   async getAllProducts(): Promise<ProductWithDetails[]> {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -18,7 +44,6 @@ export class SupabaseProductRepository implements IProductRepository {
 
     if (error) throw new Error(error.message);
 
-    // Map the database response to the domain entity
     return (data as unknown as DbProductWithRelations[]).map((item) => ({
       id: item.id,
       name: item.name,
@@ -29,23 +54,8 @@ export class SupabaseProductRepository implements IProductRepository {
       active: item.active,
       createdAt: item.created_at,
       updatedAt: item.updated_at,
-      variants: item.product_variants.map((v) => ({
-        id: v.id,
-        productId: v.product_id,
-        sku: v.sku,
-        price: v.price,
-        color: v.color,
-        size: v.size,
-        createdAt: v.created_at,
-        updatedAt: v.updated_at,
-      })),
-      images: item.product_images.map((img) => ({
-        id: img.id,
-        productId: img.product_id,
-        url: img.url,
-        position: img.position,
-        createdAt: img.created_at,
-      }))
+      variants: item.product_variants.map(mapVariant),
+      images: item.product_images.map(mapImage),
     }));
   }
 
@@ -62,7 +72,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // Not found
+      if (error.code === 'PGRST116') return null;
       throw new Error(error.message);
     }
 
@@ -78,23 +88,8 @@ export class SupabaseProductRepository implements IProductRepository {
       active: typedData.active,
       createdAt: typedData.created_at,
       updatedAt: typedData.updated_at,
-      variants: typedData.product_variants.map((v) => ({
-        id: v.id,
-        productId: v.product_id,
-        sku: v.sku,
-        price: v.price,
-        color: v.color,
-        size: v.size,
-        createdAt: v.created_at,
-        updatedAt: v.updated_at,
-      })),
-      images: typedData.product_images.map((img) => ({
-        id: img.id,
-        productId: img.product_id,
-        url: img.url,
-        position: img.position,
-        createdAt: img.created_at,
-      }))
+      variants: typedData.product_variants.map(mapVariant),
+      images: typedData.product_images.map(mapImage),
     };
   }
 
@@ -111,7 +106,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // Not found
+      if (error.code === 'PGRST116') return null;
       throw new Error(error.message);
     }
 
@@ -127,27 +122,12 @@ export class SupabaseProductRepository implements IProductRepository {
       active: typedData.active,
       createdAt: typedData.created_at,
       updatedAt: typedData.updated_at,
-      variants: typedData.product_variants.map((v) => ({
-        id: v.id,
-        productId: v.product_id,
-        sku: v.sku,
-        price: v.price,
-        color: v.color,
-        size: v.size,
-        createdAt: v.created_at,
-        updatedAt: v.updated_at,
-      })),
-      images: typedData.product_images.map((img) => ({
-        id: img.id,
-        productId: img.product_id,
-        url: img.url,
-        position: img.position,
-        createdAt: img.created_at,
-      }))
+      variants: typedData.product_variants.map(mapVariant),
+      images: typedData.product_images.map(mapImage),
     };
   }
 
-  async createProduct(productData: Omit<Product, "id" | "createdAt" | "updatedAt">): Promise<Product> {
+  async createProduct(productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product> {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from('products')
@@ -157,7 +137,7 @@ export class SupabaseProductRepository implements IProductRepository {
         description: productData.description,
         category: productData.category,
         brand: productData.brand,
-        active: productData.active
+        active: productData.active,
       }])
       .select()
       .single();
@@ -180,14 +160,14 @@ export class SupabaseProductRepository implements IProductRepository {
   async createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]> {
     if (variants.length === 0) return [];
     const supabase = await createClient();
-    
-    // Convert camelCase domain model to snake_case db model
+
     const dbVariants = variants.map(v => ({
       product_id: v.productId,
       sku: v.sku,
       price: v.price,
+      compare_at_price: v.compareAtPrice ?? null,
       color: v.color,
-      size: v.size
+      size: v.size,
     }));
 
     const { data, error } = await supabase
@@ -197,16 +177,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
     if (error) throw new Error(error.message);
 
-    return (data as DbVariant[]).map((v) => ({
-      id: v.id,
-      productId: v.product_id,
-      sku: v.sku,
-      price: v.price,
-      color: v.color,
-      size: v.size,
-      createdAt: v.created_at,
-      updatedAt: v.updated_at,
-    }));
+    return (data as DbVariant[]).map(mapVariant);
   }
 
   async createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]> {
@@ -216,7 +187,7 @@ export class SupabaseProductRepository implements IProductRepository {
     const dbImages = images.map(img => ({
       product_id: img.productId,
       url: img.url,
-      position: img.position
+      position: img.position,
     }));
 
     const { data, error } = await supabase
@@ -226,13 +197,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
     if (error) throw new Error(error.message);
 
-    return (data as DbImage[]).map((img) => ({
-      id: img.id,
-      productId: img.product_id,
-      url: img.url,
-      position: img.position,
-      createdAt: img.created_at,
-    }));
+    return (data as DbImage[]).map(mapImage);
   }
 
   async updateProduct(id: string, productData: Partial<Product>): Promise<Product> {
@@ -246,7 +211,7 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(productData.category !== undefined && { category: productData.category }),
         ...(productData.brand !== undefined && { brand: productData.brand }),
         ...(productData.active !== undefined && { active: productData.active }),
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .select()
@@ -265,6 +230,28 @@ export class SupabaseProductRepository implements IProductRepository {
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
+  }
+
+  async updateVariant(
+    id: string,
+    data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>
+  ): Promise<ProductVariant> {
+    const supabase = await createClient();
+    const { data: updated, error } = await supabase
+      .from('product_variants')
+      .update({
+        ...(data.sku !== undefined && { sku: data.sku }),
+        ...(data.price !== undefined && { price: data.price }),
+        ...(data.compareAtPrice !== undefined && { compare_at_price: data.compareAtPrice }),
+        ...(data.color !== undefined && { color: data.color }),
+        ...(data.size !== undefined && { size: data.size }),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return mapVariant(updated as DbVariant);
   }
 
   async deleteProduct(id: string): Promise<boolean> {

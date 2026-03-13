@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import { updateProductAction } from './actions';
 import Link from 'next/link';
 import { ProductWithDetails } from '@/core/domain/entities/Product';
+import VariantEditRow from './VariantEditRow';
 
 interface ProductEditClientProps {
   product: ProductWithDetails;
@@ -23,6 +24,7 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
         </div>
       </div>
 
+      {/* ── Section 1: Product details ── */}
       <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200">
         <form action={formAction} className="space-y-6">
           <input type="hidden" name="id" value={product.id} />
@@ -125,13 +127,6 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
             </div>
           </div>
 
-          <div className="border-t border-neutral-900/10 pt-6 mt-6">
-            <h3 className="text-sm font-medium text-neutral-900 mb-2">Nota sobre Variantes e Imágenes</h3>
-            <p className="text-xs text-neutral-500">
-              Actualmente la edición de variantes e imágenes se maneja desde bases de datos. La interfaz visual para editar variantes individualmente o reordenar imágenes se añadirá próximamente.
-            </p>
-          </div>
-
           <div className="flex items-center justify-end gap-x-6 border-t border-neutral-900/10 pt-6">
             <Link href="/products" className="text-sm font-semibold leading-6 text-neutral-900">
               Cancelar
@@ -145,6 +140,24 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* ── Section 2: Variant editor ── */}
+      <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200">
+        <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-1">Variantes</h2>
+        <p className="text-xs text-neutral-500 mb-4">
+          Cada fila se guarda de forma independiente. Deja &quot;Precio Original&quot; vacío si no hay rebaja activa.
+        </p>
+
+        {product.variants.length === 0 ? (
+          <p className="text-sm text-neutral-500">No hay variantes registradas para este producto.</p>
+        ) : (
+          <div className="space-y-3">
+            {product.variants.map((v) => (
+              <VariantEditRow key={v.id} variant={v} productId={product.id} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

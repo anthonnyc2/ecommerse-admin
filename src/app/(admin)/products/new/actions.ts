@@ -16,12 +16,14 @@ export async function createProductAction(prevState: unknown, formData: FormData
     // Parse dynamic variants
     const skus = formData.getAll('variant_sku') as string[];
     const prices = formData.getAll('variant_price') as string[];
+    const compareAtPrices = formData.getAll('variant_compare_at_price') as string[];
     const sizes = formData.getAll('variant_size') as string[];
     const colors = formData.getAll('variant_color') as string[];
 
     const variants = skus.map((sku, index) => ({
       sku,
       price: Number(prices[index]),
+      compareAtPrice: compareAtPrices[index] ? Number(compareAtPrices[index]) : null,
       size: sizes[index] || null,
       color: colors[index] || null,
     }));

@@ -8,5 +8,6 @@ export interface IProductRepository {
   createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]>;
   createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product>;
+  updateVariant(id: string, data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>): Promise<ProductVariant>;
   deleteProduct(id: string): Promise<boolean>;
 }

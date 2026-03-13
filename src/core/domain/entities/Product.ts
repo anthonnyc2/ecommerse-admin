@@ -15,6 +15,7 @@ export interface ProductVariant {
   productId: string; // UUID
   sku: string;
   price: number;
+  compareAtPrice: number | null; // If set and > price, the variant is on sale
   color: string | null;
   size: string | null;
   createdAt?: string;

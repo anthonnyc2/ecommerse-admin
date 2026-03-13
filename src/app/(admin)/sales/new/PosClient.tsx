@@ -12,6 +12,7 @@ interface PosClientProps {
     name: string;
     sku: string;
     price: number;
+    compareAtPrice: number | null;
     size: string | null;
     color: string | null;
     stock: number;
@@ -121,7 +122,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                 <option value="">Buscar por producto o SKU...</option>
                 {availableVariants.map(v => (
                   <option key={v.variantId} value={v.variantId}>
-                    {v.sku} - {v.name} {v.color ? `(${v.color})` : ''} {v.size ? `[${v.size}]` : ''} - Bs. {v.price.toFixed(2)} | (Disp: {v.stock})
+                    {v.sku} - {v.name} {v.color ? `(${v.color})` : ''} {v.size ? `[${v.size}]` : ''} - Bs. {v.price.toFixed(2)}{v.compareAtPrice ? ` (antes Bs. ${v.compareAtPrice.toFixed(2)})` : ''} | (Disp: {v.stock})
                   </option>
                 ))}
               </select>

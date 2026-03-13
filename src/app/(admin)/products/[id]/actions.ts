@@ -14,9 +14,6 @@ export async function updateProductAction(prevState: unknown, formData: FormData
     const brand = formData.get('brand') as string;
     const active = formData.get('active') === 'true';
 
-    // Currently variants & images are omitted for simplicity in update, we'll only update base details.
-    
-    // Slug generation (basic example)
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
     const repository = new SupabaseProductRepository();
@@ -31,3 +28,42 @@ export async function updateProductAction(prevState: unknown, formData: FormData
   revalidatePath('/products');
   redirect('/products');
 }
+
+export async function updateVariantAction(prevState: unknown, formData: FormData) {
+  try {
+    const variantId = formData.get('variantId') as string;
+    const productId = formData.get('productId') as string;
+    const sku = formData.get('sku') as string;
+    const priceStr = formData.get('price') as string;
+    const compareAtPriceStr = formData.get('compareAtPrice') as string;
+    const color = formData.get('color') as string;
+    const size = formData.get('size') as string;
+
+    if (!variantId) throw new Error('ID de variante requerido');
+    if (!sku) throw new Error('El SKU es requerido');
+    if (!priceStr || Number(priceStr) <= 0) throw new Error('El precio debe ser mayor a 0');
+
+    const price = Number(priceStr);
+    const compareAtPrice = compareAtPriceStr ? Number(compareAtPriceStr) : null;
+
+    if (compareAtPrice !== null && compareAtPrice <= price) {
+      throw new Error('El precio original debe ser mayor al precio actual');
+    }
+
+    const repository = new SupabaseProductRepository();
+    await repository.updateVariant(variantId, {
+      sku,
+      price,
+      compareAtPrice,
+      color: color || null,
+      size: size || null,
+    });
+
+    revalidatePath(`/products/${productId}`);
+    return { success: true };
+  } catch (error: unknown) {
+    const err = error as Error;
+    return { error: err.message };
+  }
+}
+

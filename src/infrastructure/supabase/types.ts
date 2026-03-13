@@ -15,6 +15,7 @@ export interface DbVariant {
   product_id: string;
   sku: string;
   price: number;
+  compare_at_price: number | null;
   color: string | null;
   size: string | null;
   created_at: string;
