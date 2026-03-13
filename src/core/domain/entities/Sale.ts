@@ -20,6 +20,8 @@ export interface Sale {
   id: string; // UUID
   customerId?: string | null;
   total: number;
+  discount?: number;
+  shipping?: number;
   status?: string; // 'COMPLETED' | 'CANCELLED'
   createdAt?: string;
 }

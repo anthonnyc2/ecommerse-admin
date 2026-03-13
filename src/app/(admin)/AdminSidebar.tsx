@@ -35,7 +35,9 @@ function SidebarContent({
   return (
     <>
       <div className="h-16 flex items-center px-6 border-b border-neutral-200 shrink-0">
-        <span className="font-bold text-lg tracking-tight">Raquel Admin</span>
+        <Link href="/dashboard" className="font-bold text-lg tracking-tight hover:text-neutral-600 transition-colors">
+          Raquel Admin
+        </Link>
       </div>
 
       <nav className="flex-1 px-4 py-6 space-y-1">
@@ -81,7 +83,9 @@ export default function AdminSidebar() {
 
       {/* Mobile Top Bar */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-white border-b border-neutral-200 flex items-center justify-between px-4">
-        <span className="font-bold text-lg tracking-tight">Raquel Admin</span>
+        <Link href="/dashboard" className="font-bold text-lg tracking-tight hover:text-neutral-600 transition-colors">
+          Raquel Admin
+        </Link>
         <button
           onClick={() => setIsOpen((prev) => !prev)}
           className="p-2 rounded-md text-neutral-600 hover:bg-neutral-100 transition-colors"

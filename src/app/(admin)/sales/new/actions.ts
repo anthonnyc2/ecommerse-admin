@@ -10,6 +10,8 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
   try {
     const customerId = formData.get('customerId') as string | null;
     const itemsJson = formData.get('items') as string;
+    const discountStr = formData.get('discount') as string | null;
+    const shippingStr = formData.get('shipping') as string | null;
     
     if (!itemsJson) throw new Error('No items provided');
     
@@ -17,14 +19,23 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     
     if (items.length === 0) throw new Error('Sale must contain at least one item');
 
-    const total = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+    const discount = discountStr ? parseFloat(discountStr) : 0;
+    const shipping = shippingStr ? parseFloat(shippingStr) : 0;
+
+    const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+    
+    if (discount > subtotal) {
+      throw new Error('El descuento no puede superar el subtotal de los productos.');
+    }
+
+    const total = subtotal - discount + shipping;
 
     const repository = new SupabaseSaleRepository();
     const inventoryRepo = new SupabaseInventoryRepository();
     const useCase = new RegisterSale(repository, inventoryRepo);
 
     await useCase.execute(
-      { customerId: customerId || null, total }, 
+      { customerId: customerId || null, total, discount, shipping }, 
       items
     );
 

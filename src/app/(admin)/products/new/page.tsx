@@ -210,7 +210,7 @@ export default function NewProductForm() {
                     </label>
                     <input
                       type="number"
-                      step="0.01"
+                      min={1}
                       name="variant_price"
                       required
                       className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"

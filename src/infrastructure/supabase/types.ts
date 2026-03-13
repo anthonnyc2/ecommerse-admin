@@ -66,6 +66,8 @@ export interface DbSale {
   id: string;
   customer_id: string | null;
   total: number;
+  discount: number;
+  shipping: number;
   status: string;
   created_at: string;
 }

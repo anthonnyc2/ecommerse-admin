@@ -122,9 +122,9 @@ export default async function SaleReceiptPage({
                     <p className="font-medium text-neutral-900">{desc}</p>
                     <p className="text-xs text-neutral-500 font-mono">SKU: {sku}</p>
                   </td>
-                  <td className="py-3 text-right align-top">${Number(item.price).toFixed(2)}</td>
+                  <td className="py-3 text-right align-top">Bs. {Number(item.price).toFixed(2)}</td>
                   <td className="py-3 text-right align-top font-medium text-neutral-900">
-                    ${(item.quantity * item.price).toFixed(2)}
+                    Bs. {(item.quantity * item.price).toFixed(2)}
                   </td>
                 </tr>
               );
@@ -137,15 +137,28 @@ export default async function SaleReceiptPage({
           <div className="w-full sm:w-1/2 space-y-3">
             <div className="flex justify-between text-sm">
               <span className="text-neutral-500">Subtotal</span>
-              <span className="font-medium text-neutral-900">${Number(sale.total).toFixed(2)}</span>
+              <span className="font-medium text-neutral-900">
+                Bs. {sale.items.reduce((acc, item) => acc + (item.quantity * item.price), 0).toFixed(2)}
+              </span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-neutral-500">Impuestos (0%)</span>
-              <span className="font-medium text-neutral-900">$0.00</span>
-            </div>
+            
+            {Number(sale.discount) > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">Descuento</span>
+                <span className="font-medium text-red-600">-Bs. {Number(sale.discount).toFixed(2)}</span>
+              </div>
+            )}
+            
+            {Number(sale.shipping) > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-neutral-500">Costo de Envío</span>
+                <span className="font-medium text-neutral-900">Bs. {Number(sale.shipping).toFixed(2)}</span>
+              </div>
+            )}
+
             <div className="flex justify-between border-t border-neutral-200 pt-3">
               <span className="text-lg font-bold text-neutral-900">Total</span>
-              <span className="text-xl font-bold text-neutral-900">${Number(sale.total).toFixed(2)}</span>
+              <span className="text-xl font-bold text-neutral-900">Bs. {Number(sale.total).toFixed(2)}</span>
             </div>
           </div>
         </div>

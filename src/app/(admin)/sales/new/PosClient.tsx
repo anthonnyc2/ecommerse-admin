@@ -32,6 +32,8 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
   
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState('');
+  const [discount, setDiscount] = useState<number>(0);
+  const [shipping, setShipping] = useState<number>(0);
 
   const handleAddToCart = () => {
     if (!selectedVariantId) return;
@@ -77,9 +79,13 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
     setCart(prev => prev.filter(item => item.variantId !== variantId));
   };
 
-  const total = useMemo(() => {
+  const subtotal = useMemo(() => {
     return cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   }, [cart]);
+
+  const total = useMemo(() => {
+    return subtotal - discount + shipping;
+  }, [subtotal, discount, shipping]);
 
   // Transform cart to submit format
   const cartForSubmit = cart.map(item => ({
@@ -115,7 +121,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                 <option value="">Buscar por producto o SKU...</option>
                 {availableVariants.map(v => (
                   <option key={v.variantId} value={v.variantId}>
-                    {v.sku} - {v.name} {v.color ? `(${v.color})` : ''} {v.size ? `[${v.size}]` : ''} - ${v.price.toFixed(2)} | (Disp: {v.stock})
+                    {v.sku} - {v.name} {v.color ? `(${v.color})` : ''} {v.size ? `[${v.size}]` : ''} - Bs. {v.price.toFixed(2)} | (Disp: {v.stock})
                   </option>
                 ))}
               </select>
@@ -145,7 +151,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                   <li key={item.variantId} className="py-4 flex items-center justify-between">
                     <div className="flex flex-col">
                       <span className="font-medium text-neutral-900">{item.name}</span>
-                      <span className="text-xs text-neutral-500">SKU: {item.sku} | Unitario: ${item.price.toFixed(2)}</span>
+                      <span className="text-xs text-neutral-500">SKU: {item.sku} | Unitario: Bs. {item.price.toFixed(2)}</span>
                     </div>
                     
                     <div className="flex items-center gap-6">
@@ -156,7 +162,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                       </div>
                       
                       <div className="w-20 text-right font-medium text-neutral-900">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        Bs. {(item.price * item.quantity).toFixed(2)}
                       </div>
                       
                       <button type="button" onClick={() => removeItem(item.variantId)} className="text-red-500 hover:text-red-700 p-1">
@@ -206,15 +212,49 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
               <div className="border-t border-neutral-200 pt-4 space-y-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-neutral-500">Subtotal</span>
-                  <span className="font-medium text-neutral-900">${total.toFixed(2)}</span>
+                  <span className="font-medium text-neutral-900">Bs. {subtotal.toFixed(2)}</span>
                 </div>
+                
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-neutral-500">Impuestos (Incluidos)</span>
-                  <span className="font-medium text-neutral-900">$0.00</span>
+                  <label htmlFor="discount" className="text-neutral-500">Descuento (Bs.)</label>
+                  <div className="flex flex-col items-end gap-1">
+                    <input
+                      type="number"
+                      id="discount"
+                      name="discount"
+                      min="0"
+                      step="0.01"
+                      value={discount || ''}
+                      onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
+                      className={`w-24 rounded-md border-0 py-1 px-2 text-right shadow-sm ring-1 ring-inset focus:ring-2 sm:text-sm ${
+                        discount > subtotal ? 'text-red-900 ring-red-300 focus:ring-red-500 bg-red-50' : 'text-neutral-900 ring-neutral-300 focus:ring-black'
+                      }`}
+                      placeholder="0.00"
+                    />
+                    {discount > subtotal && (
+                      <span className="text-xs text-red-500">Excede el subtotal</span>
+                    )}
+                  </div>
                 </div>
+
+                <div className="flex items-center justify-between text-sm">
+                  <label htmlFor="shipping" className="text-neutral-500">Costo de Envío (Bs.)</label>
+                  <input
+                    type="number"
+                    id="shipping"
+                    name="shipping"
+                    min="0"
+                    step="0.01"
+                    value={shipping || ''}
+                    onChange={(e) => setShipping(parseFloat(e.target.value) || 0)}
+                    className="w-24 rounded-md border-0 py-1 px-2 text-right text-neutral-900 ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-black sm:text-sm"
+                    placeholder="0.00"
+                  />
+                </div>
+
                 <div className="flex items-center justify-between border-t border-neutral-200 pt-4">
                   <span className="text-base font-semibold text-neutral-900">Total</span>
-                  <span className="text-2xl font-bold text-neutral-900">${total.toFixed(2)}</span>
+                  <span className="text-2xl font-bold text-neutral-900">Bs. {total.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -222,7 +262,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
             <div className="mt-8 pt-6 border-t border-neutral-200">
               <button
                 type="submit"
-                disabled={pending || cart.length === 0}
+                disabled={pending || cart.length === 0 || discount > subtotal}
                 className="w-full rounded-md bg-black px-3 py-3 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {pending ? 'Procesando...' : 'Cobrar e Imprimir'}
