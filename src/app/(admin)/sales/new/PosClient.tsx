@@ -3,7 +3,7 @@
 import { useState, useActionState, useMemo } from "react";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
-import { SALE_TAGS } from "@/lib/sales-constants";
+import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
 
 interface PosClientProps {
   customers: { id: string; name: string }[];
@@ -43,6 +43,7 @@ export default function PosClient({
   const [discount, setDiscount] = useState<number>(0);
   const [shipping, setShipping] = useState<number>(0);
   const [tags, setTags] = useState<string[]>([SALE_TAGS[0]]); // Default tag ('En Tienda')
+  const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]); // Default ('Efectivo')
 
   const toggleTag = (tag: string) => {
     setTags((prev) =>
@@ -277,6 +278,9 @@ export default function PosClient({
             {/* Hidden field for tags */}
             <input type="hidden" name="tags" value={JSON.stringify(tags)} />
 
+            {/* Hidden field for payment method */}
+            <input type="hidden" name="paymentMethod" value={paymentMethod} />
+
             <div className="space-y-6">
               {state?.error && (
                 <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
@@ -304,6 +308,29 @@ export default function PosClient({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              {/* Payment Method Selector */}
+              <div>
+                <label className="block text-sm font-medium leading-6 text-neutral-900 mb-2">
+                  Método de Pago <span className="text-red-500">*</span>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {PAYMENT_METHODS.map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPaymentMethod(method)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        paymentMethod === method
+                          ? "bg-black text-white border-black"
+                          : "bg-white text-neutral-600 border-neutral-300 hover:border-black"
+                      }`}
+                    >
+                      {method}
+                    </button>
+                  ))}
                 </div>
               </div>
 

@@ -72,6 +72,7 @@ export interface DbSale {
   shipping: number;
   status: string;
   tags: string[];
+  payment_method: string;
   note: string | null;
   created_at: string;
 }

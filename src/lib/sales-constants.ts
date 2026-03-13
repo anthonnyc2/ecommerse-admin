@@ -19,3 +19,13 @@ export const SALE_TAGS = [
 ] as const;
 
 export type SaleTag = (typeof SALE_TAGS)[number];
+
+export const PAYMENT_METHODS = [
+  "Efectivo",
+  "QR",
+  "Transferencia",
+  "Tarjeta",
+  "Otro",
+] as const;
+
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

@@ -24,6 +24,7 @@ export interface Sale {
   shipping?: number;
   status?: string; // 'COMPLETED' | 'CANCELLED'
   tags: string[];
+  paymentMethod: string;
   note?: string | null;
   createdAt?: string;
 }

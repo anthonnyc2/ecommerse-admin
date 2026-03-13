@@ -115,6 +115,12 @@ export default async function SaleReceiptPage({
                   </div>
                 </div>
               )}
+
+              {/* Payment Method */}
+              <div>
+                <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">Método de Pago</p>
+                <p className="text-sm font-medium text-neutral-900">{sale.paymentMethod || 'No especificado'}</p>
+              </div>
               
               {/* Note */}
               {sale.note && (

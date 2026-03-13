@@ -8,7 +8,7 @@ export class RegisterSale {
   ) {}
 
   async execute(
-    saleData: { customerId?: string | null, total: number, discount?: number, shipping?: number, tags: string[], note?: string | null },
+    saleData: { customerId?: string | null, total: number, discount?: number, shipping?: number, tags: string[], paymentMethod: string, note?: string | null },
     items: { variantId: string, quantity: number, price: number }[]
   ) {
     if (items.length === 0) throw new Error("A sale must contain at least one item");

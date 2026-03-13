@@ -13,6 +13,7 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const discountStr = formData.get('discount') as string | null;
     const shippingStr = formData.get('shipping') as string | null;
     const tagsJson = formData.get('tags') as string | null;
+    const paymentMethod = formData.get('paymentMethod') as string || 'Otro';
     const note = formData.get('note') as string | null;
     
     if (!itemsJson) throw new Error('No items provided');
@@ -38,7 +39,7 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const useCase = new RegisterSale(repository, inventoryRepo);
 
     await useCase.execute(
-      { customerId: customerId || null, total, discount, shipping, tags, note }, 
+      { customerId: customerId || null, total, discount, shipping, tags, paymentMethod, note }, 
       items
     );
 

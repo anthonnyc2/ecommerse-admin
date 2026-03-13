@@ -26,6 +26,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       shipping: item.shipping,
       status: item.status,
       tags: item.tags || [],
+      paymentMethod: item.payment_method || 'Otro',
       note: item.note,
       createdAt: item.created_at,
       customer: item.customers ? {
@@ -73,6 +74,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       shipping: typedData.shipping,
       status: typedData.status,
       tags: typedData.tags || [],
+      paymentMethod: typedData.payment_method || 'Otro',
       note: typedData.note,
       createdAt: typedData.created_at,
       customer: typedData.customers ? {
@@ -105,6 +107,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         discount: saleData.discount || 0,
         shipping: saleData.shipping || 0,
         tags: saleData.tags || [],
+        payment_method: saleData.paymentMethod,
         note: saleData.note || null
       })
       .select()
