@@ -84,17 +84,53 @@ export default async function SaleReceiptPage({
         </div>
 
         {/* Customer Info */}
-        <div className="mb-8">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">Cliente</h3>
-          {sale.customer ? (
-            <div className="text-sm">
-              <p className="font-medium text-neutral-900">{sale.customer.name}</p>
-              {sale.customer.email && <p className="text-neutral-500">{sale.customer.email}</p>}
-              {sale.customer.phone && <p className="text-neutral-500">{sale.customer.phone}</p>}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">Cliente</h3>
+            {sale.customer ? (
+              <div className="text-sm">
+                <p className="font-medium text-neutral-900">{sale.customer.name}</p>
+                {sale.customer.email && <p className="text-neutral-500">{sale.customer.email}</p>}
+                {sale.customer.phone && <p className="text-neutral-500">{sale.customer.phone}</p>}
+              </div>
+            ) : (
+              <p className="text-sm italic text-neutral-400">Consumidor Final (Anónimo)</p>
+            )}
+          </div>
+
+          {/* Internal Information (Tags & Notes) */}
+          <div className="print:hidden border-l border-neutral-100 pl-8">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">Información Interna</h3>
+            <div className="space-y-4">
+              {/* Tags */}
+              {sale.tags && sale.tags.length > 0 && (
+                <div>
+                  <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">Categorías</p>
+                  <div className="flex flex-wrap gap-1">
+                    {sale.tags.map(tag => (
+                      <span key={tag} className="inline-flex items-center rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {/* Note */}
+              {sale.note && (
+                <div>
+                  <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">Notas</p>
+                  <p className="text-sm text-neutral-700 whitespace-pre-wrap bg-neutral-50 p-2 rounded border border-neutral-100 italic">
+                    &ldquo;{sale.note}&rdquo;
+                  </p>
+                </div>
+              )}
+
+              {(!sale.tags || sale.tags.length === 0) && !sale.note && (
+                <p className="text-xs italic text-neutral-400 italic">Sin etiquetas ni notas adicionales.</p>
+              )}
             </div>
-          ) : (
-            <p className="text-sm italic text-neutral-400">Consumidor Final (Anónimo)</p>
-          )}
+          </div>
         </div>
 
         {/* Items Table */}

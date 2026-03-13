@@ -12,6 +12,8 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const itemsJson = formData.get('items') as string;
     const discountStr = formData.get('discount') as string | null;
     const shippingStr = formData.get('shipping') as string | null;
+    const tagsJson = formData.get('tags') as string | null;
+    const note = formData.get('note') as string | null;
     
     if (!itemsJson) throw new Error('No items provided');
     
@@ -21,6 +23,7 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
 
     const discount = discountStr ? parseFloat(discountStr) : 0;
     const shipping = shippingStr ? parseFloat(shippingStr) : 0;
+    const tags = tagsJson ? JSON.parse(tagsJson) as string[] : [];
 
     const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
     
@@ -35,7 +38,7 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const useCase = new RegisterSale(repository, inventoryRepo);
 
     await useCase.execute(
-      { customerId: customerId || null, total, discount, shipping }, 
+      { customerId: customerId || null, total, discount, shipping, tags, note }, 
       items
     );
 

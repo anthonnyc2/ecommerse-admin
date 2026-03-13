@@ -71,6 +71,8 @@ export interface DbSale {
   discount: number;
   shipping: number;
   status: string;
+  tags: string[];
+  note: string | null;
   created_at: string;
 }
 

@@ -23,6 +23,8 @@ export interface Sale {
   discount?: number;
   shipping?: number;
   status?: string; // 'COMPLETED' | 'CANCELLED'
+  tags: string[];
+  note?: string | null;
   createdAt?: string;
 }
 
