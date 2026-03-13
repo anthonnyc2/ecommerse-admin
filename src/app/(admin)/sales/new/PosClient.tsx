@@ -4,6 +4,7 @@ import { useState, useActionState, useMemo } from "react";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 interface PosClientProps {
   customers: { id: string; name: string }[];
@@ -126,6 +127,12 @@ export default function PosClient({
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      <Breadcrumbs
+        items={[
+          { label: "Ventas", href: "/sales" },
+          { label: "Punto de Venta" },
+        ]}
+      />
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">

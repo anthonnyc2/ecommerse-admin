@@ -23,6 +23,8 @@ El esquema en PostgreSQL incluye las tablas:
 
 ### Columnas Especiales
 - `sales.status`: `'COMPLETED'` (default) | `'CANCELLED'`
+- `sales.payment_status`: `'PAID'` | `'PARTIAL'` | `'PENDING'` (Manejo de ventas a crédito/abonos)
+- `customers.phone`: Campo **ÚNICO y OBLIGATORIO** para identificación de clientes.
 - `customers.note`: Campo de texto libre para notas internas de referencia
 
 ### Triggers & Funciones Activos
@@ -50,12 +52,14 @@ El esquema en PostgreSQL incluye las tablas:
 ### 5. Ventas & POS (`/sales`)
 - Listado con columna de **Estado** (badge verde/rojo) y **Tabs de filtro** (Todas / Completadas / Canceladas).
 - **Nueva Venta** (`/sales/new`): POS interactivo con selector de productos/variantes, carrito y asignación de cliente. Valida stock en frontend y backend.
-- **Recibo de Venta** (`/sales/[id]`): Vista detallada del recibo con datos del cliente, ítems (con nombre de producto cruzado), subtotales y total.
-  - Botón **"Cancelar Venta"**: Invoca la función RPC de Supabase, devuelve inventario y muestra un banner rojo en el recibo.
+- **Recibo de Venta** (`/sales/[id]`): Vista detallada del recibo con datos del cliente e ítems.
+  - **Historial de Pagos**: Muestra una lista de los abonos realizados a la venta.
+  - **Registrar Pago**: Formulario para abonar a una venta con saldo pendiente, permitiendo elegir monto y método de pago.
+  - Botón **"Cancelar Venta"**: Invoca la función RPC de Supabase, devuelve inventario y marca la venta como cancelada.
 
 ### 6. Clientes (`/customers`)
 - Listado con nombre, email, teléfono y nota interna.
-- **Crear** (`/customers/new`): Formulario con todos los campos.
+- **Crear** (`/customers/new`): Formulario con validación de teléfono obligatorio y único.
 - **Editar** (`/customers/[id]`): Formulario pre-llenado.
 - **Sin opción de eliminar** para preservar el historial de ventas.
 
@@ -67,4 +71,6 @@ El esquema en PostgreSQL incluye las tablas:
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
 - Las ventas **nunca se eliminan**; se cancelan con un cambio de estado.
 - El stock jamás queda negativo: se valida en frontend (POS) y en backend (Use Case `RegisterSale`).
+- Las ventas a crédito se controlan mediante `amount_paid` y `payment_status`.
+- El teléfono del cliente es el identificador principal para prevenir duplicados.
 - La opción de eliminar clientes no está disponible en la UI para preservar integridad referencial.

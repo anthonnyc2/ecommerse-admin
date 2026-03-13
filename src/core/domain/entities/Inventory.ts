@@ -14,3 +14,22 @@ export interface InventoryMovement {
   referenceId?: string;
   createdAt?: string;
 }
+
+export interface VariantDetail extends Inventory {
+  variantData: {
+    id: string;
+    sku: string;
+    size: string | null;
+    color: string | null;
+    price: number;
+    compareAtPrice: number | null;
+  };
+  productData: {
+    id: string;
+    name: string;
+    category: string | null;
+    slug: string;
+    imageUrl?: string | null;
+  };
+  movements: InventoryMovement[];
+}

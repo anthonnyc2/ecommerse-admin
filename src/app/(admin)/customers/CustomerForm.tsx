@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import Breadcrumbs from "../../../components/Breadcrumbs";
 
 interface CustomerFormProps {
   action: (
@@ -17,6 +18,7 @@ interface CustomerFormProps {
   };
   title: string;
   submitLabel: string;
+  breadcrumbs?: { label: string; href?: string }[];
 }
 
 /**
@@ -28,6 +30,7 @@ export default function CustomerForm({
   defaultValues,
   title,
   submitLabel,
+  breadcrumbs,
 }: CustomerFormProps) {
   const [state, formAction, pending] = useActionState(
     action,
@@ -39,6 +42,7 @@ export default function CustomerForm({
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
           {title}

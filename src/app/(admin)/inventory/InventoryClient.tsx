@@ -1,14 +1,20 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { RestockForm } from './RestockForm';
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { RestockForm } from "./RestockForm";
 
-import { Inventory } from '@/core/domain/entities/Inventory';
+import { Inventory } from "@/core/domain/entities/Inventory";
+import defaultProductImage from "@/assets/imgs/default-product-image.png";
 
-type StockItem = Inventory & { 
-  variantData: { sku: string; size: string | null; color: string | null } | null; 
-  productData: { name: string } | null; 
+type StockItem = Inventory & {
+  variantData: {
+    sku: string;
+    size: string | null;
+    color: string | null;
+  } | null;
+  productData: { name: string; imageUrl?: string | null } | null;
 };
 
 interface InventoryClientProps {
@@ -16,16 +22,22 @@ interface InventoryClientProps {
   availableVariants: { id: string; sku: string; name: string }[];
 }
 
-export default function InventoryClient({ initialStock, availableVariants }: InventoryClientProps) {
+export default function InventoryClient({
+  initialStock,
+  availableVariants,
+}: InventoryClientProps) {
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
 
   return (
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Control de Inventario</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+            Control de Inventario
+          </h1>
           <p className="mt-2 text-sm text-neutral-600">
-            Revisa el stock actual de cada variante y registra ajustes u entradas nuevas.
+            Revisa el stock actual de cada variante y registra ajustes u
+            entradas nuevas.
           </p>
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex items-center gap-3">
@@ -46,33 +58,73 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
               <table className="min-w-full divide-y divide-neutral-200">
                 <thead className="bg-neutral-50">
                   <tr>
-                    <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-neutral-900 sm:pl-6">Producto</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Variante (SKU)</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Stock Actual</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Última Actualización</th>
-                    <th scope="col" className="relative py-3.5 pl-3 pr-4 sm:pr-6">
+                    <th
+                      scope="col"
+                      className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-neutral-900 sm:pl-6"
+                    >
+                      Producto
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                    >
+                      Variante (SKU)
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                    >
+                      Stock Actual
+                    </th>
+                    <th
+                      scope="col"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                    >
+                      Última Actualización
+                    </th>
+                    <th
+                      scope="col"
+                      className="relative py-3.5 pl-3 pr-4 sm:pr-6"
+                    >
                       <span className="sr-only">Historial</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200 bg-white">
                   {initialStock.map((item) => (
-                    <tr key={item.variantId} className="hover:bg-neutral-50 transition-colors">
+                    <tr
+                      key={item.variantId}
+                      className="hover:bg-neutral-50 transition-colors"
+                    >
                       <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-neutral-900 sm:pl-6">
-                        {item.productData?.name || 'Desconocido'}
+                        <div className="flex items-center gap-3">
+                          <Image
+                            src={item.productData?.imageUrl || defaultProductImage}
+                            alt={item.productData?.name || "Producto"}
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 rounded-md object-cover border border-neutral-200"
+                          />
+                          {item.productData?.name || "Desconocido"}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-500">
-                        {item.variantData?.sku || 'N/A'} 
+                        {item.variantData?.sku || "N/A"}
                         <span className="text-xs ml-2 text-neutral-400">
-                          ({item.variantData?.color || 'N/A'} / {item.variantData?.size || 'N/A'})
+                          ({item.variantData?.color || "N/A"} /{" "}
+                          {item.variantData?.size || "N/A"})
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm">
-                        <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                          item.stock > 10 ? 'bg-green-50 text-green-700 ring-green-600/20' : 
-                          item.stock > 0 ? 'bg-yellow-50 text-yellow-800 ring-yellow-600/20' : 
-                          'bg-red-50 text-red-700 ring-red-600/10'
-                        }`}>
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                            item.stock > 10
+                              ? "bg-green-50 text-green-700 ring-green-600/20"
+                              : item.stock > 0
+                                ? "bg-yellow-50 text-yellow-800 ring-yellow-600/20"
+                                : "bg-red-50 text-red-700 ring-red-600/10"
+                          }`}
+                        >
                           {item.stock} unidades
                         </span>
                       </td>
@@ -80,17 +132,27 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                         {new Date(item.updatedAt!).toLocaleDateString()}
                       </td>
                       <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                        <Link href={`/inventory/${item.variantId}`} className="text-blue-600 hover:text-blue-900">
-                          Detalles<span className="sr-only">, {item.variantData?.sku}</span>
+                        <Link
+                          href={`/inventory/${item.variantId}`}
+                          className="text-blue-600 hover:text-blue-900"
+                        >
+                          Detalles
+                          <span className="sr-only">
+                            , {item.variantData?.sku}
+                          </span>
                         </Link>
                       </td>
                     </tr>
                   ))}
-                  
+
                   {initialStock.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-sm text-neutral-500">
-                        No hay inventario registrado. Crea productos y sus variantes primero.
+                      <td
+                        colSpan={5}
+                        className="py-8 text-center text-sm text-neutral-500"
+                      >
+                        No hay inventario registrado. Crea productos y sus
+                        variantes primero.
                       </td>
                     </tr>
                   )}
@@ -102,9 +164,9 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
       </div>
 
       {isRestockModalOpen && (
-        <RestockForm 
-          variants={availableVariants} 
-          onClose={() => setIsRestockModalOpen(false)} 
+        <RestockForm
+          variants={availableVariants}
+          onClose={() => setIsRestockModalOpen(false)}
         />
       )}
     </div>

@@ -24,3 +24,26 @@ export async function restockAction(prevState: unknown, formData: FormData) {
     return { error: err.message };
   }
 }
+
+export async function inventoryAdjustmentAction(prevState: unknown, formData: FormData) {
+  try {
+    const variantId = formData.get('variantId') as string;
+    const quantity = Number(formData.get('quantity')); // Can be negative
+    const type = formData.get('type') as 'RESTOCK' | 'ADJUSTMENT' | 'RETURN' | 'SALE';
+
+    if (!variantId) throw new Error('ID de variante falta.');
+    if (isNaN(quantity) || quantity === 0) throw new Error('La cantidad debe ser un número distinto de 0.');
+
+    const repository = new SupabaseInventoryRepository();
+    const useCase = new UpdateStock(repository);
+
+    await useCase.execute(variantId, quantity, type);
+
+    revalidatePath('/inventory');
+    revalidatePath(`/inventory/${variantId}`);
+    return { success: true };
+  } catch (error: unknown) {
+    const err = error as Error;
+    return { error: err.message };
+  }
+}

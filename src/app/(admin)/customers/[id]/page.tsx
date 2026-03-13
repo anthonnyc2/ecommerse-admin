@@ -26,6 +26,10 @@ export default async function EditCustomerPage({
         phone: customer.phone,
         note: customer.note,
       }}
+      breadcrumbs={[
+        { label: 'Clientes', href: '/customers' },
+        { label: customer.name }
+      ]}
     />
   );
 }

@@ -1,20 +1,23 @@
-import { createClient } from './server';
-import { IInventoryRepository } from '@/core/domain/repositories/IInventoryRepository';
-import { Inventory, InventoryMovement, MovementType } from '@/core/domain/entities/Inventory';
-import { DbInventoryWithRelations, DbMovement } from './types';
+import { createClient } from "./server";
+import { IInventoryRepository } from "@/core/domain/repositories/IInventoryRepository";
+import {
+  Inventory,
+  InventoryMovement,
+  MovementType,
+} from "@/core/domain/entities/Inventory";
+import { DbInventoryWithRelations, DbMovement } from "./types";
 
 export class SupabaseInventoryRepository implements IInventoryRepository {
-  
   async getStockByVariant(variantId: string): Promise<Inventory | null> {
     const supabase = await createClient();
     const { data, error } = await supabase
-      .from('inventory')
-      .select('*')
-      .eq('variant_id', variantId)
+      .from("inventory")
+      .select("*")
+      .eq("variant_id", variantId)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // Not found
+      if (error.code === "PGRST116") return null; // Not found
       throw new Error(error.message);
     }
 
@@ -25,31 +28,58 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     };
   }
 
-  async getAllStock(): Promise<(Inventory & { variantData: { sku: string, size: string | null, color: string | null } | null, productData: { name: string } | null })[]> {
+  async getAllStock(): Promise<
+    (Inventory & {
+      variantData: {
+        sku: string;
+        size: string | null;
+        color: string | null;
+      } | null;
+      productData: { name: string } | null;
+    })[]
+  > {
     const supabase = await createClient();
     const { data, error } = await supabase
-      .from('inventory')
-      .select(`
+      .from("inventory")
+      .select(
+        `
         *,
         product_variants (
           *,
-          products (*)
+          products (
+            *,
+            product_images (*)
+          )
         )
-      `)
-      .order('updated_at', { ascending: false });
+      `,
+      )
+      .order("updated_at", { ascending: false });
 
     if (error) throw new Error(error.message);
 
     return (data as unknown as DbInventoryWithRelations[]).map((item) => {
-      const variantData = item.product_variants ? {
-        sku: item.product_variants.sku,
-        size: item.product_variants.size,
-        color: item.product_variants.color,
-      } : null;
+      const variantData = item.product_variants
+        ? {
+            sku: item.product_variants.sku,
+            size: item.product_variants.size,
+            color: item.product_variants.color,
+          }
+        : null;
 
-      const productData = item.product_variants?.products ? {
-        name: item.product_variants.products.name,
-      } : null;
+      // Extract image URL (prefer color match, else first image)
+      const imageUrl =
+        item.product_variants?.products?.product_images?.find(
+          (img) => img.color === item.product_variants?.color,
+        )?.url ||
+        item.product_variants?.products?.product_images?.[0]?.url ||
+        null;
+
+      const productData = item.product_variants?.products
+        ? {
+            name: item.product_variants.products.name,
+            imageUrl,
+          }
+        : null;
 
       return {
         variantId: item.variant_id,
@@ -61,30 +91,38 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     });
   }
 
-  async updateStock(variantId: string, quantity: number, type: MovementType, referenceId?: string): Promise<Inventory> {
+  async updateStock(
+    variantId: string,
+    quantity: number,
+    type: MovementType,
+    referenceId?: string,
+  ): Promise<Inventory> {
     const supabase = await createClient();
-    
+
     // Obtenemos el stock actual
     const currentStockQuery = await supabase
-      .from('inventory')
-      .select('stock')
-      .eq('variant_id', variantId)
+      .from("inventory")
+      .select("stock")
+      .eq("variant_id", variantId)
       .single();
-      
+
     let newStock = quantity;
-    
+
     if (!currentStockQuery.error && currentStockQuery.data) {
-       newStock = currentStockQuery.data.stock + quantity;
+      newStock = currentStockQuery.data.stock + quantity;
     }
 
     // Actualizamos o insertamos (upsert) el stock
     const { data: inventoryData, error: inventoryError } = await supabase
-      .from('inventory')
-      .upsert({
-        variant_id: variantId,
-        stock: newStock,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'variant_id' })
+      .from("inventory")
+      .upsert(
+        {
+          variant_id: variantId,
+          stock: newStock,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "variant_id" },
+      )
       .select()
       .single();
 
@@ -92,12 +130,12 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
 
     // Registramos el movimiento
     const { error: movementError } = await supabase
-      .from('inventory_movements')
+      .from("inventory_movements")
       .insert({
         variant_id: variantId,
         type: type,
         quantity: quantity, // La diferencia, no el stock final
-        reference_id: referenceId
+        reference_id: referenceId,
       });
 
     if (movementError) throw new Error(movementError.message);
@@ -112,10 +150,10 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
   async getMovementsByVariant(variantId: string): Promise<InventoryMovement[]> {
     const supabase = await createClient();
     const { data, error } = await supabase
-      .from('inventory_movements')
-      .select('*')
-      .eq('variant_id', variantId)
-      .order('created_at', { ascending: false });
+      .from("inventory_movements")
+      .select("*")
+      .eq("variant_id", variantId)
+      .order("created_at", { ascending: false });
 
     if (error) throw new Error(error.message);
 
@@ -127,5 +165,67 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       referenceId: item.reference_id || undefined,
       createdAt: item.created_at,
     }));
+  }
+
+  async getVariantDetail(
+    variantId: string,
+  ): Promise<import("@/core/domain/entities/Inventory").VariantDetail | null> {
+    const supabase = await createClient();
+
+    // 1. Get Stock, Variant and Product info in one go
+    const { data, error } = await supabase
+      .from("inventory")
+      .select(
+        `
+        *,
+        product_variants (
+          *,
+          products (
+            *,
+            product_images (*)
+          )
+        )
+      `,
+      )
+      .eq("variant_id", variantId)
+      .single();
+
+    if (error) {
+      if (error.code === "PGRST116") return null;
+      throw new Error(error.message);
+    }
+
+    const item = data as unknown as DbInventoryWithRelations;
+    const movements = await this.getMovementsByVariant(variantId);
+
+    // Get the first image that matches the variant color or the first overall
+    const productImage =
+      item.product_variants?.products?.product_images?.find(
+        (img) => img.color === item.product_variants?.color,
+      )?.url ||
+      item.product_variants?.products?.product_images?.[0]?.url ||
+      null;
+
+    return {
+      variantId: item.variant_id,
+      stock: item.stock,
+      updatedAt: item.updated_at,
+      variantData: {
+        id: item.product_variants!.id,
+        sku: item.product_variants!.sku,
+        size: item.product_variants!.size,
+        color: item.product_variants!.color,
+        price: item.product_variants!.price,
+        compareAtPrice: item.product_variants!.compare_at_price,
+      },
+      productData: {
+        id: item.product_variants!.products.id,
+        name: item.product_variants!.products.name,
+        category: item.product_variants!.products.category,
+        slug: item.product_variants!.products.slug,
+        imageUrl: productImage,
+      },
+      movements: movements,
+    };
   }
 }

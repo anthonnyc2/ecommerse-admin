@@ -100,7 +100,11 @@ export interface DbVariantWithProduct extends DbVariant {
 }
 
 export interface DbInventoryWithRelations extends DbInventory {
-  product_variants: DbVariantWithProduct | null;
+  product_variants: (DbVariant & { 
+    products: DbProduct & { 
+      product_images: DbImage[] 
+    } 
+  }) | null;
 }
 
 export interface DbSaleWithRelations extends DbSale {

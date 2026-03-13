@@ -32,6 +32,23 @@ function mapImage(img: DbImage): ProductImage {
 
 export class SupabaseProductRepository implements IProductRepository {
 
+  /** Helper to extract storage path from a public URL */
+  private getStoragePathFromUrl(url: string): string | null {
+    const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+    // Expected URL format: https://[project].supabase.co/storage/v1/object/public/[bucketName]/[path]
+    const marker = `/public/${bucketName}/`;
+    const index = url.indexOf(marker);
+    if (index === -1) return null;
+    
+    let path = url.substring(index + marker.length);
+    // Remove query parameters if any (Supabase adds them for versioning/caching)
+    const queryIndex = path.indexOf('?');
+    if (queryIndex !== -1) {
+      path = path.substring(0, queryIndex);
+    }
+    return path;
+  }
+
   async getAllProducts(): Promise<ProductWithDetails[]> {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -205,7 +222,33 @@ export class SupabaseProductRepository implements IProductRepository {
   async syncProductImages(productId: string, images: Omit<ProductImage, 'id' | 'createdAt' | 'productId'>[]): Promise<ProductImage[]> {
     const supabase = await createClient();
     
-    // 1. Delete existing images
+    // 1. Fetch current images to identify which ones to remove from storage
+    const { data: currentImages, error: fetchError } = await supabase
+      .from('product_images')
+      .select('url')
+      .eq('product_id', productId);
+
+    if (fetchError) throw new Error(fetchError.message);
+
+    // 2. Identify images that are being removed
+    const newUrls = new Set(images.map(img => img.url));
+    const urlsToDelete = (currentImages as { url: string }[])
+      .filter(img => !newUrls.has(img.url))
+      .map(img => img.url);
+
+    // 3. Delete from Storage
+    if (urlsToDelete.length > 0) {
+      const pathsToDelete = urlsToDelete
+        .map(url => this.getStoragePathFromUrl(url))
+        .filter((path): path is string => !!path);
+
+      if (pathsToDelete.length > 0) {
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+        await supabase.storage.from(bucketName).remove(pathsToDelete);
+      }
+    }
+
+    // 4. Update Database: Delete existing image assignments
     const { error: deleteError } = await supabase
       .from('product_images')
       .delete()
@@ -213,7 +256,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
     if (deleteError) throw new Error(deleteError.message);
 
-    // 2. Insert new images
+    // 5. Insert new image assignments
     if (images.length === 0) return [];
 
     const imagesToInsert = images.map(img => ({
@@ -305,6 +348,25 @@ export class SupabaseProductRepository implements IProductRepository {
 
   async deleteProduct(id: string): Promise<boolean> {
     const supabase = await createClient();
+
+    // 1. Fetch images to delete from Storage
+    const { data: images, error: fetchError } = await supabase
+      .from('product_images')
+      .select('url')
+      .eq('product_id', id);
+
+    if (!fetchError && images && images.length > 0) {
+      const pathsToDelete = images
+        .map(img => this.getStoragePathFromUrl(img.url))
+        .filter((path): path is string => !!path);
+
+      if (pathsToDelete.length > 0) {
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+        await supabase.storage.from(bucketName).remove(pathsToDelete);
+      }
+    }
+
+    // 2. Delete the product (DB should cascade to variants/images if configured, but let's be safe)
     const { error } = await supabase
       .from('products')
       .delete()

@@ -9,6 +9,7 @@ import CategorySelect from "@/components/CategorySelect";
 import SizeSelect from "@/components/SizeSelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import { generateProductCode, formatSKU } from "@/lib/sku";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 export default function NewProductForm() {
   const [state, formAction, pending] = useActionState(
@@ -67,6 +68,12 @@ export default function NewProductForm() {
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
+      <Breadcrumbs
+        items={[
+          { label: "Productos", href: "/products" },
+          { label: "Nuevo Producto" },
+        ]}
+      />
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">

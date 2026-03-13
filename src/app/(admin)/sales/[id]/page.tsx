@@ -1,9 +1,9 @@
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import CancelSaleButton from "./CancelSaleButton";
 import RegisterPaymentForm from "./RegisterPaymentForm";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 export default async function SaleReceiptPage({
   params,
@@ -50,26 +50,13 @@ export default async function SaleReceiptPage({
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
+      <Breadcrumbs
+        items={[
+          { label: "Ventas", href: "/sales" },
+          { label: `Recibo #${displayId}` },
+        ]}
+      />
       <div className="flex items-center justify-between">
-        <Link
-          href="/sales"
-          className="text-sm font-medium text-neutral-500 hover:text-neutral-900 flex items-center gap-1"
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-            />
-          </svg>
-          Volver a Ventas
-        </Link>
         <div className="flex items-center gap-3">
           <button className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50">
             <span className="flex items-center gap-2">

@@ -7,6 +7,10 @@ export default function NewCustomerPage() {
       action={createCustomerAction}
       title="Agregar Cliente"
       submitLabel="Guardar Cliente"
+      breadcrumbs={[
+        { label: 'Clientes', href: '/customers' },
+        { label: 'Nuevo Cliente' }
+      ]}
     />
   );
 }

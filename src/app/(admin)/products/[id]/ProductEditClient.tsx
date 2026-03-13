@@ -8,6 +8,7 @@ import VariantEditRow from "./VariantEditRow";
 import CategorySelect from "@/components/CategorySelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import AddVariantForm from "./AddVariantForm";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 export default function ProductEditClient({
   product,
@@ -23,6 +24,12 @@ export default function ProductEditClient({
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
+      <Breadcrumbs
+        items={[
+          { label: "Productos", href: "/products" },
+          { label: product.name },
+        ]}
+      />
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
