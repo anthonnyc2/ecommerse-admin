@@ -3,6 +3,7 @@
 import { useActionState, useState, useEffect, useMemo } from 'react';
 import { addVariantAction } from './actions';
 import ColorSelect from '@/components/ColorSelect';
+import SizeSelect from '@/components/SizeSelect';
 import { formatSKU, generateProductCode } from '@/lib/sku';
 import { ProductWithDetails } from '@/core/domain/entities/Product';
 
@@ -24,7 +25,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
   // Close form on success
   useEffect(() => {
     if (state?.success) {
-      setIsOpen(false); // eslint-disable-line
+      setIsOpen(false);
     }
   }, [state]);
 
@@ -48,12 +49,13 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
     setSku(formatSKU(product.category || "", productCode, newColor, size));
   };
 
-  // Initial SKU generation
+  // Initial SKU generation - we only run this once when the form is opened
   useEffect(() => {
-    if (!sku && product.category) {
-      setSku(formatSKU(product.category, productCode, color, size));
+    if (!sku && product.category && isOpen) {
+       setSku(formatSKU(product.category, productCode, color, size));
     }
-  }, [product.category, productCode, sku, color, size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]); 
 
   const inputClass =
     'block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6';
@@ -140,19 +142,11 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
         {/* Size */}
         <div>
           <label className="block text-xs font-semibold text-neutral-700 mb-1 uppercase tracking-tight">Talla</label>
-          <select 
-            name="size" 
-            className={`${inputClass} bg-white`}
+          <SizeSelect
+            name="size"
             value={size}
-            onChange={(e) => updateSize(e.target.value)}
-          >
-            <option value="">— Ninguna —</option>
-            <option value="S">S</option>
-            <option value="M">M</option>
-            <option value="L">L</option>
-            <option value="XL">XL</option>
-            <option value="UNICA">ÚNICA</option>
-          </select>
+            onChange={updateSize}
+          />
         </div>
 
         {/* Color */}

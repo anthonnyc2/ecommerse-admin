@@ -5,6 +5,8 @@ import { useActionState } from "react";
 import { createProductAction } from "./actions";
 import Link from "next/link";
 import ColorSelect from "@/components/ColorSelect";
+import CategorySelect from "@/components/CategorySelect";
+import SizeSelect from "@/components/SizeSelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 
@@ -119,21 +121,12 @@ export default function NewProductForm() {
                 Categoría *
               </label>
               <div className="mt-2">
-                <select
+                <CategorySelect
                   name="category"
-                  id="category"
                   value={category}
-                  onChange={(e) => handleCategoryChange(e.target.value)}
+                  onChange={handleCategoryChange}
                   required
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
-                >
-                  <option value="">Selecciona una categoría</option>
-                  <option value="Blusas">Blusas</option>
-                  <option value="Vestidos">Vestidos</option>
-                  <option value="Pantalones">Pantalones</option>
-                  <option value="Faldas">Faldas</option>
-                  <option value="Accesorios">Accesorios</option>
-                </select>
+                />
               </div>
             </div>
 
@@ -250,19 +243,11 @@ export default function NewProductForm() {
                     <label className="block text-xs font-medium text-neutral-700">
                       Talla
                     </label>
-                    <select
+                    <SizeSelect
                       name="variant_size"
                       value={variant.size}
-                      onChange={(e) => updateVariant(variant.id, "size", e.target.value)}
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
-                    >
-                      <option value="">— Sin talla —</option>
-                      <option value="S">S</option>
-                      <option value="M">M</option>
-                      <option value="L">L</option>
-                      <option value="XL">XL</option>
-                      <option value="UNICA">ÚNICA</option>
-                    </select>
+                      onChange={(val) => updateVariant(variant.id, "size", val)}
+                    />
                   </div>
 
                   <div className="sm:col-span-3">

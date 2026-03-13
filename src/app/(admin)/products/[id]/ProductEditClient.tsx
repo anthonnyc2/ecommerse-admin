@@ -5,8 +5,9 @@ import { updateProductAction } from "./actions";
 import Link from "next/link";
 import { ProductWithDetails } from "@/core/domain/entities/Product";
 import VariantEditRow from "./VariantEditRow";
-import AddVariantForm from "./AddVariantForm";
+import CategorySelect from "@/components/CategorySelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
+import AddVariantForm from "./AddVariantForm";
 
 export default function ProductEditClient({
   product,
@@ -17,6 +18,7 @@ export default function ProductEditClient({
     updateProductAction,
     null as { error?: string } | null,
   );
+  const [category, setCategory] = useState(product.category || "");
   const [images, setImages] = useState<ImageMetadata[]>(product.images);
 
   return (
@@ -80,17 +82,12 @@ export default function ProductEditClient({
                 Categoría *
               </label>
               <div className="mt-2">
-                <select
+                <CategorySelect
                   name="category"
-                  id="category"
-                  defaultValue={product.category || ""}
+                  value={category}
+                  onChange={setCategory}
                   required
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
-                >
-                  <option value="">Selecciona una categoría</option>
-                  <option value="Blusas">Blusas</option>
-                  <option value="Vestidos">Vestidos</option>
-                </select>
+                />
               </div>
             </div>
 

@@ -1,4 +1,4 @@
-import { PRODUCT_COLORS } from "@/lib/colors";
+import { PRODUCT_COLORS } from "@/lib/catalog-constants";
 
 interface ColorSelectProps {
   name?: string;

@@ -2,13 +2,7 @@
  * Utility functions for SKU generation
  */
 
-const CATEGORY_CODES: Record<string, string> = {
-  "Blusas": "BLU",
-  "Vestidos": "VES",
-  "Pantalones": "PAN",
-  "Faldas": "FAL",
-  "Accesorios": "ACC",
-};
+import { CATEGORY_CODES } from "./catalog-constants";
 
 /**
  * Generates a random 4-character product code (Alphanumeric uppercase)

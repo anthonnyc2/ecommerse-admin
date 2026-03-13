@@ -4,6 +4,7 @@ import { useActionState } from 'react';
 import { updateVariantAction } from './actions';
 import { ProductVariant } from '@/core/domain/entities/Product';
 import ColorSelect from '@/components/ColorSelect';
+import SizeSelect from '@/components/SizeSelect';
 
 interface VariantEditRowProps {
   variant: ProductVariant;
@@ -79,25 +80,24 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
 
         {/* Size */}
         <div>
-          <label className="block text-xs font-medium text-neutral-600 mb-1">Talla</label>
-          <select
+          <label className="block text-[10px] uppercase font-bold text-neutral-400 mb-1">
+            Talla
+          </label>
+          <SizeSelect
             name="size"
             defaultValue={variant.size ?? ''}
-            className={`${inputClass} bg-white`}
-          >
-            <option value="">— Sin talla —</option>
-            <option value="S">S</option>
-            <option value="M">M</option>
-            <option value="L">L</option>
-            <option value="XL">XL</option>
-            <option value="UNICA">ÚNICA</option>
-          </select>
+          />
         </div>
 
         {/* Color */}
         <div>
-          <label className="block text-xs font-medium text-neutral-600 mb-1">Color</label>
-          <ColorSelect name="color" defaultValue={variant.color} />
+          <label className="block text-[10px] uppercase font-bold text-neutral-400 mb-1">
+            Color
+          </label>
+          <ColorSelect
+            name="color"
+            defaultValue={variant.color}
+          />
         </div>
       </div>
 
