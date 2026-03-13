@@ -5,15 +5,42 @@ import { useActionState } from "react";
 import { createProductAction } from "./actions";
 import Link from "next/link";
 import ColorSelect from "@/components/ColorSelect";
+import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
+import { generateProductCode, formatSKU } from "@/lib/sku";
 
 export default function NewProductForm() {
   const [state, formAction, pending] = useActionState(
     createProductAction,
     null as { error?: string } | null,
   );
+  
+  const [productCode] = useState(() => generateProductCode());
+  const [category, setCategory] = useState("");
   const [variants, setVariants] = useState([
     { id: 1, sku: "", price: "", size: "", color: "" },
   ]);
+  const [images, setImages] = useState<ImageMetadata[]>([]);
+
+  const updateVariant = (id: number, field: string, value: string) => {
+    setVariants(
+      variants.map((v) => {
+        if (v.id === id) {
+          const updated = { ...v, [field]: value };
+          // Auto-generate SKU if it's empty or was previously auto-generated
+          // For simplicity, we'll update it whenever category, color or size changes
+          // unless the user manually typed something different? 
+          // Let's just update it if the user isn't focused on the SKU field
+          if (field === "color" || field === "size" || field === "category") {
+             updated.sku = formatSKU(category, productCode, updated.color, updated.size);
+          }
+          return updated;
+        }
+        return v;
+      }),
+    );
+  };
+
+  // We remove the useEffect to avoid cascading renders and handle category change in its own handler
 
   const addVariant = () => {
     setVariants([
@@ -26,6 +53,14 @@ export default function NewProductForm() {
     if (variants.length > 1) {
       setVariants(variants.filter((v) => v.id !== id));
     }
+  };
+
+  const handleCategoryChange = (val: string) => {
+    setCategory(val);
+    setVariants(prev => prev.map(v => ({
+      ...v,
+      sku: formatSKU(val, productCode, v.color, v.size)
+    })));
   };
 
   return (
@@ -76,24 +111,28 @@ export default function NewProductForm() {
                   className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
                 />
               </div>
-            </div>
-
-            <div className="sm:col-span-3">
+            </div>            <div className="sm:col-span-3">
               <label
                 htmlFor="category"
                 className="block text-sm font-medium leading-6 text-neutral-900"
               >
-                Categoría
+                Categoría *
               </label>
               <div className="mt-2">
                 <select
                   name="category"
                   id="category"
+                  value={category}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
+                  required
                   className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
                 >
                   <option value="">Selecciona una categoría</option>
                   <option value="Blusas">Blusas</option>
                   <option value="Vestidos">Vestidos</option>
+                  <option value="Pantalones">Pantalones</option>
+                  <option value="Faldas">Faldas</option>
+                  <option value="Accesorios">Accesorios</option>
                 </select>
               </div>
             </div>
@@ -200,6 +239,8 @@ export default function NewProductForm() {
                     <input
                       type="text"
                       name="variant_sku"
+                      value={variant.sku}
+                      onChange={(e) => updateVariant(variant.id, "sku", e.target.value)}
                       required
                       className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
                     />
@@ -211,6 +252,8 @@ export default function NewProductForm() {
                     </label>
                     <select
                       name="variant_size"
+                      value={variant.size}
+                      onChange={(e) => updateVariant(variant.id, "size", e.target.value)}
                       className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
                     >
                       <option value="">— Sin talla —</option>
@@ -226,7 +269,11 @@ export default function NewProductForm() {
                     <label className="block text-xs font-medium text-neutral-700">
                       Color
                     </label>
-                    <ColorSelect name="variant_color" />
+                    <ColorSelect 
+                      value={variant.color}
+                      onChange={(val) => updateVariant(variant.id, "color", val || "")}
+                    />
+                    <input type="hidden" name="variant_color" value={variant.color} />
                   </div>
                   <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-neutral-700">
@@ -264,29 +311,13 @@ export default function NewProductForm() {
 
           <div className="border-t border-neutral-900/10 pt-8">
             <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-4">
-              Imágenes del Producto
+              Galería de Imágenes
             </h2>
-            <div className="col-span-full">
-              <label
-                htmlFor="image_url"
-                className="block text-sm font-medium leading-6 text-neutral-900"
-              >
-                URL de Imagen Principal
-              </label>
-              <div className="mt-2">
-                <input
-                  type="url"
-                  name="image_url"
-                  id="image_url"
-                  placeholder="https://ejemplo.com/imagen.jpg"
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
-                />
-              </div>
-              <p className="mt-2 text-xs text-neutral-500">
-                Por ahora, solo se admite una URL externa. La carga directa a
-                Storage se integrará próximamente.
-              </p>
-            </div>
+            
+            {/* Hidden field for all images data */}
+            <input type="hidden" name="images_json" value={JSON.stringify(images)} />
+            
+            <ImageUpload onChange={setImages} />
           </div>
 
           <div className="flex items-center justify-end gap-x-6 border-t border-neutral-900/10 pt-6">

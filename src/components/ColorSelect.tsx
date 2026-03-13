@@ -1,20 +1,24 @@
 import { PRODUCT_COLORS } from "@/lib/colors";
 
 interface ColorSelectProps {
-  name: string;
+  name?: string;
   defaultValue?: string | null;
+  value?: string | null;
+  onChange?: (value: string) => void;
   className?: string;
+  size?: "sm" | "md";
 }
 
 /**
  * A reusable select for product colors.
- * Renders a small color swatch circle + label for each option,
- * using a custom optgroup for the special "Print" pattern.
  */
 export default function ColorSelect({
   name,
   defaultValue,
+  value,
+  onChange,
   className = "",
+  size = "md",
 }: ColorSelectProps) {
   const solidColors = Object.entries(PRODUCT_COLORS).filter(
     ([, hex]) => hex !== "animal-print",
@@ -23,23 +27,25 @@ export default function ColorSelect({
     ([, hex]) => hex === "animal-print",
   );
 
-  const baseClass =
-    "block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white";
+  const padding = size === "sm" ? "py-1 px-2" : "py-1.5 px-3";
+  const baseClass = `block w-full rounded-md border-0 ${padding} text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white`;
 
   return (
     <select
       name={name}
-      defaultValue={defaultValue?.toUpperCase() ?? ""}
+      defaultValue={defaultValue ? defaultValue.toUpperCase() : undefined}
+      value={value ? value.toUpperCase() : undefined}
+      onChange={(e) => onChange?.(e.target.value)}
       className={`${baseClass} ${className}`}
     >
       <option value="">— Sin color —</option>
       {solidColors.map(([key]) => (
-        <option key={key} value={key}>
+        <option key={key} value={key.toUpperCase()}>
           {key}
         </option>
       ))}
       {printEntry && (
-        <option key={printEntry[0]} value={printEntry[0]}>
+        <option key={printEntry[0]} value={printEntry[0].toUpperCase()}>
           Print / Animal print
         </option>
       )}

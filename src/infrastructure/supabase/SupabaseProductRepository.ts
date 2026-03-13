@@ -25,6 +25,7 @@ function mapImage(img: DbImage): ProductImage {
     productId: img.product_id,
     url: img.url,
     position: img.position,
+    color: img.color,
     createdAt: img.created_at,
   };
 }
@@ -188,6 +189,7 @@ export class SupabaseProductRepository implements IProductRepository {
       product_id: img.productId,
       url: img.url,
       position: img.position,
+      color: img.color
     }));
 
     const { data, error } = await supabase
@@ -198,6 +200,36 @@ export class SupabaseProductRepository implements IProductRepository {
     if (error) throw new Error(error.message);
 
     return (data as DbImage[]).map(mapImage);
+  }
+
+  async syncProductImages(productId: string, images: Omit<ProductImage, 'id' | 'createdAt' | 'productId'>[]): Promise<ProductImage[]> {
+    const supabase = await createClient();
+    
+    // 1. Delete existing images
+    const { error: deleteError } = await supabase
+      .from('product_images')
+      .delete()
+      .eq('product_id', productId);
+
+    if (deleteError) throw new Error(deleteError.message);
+
+    // 2. Insert new images
+    if (images.length === 0) return [];
+
+    const imagesToInsert = images.map(img => ({
+      product_id: productId,
+      url: img.url,
+      position: img.position,
+      color: img.color
+    }));
+
+    const { data, error } = await supabase
+      .from('product_images')
+      .insert(imagesToInsert)
+      .select();
+
+    if (error) throw new Error(error.message);
+    return (data as unknown as DbImage[]).map(mapImage);
   }
 
   async updateProduct(id: string, productData: Partial<Product>): Promise<Product> {

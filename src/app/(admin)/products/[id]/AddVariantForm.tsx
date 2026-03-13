@@ -1,19 +1,25 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
+import { useActionState, useState, useEffect, useMemo } from 'react';
 import { addVariantAction } from './actions';
 import ColorSelect from '@/components/ColorSelect';
+import { formatSKU, generateProductCode } from '@/lib/sku';
+import { ProductWithDetails } from '@/core/domain/entities/Product';
 
 interface AddVariantFormProps {
   productId: string;
+  product: ProductWithDetails;
 }
 
-export default function AddVariantForm({ productId }: AddVariantFormProps) {
+export default function AddVariantForm({ productId, product }: AddVariantFormProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [state, formAction, pending] = useActionState(
     addVariantAction,
     null as { success?: boolean; error?: string } | null,
   );
+  const [sku, setSku] = useState("");
+  const [color, setColor] = useState("");
+  const [size, setSize] = useState("");
 
   // Close form on success
   useEffect(() => {
@@ -21,6 +27,33 @@ export default function AddVariantForm({ productId }: AddVariantFormProps) {
       setIsOpen(false); // eslint-disable-line
     }
   }, [state]);
+
+  // Determine the product code from existing variants
+  const productCode = useMemo(() => {
+    if (product.variants.length > 0) {
+      const firstSku = product.variants[0].sku;
+      const match = firstSku.match(/^[A-Z]{3}([A-Z0-9]{4})/);
+      return match ? match[1] : generateProductCode();
+    }
+    return generateProductCode();
+  }, [product.variants]);
+
+  const updateSize = (newSize: string) => {
+    setSize(newSize);
+    setSku(formatSKU(product.category || "", productCode, color, newSize));
+  };
+
+  const updateColor = (newColor: string) => {
+    setColor(newColor);
+    setSku(formatSKU(product.category || "", productCode, newColor, size));
+  };
+
+  // Initial SKU generation
+  useEffect(() => {
+    if (!sku && product.category) {
+      setSku(formatSKU(product.category, productCode, color, size));
+    }
+  }, [product.category, productCode, sku, color, size]);
 
   const inputClass =
     'block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6';
@@ -71,6 +104,8 @@ export default function AddVariantForm({ productId }: AddVariantFormProps) {
             placeholder="Ej. CAM-01-M"
             required
             className={inputClass}
+            value={sku}
+            onChange={(e) => setSku(e.target.value)}
           />
         </div>
 
@@ -105,7 +140,12 @@ export default function AddVariantForm({ productId }: AddVariantFormProps) {
         {/* Size */}
         <div>
           <label className="block text-xs font-semibold text-neutral-700 mb-1 uppercase tracking-tight">Talla</label>
-          <select name="size" className={`${inputClass} bg-white`}>
+          <select 
+            name="size" 
+            className={`${inputClass} bg-white`}
+            value={size}
+            onChange={(e) => updateSize(e.target.value)}
+          >
             <option value="">— Ninguna —</option>
             <option value="S">S</option>
             <option value="M">M</option>
@@ -118,7 +158,11 @@ export default function AddVariantForm({ productId }: AddVariantFormProps) {
         {/* Color */}
         <div>
           <label className="block text-xs font-semibold text-neutral-700 mb-1 uppercase tracking-tight">Color</label>
-          <ColorSelect name="color" />
+          <ColorSelect 
+            value={color}
+            onChange={(val) => updateColor(val || "")}
+          />
+          <input type="hidden" name="color" value={color} />
         </div>
       </div>
 

@@ -14,12 +14,29 @@ export async function updateProductAction(prevState: unknown, formData: FormData
     const brand = formData.get('brand') as string;
     const active = formData.get('active') === 'true';
 
+    if (!category) {
+      throw new Error('La categoría es obligatoria');
+    }
+
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
     const repository = new SupabaseProductRepository();
     const useCase = new UpdateProduct(repository);
 
     await useCase.execute(id, { name, slug, description: description || null, category: category || null, brand: brand || null, active });
+
+    // 2. Sync Images
+    const imagesJson = formData.get('images_json') as string;
+    if (imagesJson) {
+      const images = JSON.parse(imagesJson);
+      // Map to expected format (removing id/createdAt if present from existing images)
+      const imagesToSync = images.map((img: { url: string; position: number; color: string | null }) => ({
+        url: img.url,
+        position: img.position,
+        color: img.color
+      }));
+      await repository.syncProductImages(id, imagesToSync);
+    }
   } catch (error: unknown) {
     const err = error as Error;
     return { error: err.message };

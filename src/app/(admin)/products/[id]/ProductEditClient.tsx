@@ -1,21 +1,23 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { updateProductAction } from "./actions";
 import Link from "next/link";
 import { ProductWithDetails } from "@/core/domain/entities/Product";
 import VariantEditRow from "./VariantEditRow";
 import AddVariantForm from "./AddVariantForm";
+import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 
-interface ProductEditClientProps {
+export default function ProductEditClient({
+  product,
+}: {
   product: ProductWithDetails;
-}
-
-export default function ProductEditClient({ product }: ProductEditClientProps) {
+}) {
   const [state, formAction, pending] = useActionState(
     updateProductAction,
     null as { error?: string } | null,
   );
+  const [images, setImages] = useState<ImageMetadata[]>(product.images);
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
@@ -75,13 +77,14 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
                 htmlFor="category"
                 className="block text-sm font-medium leading-6 text-neutral-900"
               >
-                Categoría
+                Categoría *
               </label>
               <div className="mt-2">
                 <select
                   name="category"
                   id="category"
                   defaultValue={product.category || ""}
+                  required
                   className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
                 >
                   <option value="">Selecciona una categoría</option>
@@ -152,6 +155,26 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
             </div>
           </div>
 
+          <div className="border-t border-neutral-900/10 pt-8 mt-4">
+            <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-4">
+              Galería de Imágenes
+            </h2>
+
+            {/* Hidden field for all images data */}
+            <input
+              type="hidden"
+              name="images_json"
+              value={JSON.stringify(images)}
+            />
+            <ImageUpload initialImages={product.images} onChange={setImages} />
+
+            <p className="mt-2 text-xs text-neutral-500">
+              {
+                'Las imágenes se guardarán solo al pulsar el botón "Guardar Cambios" del producto.'
+              }
+            </p>
+          </div>
+
           <div className="flex items-center justify-end gap-x-6 border-t border-neutral-900/10 pt-6">
             <Link
               href="/products"
@@ -197,7 +220,7 @@ export default function ProductEditClient({ product }: ProductEditClientProps) {
         )}
 
         <div className="mt-6 pt-6 border-t border-neutral-100">
-          <AddVariantForm productId={product.id} />
+          <AddVariantForm productId={product.id} product={product} />
         </div>
       </div>
     </div>

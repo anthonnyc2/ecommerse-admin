@@ -27,6 +27,7 @@ export interface DbImage {
   product_id: string;
   url: string;
   position: number;
+  color: string | null;
   created_at: string;
 }
 

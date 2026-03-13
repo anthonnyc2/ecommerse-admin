@@ -1,0 +1,142 @@
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/infrastructure/supabase/client";
+import Image from "next/image";
+import ColorSelect from "./ColorSelect";
+
+export interface ImageMetadata {
+  url: string;
+  color: string | null;
+  position: number;
+}
+
+interface ImageUploadProps {
+  initialImages?: ImageMetadata[];
+  onChange: (images: ImageMetadata[]) => void;
+}
+
+const BUCKET_NAME = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
+
+export default function ImageUpload({ initialImages = [], onChange }: ImageUploadProps) {
+  const [images, setImages] = useState<ImageMetadata[]>(initialImages);
+  const [isUploading, setIsUploading] = useState(false);
+  const supabase = createClient();
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploading(true);
+    const newImages = [...images];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
+      const filePath = `products/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file);
+
+      if (uploadError) {
+        console.error("Error uploading image:", uploadError.message);
+        continue;
+      }
+
+      const { data: { publicUrl } } = supabase.storage
+        .from(BUCKET_NAME)
+        .getPublicUrl(filePath);
+
+      newImages.push({
+        url: publicUrl,
+        color: null,
+        position: newImages.length,
+      });
+    }
+
+    setImages(newImages);
+    onChange(newImages);
+    setIsUploading(false);
+    // Reset input
+    e.target.value = "";
+  };
+
+  const removeImage = (index: number) => {
+    const nextImages = images.filter((_, i) => i !== index).map((img, i) => ({
+      ...img,
+      position: i,
+    }));
+    setImages(nextImages);
+    onChange(nextImages);
+  };
+
+  const updateColor = (index: number, color: string | null) => {
+    const nextImages = [...images];
+    nextImages[index] = { ...nextImages[index], color };
+    setImages(nextImages);
+    onChange(nextImages);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        {images.map((img, index) => (
+          <div key={index} className="relative group bg-neutral-50 rounded-lg p-2 border border-neutral-200">
+            <div className="aspect-square relative mb-2">
+              <Image
+                src={img.url}
+                alt={`Imagen ${index}`}
+                fill
+                className="rounded-md object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => removeImage(index)}
+                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase font-bold text-neutral-400">Color</label>
+              <ColorSelect 
+                value={img.color || ""} 
+                onChange={(color) => updateColor(index, color || null)}
+                size="sm"
+              />
+            </div>
+          </div>
+        ))}
+
+        <label className={`
+          aspect-square flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg cursor-pointer hover:border-black transition-colors bg-neutral-50
+          ${isUploading ? "opacity-50 cursor-not-allowed" : ""}
+        `}>
+          <input
+            type="file"
+            multiple
+            accept="image/*"
+            onChange={handleUpload}
+            disabled={isUploading}
+            className="hidden"
+          />
+          <svg className="w-8 h-8 text-neutral-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
+          </svg>
+          <span className="text-xs font-medium text-neutral-600">
+            {isUploading ? "Subiendo..." : "Subir fotos"}
+          </span>
+        </label>
+      </div>
+      
+      <p className="text-xs text-neutral-500">
+        Tip: Asocia cada foto a un color para que el cliente las vea al seleccionar la variante. Si lo dejas vacío, será una foto general.
+      </p>
+    </div>
+  );
+}

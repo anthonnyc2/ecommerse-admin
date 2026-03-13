@@ -13,6 +13,10 @@ export async function createProductAction(prevState: unknown, formData: FormData
     const brand = formData.get('brand') as string;
     const active = formData.get('active') === 'true';
 
+    if (!category) {
+      throw new Error('La categoría es obligatoria');
+    }
+
     // Parse dynamic variants
     const skus = formData.getAll('variant_sku') as string[];
     const prices = formData.getAll('variant_price') as string[];
@@ -28,12 +32,9 @@ export async function createProductAction(prevState: unknown, formData: FormData
       color: colors[index] || null,
     }));
 
-    // Parse image URLs (we'll assume the form passes uploaded URLs as hidden inputs for now)
-    const imageUrls = formData.getAll('image_url') as string[];
-    const images = imageUrls.map((url, index) => ({
-      url,
-      position: index,
-    }));
+    // Parse images from JSON
+    const imagesJson = formData.get('images_json') as string;
+    const images = imagesJson ? JSON.parse(imagesJson) : [];
 
     // Slug generation (basic example)
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');

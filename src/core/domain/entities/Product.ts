@@ -27,6 +27,7 @@ export interface ProductImage {
   productId: string; // UUID
   url: string;
   position: number;
+  color: string | null;
   createdAt?: string;
 }
 
