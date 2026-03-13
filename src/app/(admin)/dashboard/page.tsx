@@ -1,103 +1,35 @@
-import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
-import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
+import { Suspense } from "react";
+import DashboardFilters from "./DashboardFilters";
+import DashboardSkeleton from "./DashboardSkeleton";
+import DashboardContent from "./DashboardContent";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
-  // Inicializamos repositorios (en un proyecto más grande usaríamos INyeccion de Dependencias o un Unit of Work)
-  const saleRepo = new SupabaseSaleRepository();
-  const productRepo = new SupabaseProductRepository();
-  
-  // Obtenemos datos para el dashboard
-  const salesTask = saleRepo.getAllSales().catch(() => []);
-  const productsTask = productRepo.getAllProducts().catch(() => []);
-  const customersTask = saleRepo.getAllCustomers().catch(() => []);
-
-  const [sales, products, customers] = await Promise.all([salesTask, productsTask, customersTask]);
-
-  // Only consider COMPLETED sales for all metrics and the recent list
-  const completedSales = sales.filter(sale => sale.status !== 'CANCELLED');
-
-  // Cálculos básicos
-  const totalCollected = completedSales.reduce((acc, sale) => acc + Number(sale.amountPaid || 0), 0);
-  const totalReceivable = completedSales.reduce((acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)), 0);
-  const totalBilled = completedSales.reduce((acc, sale) => acc + Number(sale.total), 0);
-  
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const totalItemsSold = completedSales.reduce((acc, sale) => acc + sale.items.reduce((sAcc, item) => sAcc + item.quantity, 0), 0);
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ start?: string; end?: string }>;
+}) {
+  const params = await searchParams;
 
   return (
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Dashboard</h1>
-          <p className="text-neutral-500 mt-1">Resumen general de tu negocio.</p>
-        </div>
-        <div className="mt-4 sm:mt-0 px-4 py-2 bg-neutral-100 rounded-lg border border-neutral-200">
-          <p className="text-[10px] font-bold uppercase text-neutral-500 tracking-wider">Total Facturado</p>
-          <p className="text-sm font-black text-neutral-900">Bs. {totalBilled.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card Ingresos Recaudados */}
-        <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm relative overflow-hidden group">
-          <dt className="text-sm font-medium text-neutral-500 truncate">Ingresos (Recaudado)</dt>
-          <dd className="mt-2 text-3xl font-black text-green-600">Bs. {totalCollected.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
-          <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity">
-            <svg className="w-24 h-24 text-black" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.97 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.61-2.4 1.53 0 .8.63 1.4 2.1 1.74 2.39.52 4.75 1.28 4.75 4.18 0 2.05-1.49 3.11-3.13 3.51z"/></svg>
-          </div>
-        </div>
-
-        {/* Card Cuentas por Cobrar */}
-        <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm relative overflow-hidden group">
-          <dt className="text-sm font-medium text-neutral-500 truncate">Por Cobrar (Crédito)</dt>
-          <dd className="mt-2 text-3xl font-black text-red-600">Bs. {totalReceivable.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
-          <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity text-red-900">
-            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-          </div>
-        </div>
-
-        {/* Card Productos */}
-        <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm">
-          <dt className="text-sm font-medium text-neutral-500 truncate">Productos Base</dt>
-          <dd className="mt-2 text-3xl font-semibold text-neutral-900">{products.length}</dd>
-        </div>
-
-        {/* Card Clientes */}
-        <div className="bg-white p-6 rounded-xl border border-neutral-200 shadow-sm">
-          <dt className="text-sm font-medium text-neutral-500 truncate">Clientes Registrados</dt>
-          <dd className="mt-2 text-3xl font-semibold text-neutral-900">{customers.length}</dd>
+          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+            Dashboard
+          </h1>
+          <p className="text-neutral-500 mt-1">
+            Resumen general de tu negocio.
+          </p>
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white shadow-sm border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="p-6 border-b border-neutral-200 flex justify-between items-center">
-            <h3 className="font-semibold text-neutral-900">Últimas Ventas</h3>
-            <span className="text-[10px] uppercase font-bold text-neutral-400">{completedSales.length} totales</span>
-          </div>
-          <ul className="divide-y divide-neutral-100">
-            {completedSales.slice(0, 5).map((sale) => (
-              <li key={sale.id} className="p-6 flex justify-between items-center hover:bg-neutral-50 transition-colors">
-                <div>
-                  <p className="font-medium text-neutral-900">{sale.customer?.name || "Venta anónima"}</p>
-                  <p className="text-sm text-neutral-500">{new Date(sale.createdAt!).toLocaleDateString()} • {sale.items.length} ítems</p>
-                </div>
-                <div className="text-right">
-                  <p className="font-bold text-neutral-900">Bs. {Number(sale.total).toFixed(2)}</p>
-                  {Number(sale.total) - Number(sale.amountPaid) > 0 && (
-                    <span className="text-[10px] font-bold text-red-500 uppercase">Saldo: Bs. {(Number(sale.total) - Number(sale.amountPaid)).toFixed(2)}</span>
-                  )}
-                </div>
-              </li>
-            ))}
-            {completedSales.length === 0 && (
-              <li className="p-6 text-center text-neutral-500 text-sm">No hay ventas registradas aún.</li>
-            )}
-          </ul>
-        </div>
-      </div>
+      <DashboardFilters />
+
+      <Suspense key={JSON.stringify(params)} fallback={<DashboardSkeleton />}>
+        <DashboardContent searchParams={params} />
+      </Suspense>
     </div>
   );
 }

@@ -6,16 +6,28 @@ import { PaymentMethod } from '@/lib/sales-constants';
 
 export class SupabaseSaleRepository implements ISaleRepository {
   
-  async getAllSales(): Promise<SaleWithDetails[]> {
+  async getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]> {
     const supabase = await createClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('sales')
       .select(`
         *,
         customers (*),
         sale_items (*)
-      `)
-      .order('created_at', { ascending: false });
+      `);
+
+    if (filters?.startDate) {
+      // Si solo viene la fecha YYYY-MM-DD, aseguramos que empiece al inicio del día
+      const start = filters.startDate.length === 10 ? `${filters.startDate}T00:00:00` : filters.startDate;
+      query = query.gte('created_at', start);
+    }
+    if (filters?.endDate) {
+      // Si solo viene la fecha YYYY-MM-DD, aseguramos que incluya todo el día hasta el final
+      const end = filters.endDate.length === 10 ? `${filters.endDate}T23:59:59.999` : filters.endDate;
+      query = query.lte('created_at', end);
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
 
     if (error) throw new Error(error.message);
 

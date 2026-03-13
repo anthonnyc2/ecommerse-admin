@@ -2,7 +2,7 @@ import { Customer, Sale, SaleItem, SaleWithDetails, Payment } from "../entities/
 
 export interface ISaleRepository {
   // Sales
-  getAllSales(): Promise<SaleWithDetails[]>;
+  getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]>;
   getSaleById(id: string): Promise<SaleWithDetails | null>;
   createSale(saleData: Omit<Sale, 'id' | 'createdAt'>, items: Omit<SaleItem, 'id' | 'saleId' | 'createdAt'>[]): Promise<SaleWithDetails>;
   cancelSale(saleId: string): Promise<boolean>;
