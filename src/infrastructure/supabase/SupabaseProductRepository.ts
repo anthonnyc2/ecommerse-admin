@@ -9,8 +9,8 @@ function mapVariant(v: DbVariant): ProductVariant {
     id: v.id,
     productId: v.product_id,
     sku: v.sku,
-    price: v.price,
-    compareAtPrice: v.compare_at_price,
+    price: Number(v.price),
+    compareAtPrice: v.compare_at_price ? Number(v.compare_at_price) : null,
     color: v.color,
     size: v.size,
     createdAt: v.created_at,
@@ -237,6 +237,22 @@ export class SupabaseProductRepository implements IProductRepository {
     data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>
   ): Promise<ProductVariant> {
     const supabase = await createClient();
+
+    // 1. Check if SKU is changing and if the new SKU is already taken
+    if (data.sku) {
+      const { data: existing, error: checkError } = await supabase
+        .from('product_variants')
+        .select('id')
+        .eq('sku', data.sku)
+        .neq('id', id)
+        .maybeSingle();
+
+      if (checkError) throw new Error(checkError.message);
+      if (existing) {
+        throw new Error(`El SKU "${data.sku}" ya está siendo usado por otra variante`);
+      }
+    }
+
     const { data: updated, error } = await supabase
       .from('product_variants')
       .update({
@@ -245,6 +261,7 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(data.compareAtPrice !== undefined && { compare_at_price: data.compareAtPrice }),
         ...(data.color !== undefined && { color: data.color }),
         ...(data.size !== undefined && { size: data.size }),
+        updated_at: new Date().toISOString(),
       })
       .eq('id', id)
       .select()

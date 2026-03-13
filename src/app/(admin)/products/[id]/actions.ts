@@ -67,3 +67,40 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
   }
 }
 
+export async function addVariantAction(prevState: unknown, formData: FormData) {
+  try {
+    const productId = formData.get('productId') as string;
+    const sku = formData.get('sku') as string;
+    const priceStr = formData.get('price') as string;
+    const compareAtPriceStr = formData.get('compareAtPrice') as string;
+    const color = formData.get('color') as string;
+    const size = formData.get('size') as string;
+
+    if (!productId) throw new Error('ID de producto requerido');
+    if (!sku) throw new Error('El SKU es requerido');
+    if (!priceStr || Number(priceStr) <= 0) throw new Error('El precio debe ser mayor a 0');
+
+    const price = Number(priceStr);
+    const compareAtPrice = compareAtPriceStr ? Number(compareAtPriceStr) : null;
+
+    if (compareAtPrice !== null && compareAtPrice <= price) {
+      throw new Error('El precio original debe ser mayor al precio actual');
+    }
+
+    const repository = new SupabaseProductRepository();
+    await repository.createProductVariants([{
+      productId,
+      sku,
+      price,
+      compareAtPrice,
+      color: color || null,
+      size: size || null,
+    }]);
+
+    revalidatePath(`/products/${productId}`);
+    return { success: true };
+  } catch (error: unknown) {
+    const err = error as Error;
+    return { error: err.message };
+  }
+}

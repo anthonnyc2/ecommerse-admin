@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useActionState } from "react";
 import { createProductAction } from "./actions";
 import Link from "next/link";
+import ColorSelect from "@/components/ColorSelect";
 
 export default function NewProductForm() {
   const [state, formAction, pending] = useActionState(
@@ -208,24 +209,24 @@ export default function NewProductForm() {
                     <label className="block text-xs font-medium text-neutral-700">
                       Talla
                     </label>
-                    <input
-                      type="text"
+                    <select
                       name="variant_size"
-                      placeholder="Ej. M"
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
-                    />
+                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
+                    >
+                      <option value="">— Sin talla —</option>
+                      <option value="S">S</option>
+                      <option value="M">M</option>
+                      <option value="L">L</option>
+                      <option value="XL">XL</option>
+                      <option value="UNICA">ÚNICA</option>
+                    </select>
                   </div>
 
                   <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-neutral-700">
                       Color
                     </label>
-                    <input
-                      type="text"
-                      name="variant_color"
-                      placeholder="Ej. Rojo"
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
-                    />
+                    <ColorSelect name="variant_color" />
                   </div>
                   <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-neutral-700">
