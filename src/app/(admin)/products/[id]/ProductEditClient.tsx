@@ -211,7 +211,6 @@ export default function ProductEditClient({
                 key={`${v.id}-${v.updatedAt}`}
                 variant={v}
                 productId={product.id}
-                category={category}
               />
             ))}
           </div>

@@ -7,6 +7,8 @@ interface ColorSelectProps {
   onChange?: (value: string) => void;
   className?: string;
   size?: "sm" | "md";
+  disabled?: boolean;
+  required?: boolean;
 }
 
 /**
@@ -19,6 +21,8 @@ export default function ColorSelect({
   onChange,
   className = "",
   size = "md",
+  disabled = false,
+  required = false,
 }: ColorSelectProps) {
   const solidColors = Object.entries(PRODUCT_COLORS).filter(
     ([, hex]) => hex !== "animal-print",
@@ -36,9 +40,11 @@ export default function ColorSelect({
       defaultValue={defaultValue ? defaultValue.toUpperCase() : undefined}
       value={value ? value.toUpperCase() : undefined}
       onChange={(e) => onChange?.(e.target.value)}
-      className={`${baseClass} ${className}`}
+      disabled={disabled}
+      required={required}
+      className={`${baseClass} ${className} ${disabled ? "opacity-60 cursor-not-allowed bg-neutral-50" : ""}`}
     >
-      <option value="">— Sin color —</option>
+      <option value="">{required ? "— Seleccionar color * —" : "— Sin color —"}</option>
       {solidColors.map(([key]) => (
         <option key={key} value={key.toUpperCase()}>
           {key}

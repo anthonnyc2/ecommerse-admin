@@ -146,6 +146,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
             name="size"
             value={size}
             onChange={updateSize}
+            required
           />
         </div>
 
@@ -155,6 +156,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
           <ColorSelect 
             value={color}
             onChange={(val) => updateColor(val || "")}
+            required
           />
           <input type="hidden" name="color" value={color} />
         </div>

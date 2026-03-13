@@ -1,58 +1,35 @@
 'use client';
 
-import { useActionState, useState, useMemo, useEffect } from 'react';
+import { useActionState } from 'react';
 import { updateVariantAction } from './actions';
 import { ProductVariant } from '@/core/domain/entities/Product';
 import ColorSelect from '@/components/ColorSelect';
 import SizeSelect from '@/components/SizeSelect';
-import { formatSKU, generateProductCode } from '@/lib/sku';
 
 interface VariantEditRowProps {
   variant: ProductVariant;
   productId: string;
-  category: string;
 }
 
-export default function VariantEditRow({ variant, productId, category }: VariantEditRowProps) {
+export default function VariantEditRow({ variant, productId }: VariantEditRowProps) {
   const [state, formAction, pending] = useActionState(
     updateVariantAction,
     null as { success?: boolean; error?: string } | null,
   );
 
-  const [sku, setSku] = useState(variant.sku);
-  const [color, setColor] = useState(variant.color || "");
-  const [size, setSize] = useState(variant.size || "");
-
-  // Determine the product code from existing variant SKU (e.g. VESA7B2-...)
-  const productCode = useMemo(() => {
-    const match = variant.sku.match(/^[A-Z]{3}([A-Z0-9]{4})/);
-    return match ? match[1] : generateProductCode();
-  }, [variant.sku]);
-
-  // Update SKU when color or size changes
-  const handleSizeChange = (newSize: string) => {
-    setSize(newSize);
-    setSku(formatSKU(category, productCode, color, newSize));
-  };
-
-  const handleColorChange = (newColor: string) => {
-    setColor(newColor);
-    setSku(formatSKU(category, productCode, newColor, size));
-  };
-
-  // If category changes (from parent), update SKU too
-  useEffect(() => {
-    setSku(formatSKU(category, productCode, color, size));
-  }, [category, productCode, color, size]);
+  // For existing variants, we disable SKU and Size changes to maintain traceability.
+  // We also remove the reactive SKU update logic for existing items.
 
   const inputClass =
-    'block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6';
+    'block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 disabled:bg-neutral-50 disabled:text-neutral-500 disabled:ring-neutral-200';
 
   return (
     <form action={formAction} className="rounded-lg border border-neutral-200 p-4 space-y-4">
       {/* Hidden fields */}
       <input type="hidden" name="variantId" value={variant.id} />
       <input type="hidden" name="productId" value={productId} />
+      <input type="hidden" name="sku" value={variant.sku} />
+      <input type="hidden" name="size" value={variant.size || ""} />
 
       {/* Status messages */}
       {state?.error && (
@@ -65,13 +42,11 @@ export default function VariantEditRow({ variant, productId, category }: Variant
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {/* SKU */}
         <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <label className="block text-xs font-medium text-neutral-600 mb-1">SKU</label>
+          <label className="block text-xs font-medium text-neutral-600 mb-1">SKU (Inalterable)</label>
           <input
             type="text"
-            name="sku"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-            required
+            value={variant.sku}
+            disabled
             className={inputClass}
           />
         </div>
@@ -112,11 +87,13 @@ export default function VariantEditRow({ variant, productId, category }: Variant
           <label className="block text-[10px] uppercase font-bold text-neutral-400 mb-1">
             Talla
           </label>
-          <SizeSelect
-            name="size"
-            value={size}
-            onChange={handleSizeChange}
-          />
+          <div className="relative">
+            <SizeSelect
+              value={variant.size || ""}
+              disabled={true}
+              className="opacity-60 cursor-not-allowed bg-neutral-50"
+            />
+          </div>
         </div>
 
         {/* Color */}
@@ -125,11 +102,10 @@ export default function VariantEditRow({ variant, productId, category }: Variant
             Color
           </label>
           <ColorSelect
-            name="color"
-            value={color}
-            onChange={handleColorChange}
+            defaultValue={variant.color}
+            disabled={true}
           />
-          <input type="hidden" name="color" value={color} />
+          <input type="hidden" name="color" value={variant.color || ""} />
         </div>
       </div>
 

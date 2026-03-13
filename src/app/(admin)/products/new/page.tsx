@@ -247,16 +247,18 @@ export default function NewProductForm() {
                       name="variant_size"
                       value={variant.size}
                       onChange={(val) => updateVariant(variant.id, "size", val)}
+                      required
                     />
                   </div>
-
+@@
                   <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-neutral-700">
-                      Color
+                      Color *
                     </label>
                     <ColorSelect 
                       value={variant.color}
                       onChange={(val) => updateVariant(variant.id, "color", val || "")}
+                      required
                     />
                     <input type="hidden" name="variant_color" value={variant.color} />
                   </div>
