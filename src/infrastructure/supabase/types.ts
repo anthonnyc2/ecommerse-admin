@@ -1,0 +1,91 @@
+export interface DbProduct {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  category: string | null;
+  brand: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbVariant {
+  id: string;
+  product_id: string;
+  sku: string;
+  price: number;
+  color: string | null;
+  size: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbImage {
+  id: string;
+  product_id: string;
+  url: string;
+  position: number;
+  created_at: string;
+}
+
+export interface DbInventory {
+  variant_id: string;
+  stock: number;
+  updated_at: string;
+}
+
+export interface DbMovement {
+  id: string;
+  variant_id: string;
+  type: string;
+  quantity: number;
+  reference_id: string | null;
+  created_at: string;
+}
+
+export interface DbCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface DbSaleItem {
+  id: string;
+  sale_id: string;
+  variant_id: string;
+  quantity: number;
+  price: number;
+  created_at: string;
+}
+
+export interface DbSale {
+  id: string;
+  customer_id: string | null;
+  total: number;
+  status: string;
+  created_at: string;
+}
+
+// Joined Types for queries
+
+export interface DbProductWithRelations extends DbProduct {
+  product_variants: DbVariant[];
+  product_images: DbImage[];
+}
+
+export interface DbVariantWithProduct extends DbVariant {
+  products: DbProduct;
+}
+
+export interface DbInventoryWithRelations extends DbInventory {
+  product_variants: DbVariantWithProduct | null;
+}
+
+export interface DbSaleWithRelations extends DbSale {
+  customers: DbCustomer | null;
+  sale_items: DbSaleItem[];
+}

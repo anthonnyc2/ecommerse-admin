@@ -1,0 +1,280 @@
+import { createClient } from './server';
+import { IProductRepository } from '@/core/domain/repositories/IProductRepository';
+import { Product, ProductWithDetails, ProductVariant, ProductImage } from '@/core/domain/entities/Product';
+import { DbProductWithRelations, DbVariant, DbImage } from './types';
+
+export class SupabaseProductRepository implements IProductRepository {
+  
+  async getAllProducts(): Promise<ProductWithDetails[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        *,
+        product_variants (*),
+        product_images (*)
+      `)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+
+    // Map the database response to the domain entity
+    return (data as unknown as DbProductWithRelations[]).map((item) => ({
+      id: item.id,
+      name: item.name,
+      slug: item.slug,
+      description: item.description,
+      category: item.category,
+      brand: item.brand,
+      active: item.active,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      variants: item.product_variants.map((v) => ({
+        id: v.id,
+        productId: v.product_id,
+        sku: v.sku,
+        price: v.price,
+        color: v.color,
+        size: v.size,
+        createdAt: v.created_at,
+        updatedAt: v.updated_at,
+      })),
+      images: item.product_images.map((img) => ({
+        id: img.id,
+        productId: img.product_id,
+        url: img.url,
+        position: img.position,
+        createdAt: img.created_at,
+      }))
+    }));
+  }
+
+  async getProductBySlug(slug: string): Promise<ProductWithDetails | null> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        *,
+        product_variants (*),
+        product_images (*)
+      `)
+      .eq('slug', slug)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // Not found
+      throw new Error(error.message);
+    }
+
+    const typedData = data as unknown as DbProductWithRelations;
+
+    return {
+      id: typedData.id,
+      name: typedData.name,
+      slug: typedData.slug,
+      description: typedData.description,
+      category: typedData.category,
+      brand: typedData.brand,
+      active: typedData.active,
+      createdAt: typedData.created_at,
+      updatedAt: typedData.updated_at,
+      variants: typedData.product_variants.map((v) => ({
+        id: v.id,
+        productId: v.product_id,
+        sku: v.sku,
+        price: v.price,
+        color: v.color,
+        size: v.size,
+        createdAt: v.created_at,
+        updatedAt: v.updated_at,
+      })),
+      images: typedData.product_images.map((img) => ({
+        id: img.id,
+        productId: img.product_id,
+        url: img.url,
+        position: img.position,
+        createdAt: img.created_at,
+      }))
+    };
+  }
+
+  async getProductById(id: string): Promise<ProductWithDetails | null> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        *,
+        product_variants (*),
+        product_images (*)
+      `)
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // Not found
+      throw new Error(error.message);
+    }
+
+    const typedData = data as unknown as DbProductWithRelations;
+
+    return {
+      id: typedData.id,
+      name: typedData.name,
+      slug: typedData.slug,
+      description: typedData.description,
+      category: typedData.category,
+      brand: typedData.brand,
+      active: typedData.active,
+      createdAt: typedData.created_at,
+      updatedAt: typedData.updated_at,
+      variants: typedData.product_variants.map((v) => ({
+        id: v.id,
+        productId: v.product_id,
+        sku: v.sku,
+        price: v.price,
+        color: v.color,
+        size: v.size,
+        createdAt: v.created_at,
+        updatedAt: v.updated_at,
+      })),
+      images: typedData.product_images.map((img) => ({
+        id: img.id,
+        productId: img.product_id,
+        url: img.url,
+        position: img.position,
+        createdAt: img.created_at,
+      }))
+    };
+  }
+
+  async createProduct(productData: Omit<Product, "id" | "createdAt" | "updatedAt">): Promise<Product> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .insert([{
+        name: productData.name,
+        slug: productData.slug,
+        description: productData.description,
+        category: productData.category,
+        brand: productData.brand,
+        active: productData.active
+      }])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    return {
+      id: data.id,
+      name: data.name,
+      slug: data.slug,
+      description: data.description,
+      category: data.category,
+      brand: data.brand,
+      active: data.active,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    };
+  }
+
+  async createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]> {
+    if (variants.length === 0) return [];
+    const supabase = await createClient();
+    
+    // Convert camelCase domain model to snake_case db model
+    const dbVariants = variants.map(v => ({
+      product_id: v.productId,
+      sku: v.sku,
+      price: v.price,
+      color: v.color,
+      size: v.size
+    }));
+
+    const { data, error } = await supabase
+      .from('product_variants')
+      .insert(dbVariants)
+      .select();
+
+    if (error) throw new Error(error.message);
+
+    return (data as DbVariant[]).map((v) => ({
+      id: v.id,
+      productId: v.product_id,
+      sku: v.sku,
+      price: v.price,
+      color: v.color,
+      size: v.size,
+      createdAt: v.created_at,
+      updatedAt: v.updated_at,
+    }));
+  }
+
+  async createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]> {
+    if (images.length === 0) return [];
+    const supabase = await createClient();
+
+    const dbImages = images.map(img => ({
+      product_id: img.productId,
+      url: img.url,
+      position: img.position
+    }));
+
+    const { data, error } = await supabase
+      .from('product_images')
+      .insert(dbImages)
+      .select();
+
+    if (error) throw new Error(error.message);
+
+    return (data as DbImage[]).map((img) => ({
+      id: img.id,
+      productId: img.product_id,
+      url: img.url,
+      position: img.position,
+      createdAt: img.created_at,
+    }));
+  }
+
+  async updateProduct(id: string, productData: Partial<Product>): Promise<Product> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .update({
+        ...(productData.name && { name: productData.name }),
+        ...(productData.slug && { slug: productData.slug }),
+        ...(productData.description !== undefined && { description: productData.description }),
+        ...(productData.category !== undefined && { category: productData.category }),
+        ...(productData.brand !== undefined && { brand: productData.brand }),
+        ...(productData.active !== undefined && { active: productData.active }),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    return {
+      id: data.id,
+      name: data.name,
+      slug: data.slug,
+      description: data.description,
+      category: data.category,
+      brand: data.brand,
+      active: data.active,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    };
+  }
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+    return true;
+  }
+}

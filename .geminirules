@@ -1,0 +1,34 @@
+# Raquel Boutique - Gemini AI Rules
+
+You are assisting with the **admin-rb** project (Next.js App Router admin panel) and the connected **raquelboutique** (Astro frontend).
+
+When generating, refactoring, or reviewing code for this project, you MUST adhere strictly to the following rules:
+
+## 1. Clean Architecture Strictness
+- **Framework Isolation**: Business logic MUST NOT be mixed inside React Server Components or API Route Handlers (`src/app`).
+- **Use Cases**: All business logic (e.g., registering a sale, checking stock, saving a product) must reside in `src/core/use-cases`.
+- **Domain Entities**: The `src/core/domain/entities` define the pure shape of our data. Use them.
+- **Repository Pattern**: React components and Use Cases MUST NEVER query Supabase directly. They must use the Interfaces defined in `src/core/domain/repositories` which are implemented in `src/infrastructure/supabase`.
+
+## 2. TypeScript & Typings
+- **NO ANY**: You are forbidden from using the `any` type. If you don't know a type, use `unknown` and perform type narrowing, or define the proper interface.
+- **Supabase DB Types**: When querying Supabase in the Infrastructure layer, ALWAYS type the response using the shared interfaces located at `src/infrastructure/supabase/types.ts`.
+- **ESLint Compliance**: Ensure code compiles without ESLint warnings. Do not leave unused variables or unescaped entities in JSX.
+- **Strict Null Checks**: Always handle `null` or `undefined` returns from the database or external APIs gracefully.
+
+## 3. Database & Supabase Usage
+- **Schema Confidence**: Our schema relies heavily on database triggers (like `process_sale_inventory` for stock reduction). Do not attempt to replicate database trigger logic inside Node.js/Next.js Use Cases. Let the DB do its job.
+- **Data Fetching**: Prefer Server Components for data fetching using the Repositories. Pass serializable data down to Client Components if interactivity is needed.
+
+## 4. UI & Aesthetics (Tailwind CSS)
+- **Minimalist Dashboard**: Follow a clean, modern, neutral-toned design system (black, white, grays, with subtle borders and shadows). 
+- **Consistency**: Use existing UI patterns found in `src/app/(admin)` when creating new views or tables.
+
+## 5. Best Practices & Documentation
+- **Code Clarity**: Write clean, readable code with expressive variable and function names. Prioritize readability and maintainability over overly clever or hyper-concise code.
+- **Meaningful Comments**: Always include block comments for complex functions, especially heavy logic in Use Cases or data mappings in Repositories. Explain the "why" and not just the "what".
+- **Error Handling**: Any external or DB flow must be wrapped in try/catch. Handle errors explicitly so that the web client receives a clear, understandable response (e.g., HTTP 500 with a useful message, or proper server-side logging).
+
+## 6. General Agentic Rules
+- **Context First**: If in doubt about the DB schema, refer to `context.md` or the `types.ts` file before making blind assumptions.
+- **Small Commits / Tool Calls**: Make changes step-by-step to avoid breaking existing functionality, especially when touching core Repositories.

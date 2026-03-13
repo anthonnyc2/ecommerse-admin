@@ -1,0 +1,237 @@
+import { createClient } from './server';
+import { ISaleRepository } from '@/core/domain/repositories/ISaleRepository';
+import { Customer, Sale, SaleItem, SaleWithDetails } from '@/core/domain/entities/Sale';
+import { DbSaleWithRelations, DbCustomer } from './types';
+
+export class SupabaseSaleRepository implements ISaleRepository {
+  
+  async getAllSales(): Promise<SaleWithDetails[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('sales')
+      .select(`
+        *,
+        customers (*),
+        sale_items (*)
+      `)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+
+    return (data as unknown as DbSaleWithRelations[]).map((item) => ({
+      id: item.id,
+      customerId: item.customer_id,
+      total: item.total,
+      status: item.status,
+      createdAt: item.created_at,
+      customer: item.customers ? {
+        id: item.customers.id,
+        name: item.customers.name,
+        email: item.customers.email,
+        phone: item.customers.phone,
+        createdAt: item.customers.created_at,
+      } : null,
+      items: item.sale_items.map((si) => ({
+        id: si.id,
+        saleId: si.sale_id,
+        variantId: si.variant_id,
+        quantity: si.quantity,
+        price: si.price,
+        createdAt: si.created_at,
+      }))
+    }));
+  }
+
+  async getSaleById(id: string): Promise<SaleWithDetails | null> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('sales')
+      .select(`
+        *,
+        customers (*),
+        sale_items (*)
+      `)
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null;
+      throw new Error(error.message);
+    }
+
+    const typedData = data as unknown as DbSaleWithRelations;
+
+    return {
+      id: typedData.id,
+      customerId: typedData.customer_id,
+      total: typedData.total,
+      status: typedData.status,
+      createdAt: typedData.created_at,
+      customer: typedData.customers ? {
+        id: typedData.customers.id,
+        name: typedData.customers.name,
+        email: typedData.customers.email,
+        phone: typedData.customers.phone,
+        createdAt: typedData.customers.created_at,
+      } : null,
+      items: typedData.sale_items.map((si) => ({
+        id: si.id,
+        saleId: si.sale_id,
+        variantId: si.variant_id,
+        quantity: si.quantity,
+        price: si.price,
+        createdAt: si.created_at,
+      }))
+    };
+  }
+
+  async createSale(saleData: Omit<Sale, "id" | "createdAt">, items: Omit<SaleItem, "id" | "saleId" | "createdAt">[]): Promise<SaleWithDetails> {
+    const supabase = await createClient();
+    
+    // 1. Create the Sale
+    const { data: sale, error: saleError } = await supabase
+      .from('sales')
+      .insert({
+        customer_id: saleData.customerId || null,
+        total: saleData.total
+      })
+      .select()
+      .single();
+
+    if (saleError) throw new Error(saleError.message);
+
+    // 2. Create the Sale Items
+    // IMPORTANTE: Al hacer este insert, se va a ejecutar de forma automática el TRIGGER en la base de datos
+    // para descontar el inventario y guardar el historial de movimientos de inventario.
+    const saleItemsToInsert = items.map(item => ({
+      sale_id: sale.id,
+      variant_id: item.variantId,
+      quantity: item.quantity,
+      price: item.price
+    }));
+
+    const { error: itemsError } = await supabase
+      .from('sale_items')
+      .insert(saleItemsToInsert);
+
+    if (itemsError) {
+      // Intento de Rollback manual si falla la inserción de items
+      await supabase.from('sales').delete().eq('id', sale.id);
+      throw new Error("Failed to insert sale items: " + itemsError.message);
+    }
+
+    // Retorna la venta recién creada con sus items y cliente
+    const result = await this.getSaleById(sale.id);
+    if (!result) throw new Error("Sale created but cannot be retrieved right now");
+    
+    return result;
+  }
+
+  async getAllCustomers(): Promise<Customer[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) throw new Error(error.message);
+
+    return (data as unknown as DbCustomer[]).map((item) => ({
+      id: item.id,
+      name: item.name,
+      email: item.email,
+      phone: item.phone,
+      note: item.note,
+      createdAt: item.created_at,
+    }));
+  }
+
+  async getCustomerById(id: string): Promise<Customer | null> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null;
+      throw new Error(error.message);
+    }
+
+    const item = data as unknown as DbCustomer;
+    return {
+      id: item.id,
+      name: item.name,
+      email: item.email,
+      phone: item.phone,
+      note: item.note,
+      createdAt: item.created_at,
+    };
+  }
+
+  async cancelSale(saleId: string): Promise<boolean> {
+    const supabase = await createClient();
+    const { error } = await supabase.rpc('cancel_sale_and_return_inventory', {
+      sale_uuid: saleId
+    });
+
+    if (error) {
+       throw new Error(`Failed to cancel sale: ${error.message}`);
+    }
+
+    return true;
+  }
+
+  async createCustomer(customer: Omit<Customer, "id" | "createdAt">): Promise<Customer> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('customers')
+      .insert([{
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        note: customer.note || null
+      }])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    return {
+      id: data.id,
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      note: data.note,
+      createdAt: data.created_at,
+    };
+  }
+
+  async updateCustomer(id: string, customer: Partial<Omit<Customer, 'id' | 'createdAt'>>): Promise<Customer> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('customers')
+      .update({
+        ...(customer.name !== undefined && { name: customer.name }),
+        ...(customer.email !== undefined && { email: customer.email }),
+        ...(customer.phone !== undefined && { phone: customer.phone }),
+        ...(customer.note !== undefined && { note: customer.note }),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    const item = data as unknown as DbCustomer;
+    return {
+      id: item.id,
+      name: item.name,
+      email: item.email,
+      phone: item.phone,
+      note: item.note,
+      createdAt: item.created_at,
+    };
+  }
+}

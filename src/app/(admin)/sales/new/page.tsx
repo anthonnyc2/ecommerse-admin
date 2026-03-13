@@ -1,0 +1,37 @@
+import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
+import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
+import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
+import PosClient from './PosClient';
+
+export default async function NewSalePage() {
+  const saleRepo = new SupabaseSaleRepository();
+  const productRepo = new SupabaseProductRepository();
+  const inventoryRepo = new SupabaseInventoryRepository();
+
+  const [customers, products, stock] = await Promise.all([
+    saleRepo.getAllCustomers().catch(() => []),
+    productRepo.getAllProducts().catch(() => []),
+    inventoryRepo.getAllStock().catch(() => [])
+  ]);
+
+  // Only show variants from active products that still have stock
+  const availableVariants = products
+    .filter(p => p.active)
+    .flatMap(p => 
+      p.variants.map(v => {
+        const variantStock = stock.find(s => s.variantId === v.id)?.stock || 0;
+        return {
+          variantId: v.id,
+          productId: p.id,
+          name: p.name,
+          sku: v.sku,
+          price: v.price,
+          size: v.size,
+          color: v.color,
+          stock: variantStock
+        };
+      })
+    ).filter(v => v.stock > 0); // Omit variants with absolutely 0 stock from the selector
+
+  return <PosClient customers={customers} availableVariants={availableVariants} />;
+}
