@@ -44,6 +44,8 @@ export default function PosClient({
   const [shipping, setShipping] = useState<number>(0);
   const [tags, setTags] = useState<string[]>([SALE_TAGS[0]]); // Default tag ('En Tienda')
   const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]); // Default ('Efectivo')
+  const [isCredit, setIsCredit] = useState(false);
+  const [amountPaid, setAmountPaid] = useState<number>(0);
 
   const toggleTag = (tag: string) => {
     setTags((prev) =>
@@ -281,6 +283,16 @@ export default function PosClient({
             {/* Hidden field for payment method */}
             <input type="hidden" name="paymentMethod" value={paymentMethod} />
 
+            {/* Hidden fields for credit */}
+            <input type="hidden" name="isCredit" value={String(isCredit)} />
+            {isCredit && (
+              <input
+                type="hidden"
+                name="amountPaid"
+                value={amountPaid.toString()}
+              />
+            )}
+
             <div className="space-y-6">
               {state?.error && (
                 <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
@@ -332,6 +344,68 @@ export default function PosClient({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Credit Toggle */}
+              <div className="border-t border-neutral-100 pt-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex flex-col">
+                    <label className="text-sm font-semibold text-neutral-900">
+                      ¿Es Venta a Crédito?
+                    </label>
+                    <p className="text-xs text-neutral-500">
+                      Permite registrar un abono parcial y cobrar el resto luego.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCredit(!isCredit);
+                      if (!isCredit) setAmountPaid(0);
+                    }}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 ${
+                      isCredit ? "bg-black" : "bg-neutral-200"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        isCredit ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {isCredit && (
+                  <div className="mt-4 p-4 bg-neutral-50 rounded-lg border border-neutral-200 animate-in fade-in slide-in-from-top-1">
+                    <label
+                      htmlFor="amountPaid"
+                      className="block text-xs font-bold uppercase text-neutral-500 mb-2"
+                    >
+                      Abono Inicial (Bs.)
+                    </label>
+                    <input
+                      type="number"
+                      id="amountPaid"
+                      min="0"
+                      max={total}
+                      step="0.01"
+                      value={amountPaid || ""}
+                      onChange={(e) =>
+                        setAmountPaid(
+                          Math.min(total, parseFloat(e.target.value) || 0),
+                        )
+                      }
+                      className="block w-full rounded-md border-0 py-2.5 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm text-center font-bold"
+                      placeholder="0.00"
+                    />
+                    <p className="mt-2 text-[10px] text-neutral-500 text-center">
+                      Saldo restante:{" "}
+                      <span className="font-bold">
+                        Bs. {(total - amountPaid).toFixed(2)}
+                      </span>
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Tag Selector */}

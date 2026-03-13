@@ -8,7 +8,17 @@ export class RegisterSale {
   ) {}
 
   async execute(
-    saleData: { customerId?: string | null, total: number, discount?: number, shipping?: number, tags: string[], paymentMethod: string, note?: string | null },
+    saleData: { 
+      customerId?: string | null, 
+      total: number, 
+      discount?: number, 
+      shipping?: number, 
+      tags: string[], 
+      paymentMethod: string, 
+      paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING',
+      amountPaid: number,
+      note?: string | null 
+    },
     items: { variantId: string, quantity: number, price: number }[]
   ) {
     if (items.length === 0) throw new Error("A sale must contain at least one item");
@@ -33,6 +43,22 @@ export class RegisterSale {
       }
     }
 
-    return this.saleRepository.createSale(saleData, items);
+    // Create the sale
+    const sale = await this.saleRepository.createSale({
+      ...saleData,
+      items: items.map(i => ({ ...i, id: '', saleId: '' })) // Temporarily empty IDs for the entity before creation
+    }, items);
+
+    // If there's an initial payment, register it in the payments table too
+    if (saleData.amountPaid > 0) {
+      await this.saleRepository.registerPayment({
+        saleId: sale.id,
+        amount: saleData.amountPaid,
+        method: saleData.paymentMethod,
+        note: "Abono inicial en el momento de la venta"
+      });
+    }
+
+    return sale;
   }
 }

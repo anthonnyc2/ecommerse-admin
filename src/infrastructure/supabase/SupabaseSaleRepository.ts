@@ -1,7 +1,8 @@
 import { createClient } from './server';
 import { ISaleRepository } from '@/core/domain/repositories/ISaleRepository';
 import { Customer, Sale, SaleItem, SaleWithDetails } from '@/core/domain/entities/Sale';
-import { DbSaleWithRelations, DbCustomer } from './types';
+import { DbCustomer, DbPayment, DbSaleWithRelations } from './types';
+import { PaymentMethod } from '@/lib/sales-constants';
 
 export class SupabaseSaleRepository implements ISaleRepository {
   
@@ -27,6 +28,8 @@ export class SupabaseSaleRepository implements ISaleRepository {
       status: item.status,
       tags: item.tags || [],
       paymentMethod: item.payment_method || 'Otro',
+      paymentStatus: item.payment_status || 'PAID',
+      amountPaid: item.amount_paid || 0,
       note: item.note,
       createdAt: item.created_at,
       customer: item.customers ? {
@@ -75,6 +78,8 @@ export class SupabaseSaleRepository implements ISaleRepository {
       status: typedData.status,
       tags: typedData.tags || [],
       paymentMethod: typedData.payment_method || 'Otro',
+      paymentStatus: typedData.payment_status || 'PAID',
+      amountPaid: typedData.amount_paid || 0,
       note: typedData.note,
       createdAt: typedData.created_at,
       customer: typedData.customers ? {
@@ -108,6 +113,8 @@ export class SupabaseSaleRepository implements ISaleRepository {
         shipping: saleData.shipping || 0,
         tags: saleData.tags || [],
         payment_method: saleData.paymentMethod,
+        payment_status: saleData.paymentStatus || 'PAID',
+        amount_paid: saleData.amountPaid || 0,
         note: saleData.note || null
       })
       .select()
@@ -198,6 +205,66 @@ export class SupabaseSaleRepository implements ISaleRepository {
     return true;
   }
 
+  async getPaymentsBySaleId(saleId: string) {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('payments')
+      .select('*')
+      .eq('sale_id', saleId)
+      .order('date', { ascending: true });
+
+    if (error) throw error;
+
+    return (data as DbPayment[]).map(item => ({
+      id: item.id,
+      saleId: item.sale_id,
+      amount: item.amount,
+      method: item.method as PaymentMethod,
+      date: item.date,
+      note: item.note || undefined
+    }));
+  }
+
+  async registerPayment(payment: { saleId: string, amount: number, method: string, note?: string | null }) {
+    const supabase = await createClient();
+    // 1. Inserción del pago
+    const { error: paymentError } = await supabase
+      .from('payments')
+      .insert({
+        sale_id: payment.saleId,
+        amount: payment.amount,
+        method: payment.method,
+        note: payment.note || null
+      });
+
+    if (paymentError) throw paymentError;
+
+    // 2. Actualización de la venta (acumular amount_paid)
+    // Primero obtenemos la venta actual para saber el total y cuánto se ha pagado
+    const { data: sale, error: saleError } = await supabase
+      .from('sales')
+      .select('total, amount_paid')
+      .eq('id', payment.saleId)
+      .single();
+
+    if (saleError) throw saleError;
+
+    const newAmountPaid = (sale.amount_paid || 0) + payment.amount;
+    const newStatus = newAmountPaid >= sale.total ? 'PAID' : 'PARTIAL';
+
+    const { error: updateError } = await supabase
+      .from('sales')
+      .update({
+        amount_paid: newAmountPaid,
+        payment_status: newStatus
+      })
+      .eq('id', payment.saleId);
+
+    if (updateError) throw updateError;
+    
+    return true;
+  }
+
   async createCustomer(customer: Omit<Customer, "id" | "createdAt">): Promise<Customer> {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -211,7 +278,12 @@ export class SupabaseSaleRepository implements ISaleRepository {
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('Ya existe un cliente con este número de teléfono.');
+      }
+      throw new Error(error.message);
+    }
 
     return {
       id: data.id,
@@ -237,7 +309,12 @@ export class SupabaseSaleRepository implements ISaleRepository {
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error('Ya existe un cliente con este número de teléfono.');
+      }
+      throw new Error(error.message);
+    }
 
     const item = data as unknown as DbCustomer;
     return {

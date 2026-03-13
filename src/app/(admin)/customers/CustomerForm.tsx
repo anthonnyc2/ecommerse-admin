@@ -102,7 +102,7 @@ export default function CustomerForm({
               htmlFor="phone"
               className="block text-sm font-medium leading-6 text-neutral-900"
             >
-              Teléfono
+              Teléfono <span className="text-red-500">*</span>
             </label>
             <div className="mt-2">
               <input

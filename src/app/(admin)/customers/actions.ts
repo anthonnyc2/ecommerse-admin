@@ -15,12 +15,16 @@ export async function createCustomerAction(prevState: unknown, formData: FormDat
     return { error: 'El nombre es obligatorio.' };
   }
 
+  if (!phone?.trim()) {
+    return { error: 'El número de teléfono es obligatorio.' };
+  }
+
   try {
     const repository = new SupabaseSaleRepository();
     await repository.createCustomer({
       name: name.trim(),
       email: email || null,
-      phone: phone || null,
+      phone: phone!.trim(),
       note: note || null,
     });
   } catch (error: unknown) {
@@ -42,13 +46,14 @@ export async function updateCustomerAction(prevState: unknown, formData: FormDat
 
   if (!id) return { error: 'Customer ID is missing.' };
   if (!name?.trim()) return { error: 'El nombre es obligatorio.' };
+  if (!phone?.trim()) return { error: 'El número de teléfono es obligatorio.' };
 
   try {
     const repository = new SupabaseSaleRepository();
     await repository.updateCustomer(id, {
       name: name.trim(),
       email: email || null,
-      phone: phone || null,
+      phone: phone!.trim(),
       note: note || null,
     });
   } catch (error: unknown) {

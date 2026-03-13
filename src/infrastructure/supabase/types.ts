@@ -50,7 +50,7 @@ export interface DbCustomer {
   id: string;
   name: string;
   email: string | null;
-  phone: string | null;
+  phone: string;
   note: string | null;
   created_at: string;
 }
@@ -73,8 +73,19 @@ export interface DbSale {
   status: string;
   tags: string[];
   payment_method: string;
+  payment_status: 'PAID' | 'PARTIAL' | 'PENDING';
+  amount_paid: number;
   note: string | null;
   created_at: string;
+}
+
+export interface DbPayment {
+  id: string;
+  sale_id: string;
+  amount: number;
+  method: string;
+  date: string;
+  note: string | null;
 }
 
 // Joined Types for queries

@@ -2,9 +2,20 @@ export interface Customer {
   id: string; // UUID
   name: string;
   email?: string | null;
-  phone?: string | null;
+  phone: string;
   note?: string | null; // Internal personal note (e.g., referrals, preferences)
   createdAt?: string;
+}
+
+import { PaymentMethod } from '@/lib/sales-constants';
+
+export interface Payment {
+  id: string;
+  saleId: string;
+  amount: number;
+  method: PaymentMethod;
+  date: string;
+  note?: string;
 }
 
 export interface SaleItem {
@@ -25,11 +36,14 @@ export interface Sale {
   status?: string; // 'COMPLETED' | 'CANCELLED'
   tags: string[];
   paymentMethod: string;
+  paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING';
+  amountPaid: number;
   note?: string | null;
   createdAt?: string;
+  items: SaleItem[];
+  payments?: Payment[];
 }
 
 export interface SaleWithDetails extends Sale {
-  items: SaleItem[];
   customer?: Customer | null;
 }

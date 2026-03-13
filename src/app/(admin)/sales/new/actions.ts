@@ -14,6 +14,8 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const shippingStr = formData.get('shipping') as string | null;
     const tagsJson = formData.get('tags') as string | null;
     const paymentMethod = formData.get('paymentMethod') as string || 'Otro';
+    const isCredit = formData.get('isCredit') === 'true';
+    const amountPaidStr = formData.get('amountPaid') as string | null;
     const note = formData.get('note') as string | null;
     
     if (!itemsJson) throw new Error('No items provided');
@@ -25,21 +27,39 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const discount = discountStr ? parseFloat(discountStr) : 0;
     const shipping = shippingStr ? parseFloat(shippingStr) : 0;
     const tags = tagsJson ? JSON.parse(tagsJson) as string[] : [];
-
+    const amountPaid = parseFloat(amountPaidStr || '0') || 0;
+    
     const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+    const total = subtotal - discount + shipping;
+
+    // Determine payment status
+    let paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING' = 'PAID';
+    if (isCredit) {
+      if (amountPaid <= 0) paymentStatus = 'PENDING';
+      else if (amountPaid < total) paymentStatus = 'PARTIAL';
+      else paymentStatus = 'PAID';
+    }
     
     if (discount > subtotal) {
       throw new Error('El descuento no puede superar el subtotal de los productos.');
     }
-
-    const total = subtotal - discount + shipping;
 
     const repository = new SupabaseSaleRepository();
     const inventoryRepo = new SupabaseInventoryRepository();
     const useCase = new RegisterSale(repository, inventoryRepo);
 
     await useCase.execute(
-      { customerId: customerId || null, total, discount, shipping, tags, paymentMethod, note }, 
+      { 
+        customerId: customerId || null, 
+        total, 
+        discount, 
+        shipping, 
+        tags, 
+        paymentMethod, 
+        paymentStatus,
+        amountPaid: isCredit ? amountPaid : total,
+        note 
+      }, 
       items
     );
 

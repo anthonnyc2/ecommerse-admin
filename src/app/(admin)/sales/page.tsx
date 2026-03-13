@@ -87,6 +87,7 @@ export default async function SalesPage({
                     <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Cliente</th>
                     <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Ítems</th>
                     <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Total</th>
+                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Pago</th>
                     <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Estado</th>
                     <th scope="col" className="relative py-3.5 pl-3 pr-4 sm:pr-6">
                       <span className="sr-only">Detalles</span>
@@ -119,6 +120,29 @@ export default async function SalesPage({
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm font-bold text-neutral-900">
                         ${Number(sale.total).toFixed(2)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-4 text-sm">
+                        <div className="flex flex-col gap-1">
+                          {sale.paymentStatus === 'PAID' ? (
+                            <span className="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 ring-1 ring-inset ring-green-600/20 w-fit">
+                              Saldado
+                            </span>
+                          ) : sale.paymentStatus === 'PARTIAL' ? (
+                            <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20 w-fit">
+                              Parcial
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700 ring-1 ring-inset ring-red-600/20 w-fit">
+                              Pendiente
+                            </span>
+                          )}
+                          
+                          {sale.paymentStatus !== 'PAID' && (
+                            <span className="text-[10px] font-bold text-red-600 px-1">
+                              Faltan: Bs. {(Number(sale.total) - Number(sale.amountPaid)).toFixed(2)}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm">
                         {sale.status === 'CANCELLED' ? (
