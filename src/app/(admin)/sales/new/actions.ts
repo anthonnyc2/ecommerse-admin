@@ -1,12 +1,50 @@
 'use server';
 
-import { RegisterSale } from '@/core/use-cases/RegisterSale';
-import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
-import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
+import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
+import { RegisterSale } from "@/core/use-cases/RegisterSale";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
-export async function processSaleAction(prevState: unknown, formData: FormData) {
+/** Action specific for POS that returns the created customer object */
+export async function fastCreateCustomerAction(
+  prevState: unknown,
+  formData: FormData,
+) {
+  const name = formData.get("name") as string;
+  const phone = formData.get("phone") as string;
+  const email = (formData.get("email") as string) || null;
+  const note = (formData.get("note") as string) || null;
+
+  if (!name?.trim()) return { error: "El nombre es obligatorio." };
+  if (!phone?.trim()) return { error: "El teléfono es obligatorio." };
+
+  try {
+    const repository = new SupabaseSaleRepository();
+    const customer = await repository.createCustomer({
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email,
+      note: note,
+    });
+    return {
+      success: true,
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+      },
+    };
+  } catch (error: unknown) {
+    const err = error as Error;
+    return { error: err.message };
+  }
+}
+
+export async function processSaleAction(
+  prevState: unknown,
+  formData: FormData,
+) {
   try {
     const customerId = formData.get('customerId') as string | null;
     const itemsJson = formData.get('items') as string;

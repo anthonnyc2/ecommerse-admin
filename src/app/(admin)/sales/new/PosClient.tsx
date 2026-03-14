@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState, useMemo } from "react";
+import { useState, useActionState, useMemo, useCallback } from "react";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,6 +10,8 @@ import ProductSearch, {
   Variant as ProductVariantSearch,
 } from "@/components/ProductSearch";
 import CustomerSearch from "@/components/CustomerSearch";
+import CreateCustomerModal from "@/components/CreateCustomerModal";
+import { PlusIcon } from "@heroicons/react/20/solid";
 
 interface PosClientProps {
   customers: { id: string; name: string; phone: string | null }[];
@@ -45,12 +47,23 @@ export default function PosClient({
   ); // Default ('Efectivo')
   const [isCredit, setIsCredit] = useState(false);
   const [amountPaid, setAmountPaid] = useState<number>(0);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [localCustomers, setLocalCustomers] = useState(customers);
 
   const toggleTag = (tag: string) => {
     setTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   };
+
+  const handleCustomerCreated = useCallback((newCustomer: { id: string; name: string; phone: string | null }) => {
+    setLocalCustomers((prev) => [newCustomer, ...prev]);
+    setSelectedCustomerId(newCustomer.id);
+  }, []);
+
+  const handleCloseCustomerModal = useCallback(() => {
+    setIsCustomerModalOpen(false);
+  }, []);
 
   const handleAddToCart = (variant: ProductVariantSearch) => {
     setCart((prev) => {
@@ -312,13 +325,31 @@ export default function PosClient({
                     name="customerId"
                     value={selectedCustomerId}
                   />
-                  <CustomerSearch
-                    customers={customers}
-                    selectedId={selectedCustomerId}
-                    onSelect={setSelectedCustomerId}
-                  />
+                  <div className="flex gap-2">
+                    <div className="flex-1">
+                      <CustomerSearch
+                        customers={localCustomers}
+                        selectedId={selectedCustomerId}
+                        onSelect={setSelectedCustomerId}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomerModalOpen(true)}
+                      className="inline-flex items-center justify-center rounded-xl border border-card-border bg-card p-2.5 text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all shadow-sm"
+                      title="Nuevo Cliente"
+                    >
+                      <PlusIcon className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
+
+              <CreateCustomerModal
+                isOpen={isCustomerModalOpen}
+                onClose={handleCloseCustomerModal}
+                onSuccess={handleCustomerCreated}
+              />
 
               {/* Payment Method Selector */}
               <div>
