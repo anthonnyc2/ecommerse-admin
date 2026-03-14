@@ -20,6 +20,7 @@ export class RegisterSale {
       note?: string | null;
     },
     items: { variantId: string; quantity: number; price: number }[],
+    payments?: { method: string, amount: number, note?: string | null }[]
   ) {
     if (items.length === 0)
       throw new Error("A sale must contain at least one item");
@@ -56,35 +57,26 @@ export class RegisterSale {
       }
     }
 
-    // Create the sale initially with 0 paid and PENDING status
-    // The actual payment will be registered in the next step to avoid double counting
+    // Prepare payments
+    // If no explicit payments array provided, but amountPaid > 0, create a default one
+    let initialPayments = payments || [];
+    if (initialPayments.length === 0 && saleData.amountPaid > 0) {
+      initialPayments = [{
+        method: saleData.paymentMethod,
+        amount: saleData.amountPaid,
+        note: saleData.amountPaid >= saleData.total ? "Pago completo" : "Abono inicial"
+      }];
+    }
+
+    // Create the sale with items and initial payments in one go
     const sale = await this.saleRepository.createSale(
       {
         ...saleData,
-        amountPaid: 0,
-        paymentStatus: "PENDING",
-        items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })), // Temporarily empty IDs for the entity before creation
+        items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })),
       },
       items.map((i) => ({ ...i, costPrice: 0 })),
+      initialPayments
     );
-
-    // If there's an initial payment, register it in the payments table
-    // RegisterPayment will update the sales table's amount_paid and payment_status
-    const fullPayment = saleData.amountPaid >= saleData.total;
-    if (saleData.amountPaid > 0) {
-      await this.saleRepository.registerPayment({
-        saleId: sale.id,
-        amount: saleData.amountPaid,
-        method: saleData.paymentMethod,
-        note: fullPayment
-          ? "Pago completo"
-          : "Abono inicial en el momento de la venta",
-      });
-
-      // Update the local object we return to reflect the payment just made
-      sale.amountPaid = saleData.amountPaid;
-      sale.paymentStatus = fullPayment ? "PAID" : "PARTIAL";
-    }
 
     return sale;
   }

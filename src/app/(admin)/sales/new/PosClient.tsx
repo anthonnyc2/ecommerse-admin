@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState, useMemo, useCallback } from "react";
+import { useState, useActionState, useCallback } from "react";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -45,8 +45,8 @@ export default function PosClient({
   const [paymentMethod, setPaymentMethod] = useState<string>(
     PAYMENT_METHODS[0],
   ); // Default ('Efectivo')
-  const [isCredit, setIsCredit] = useState(false);
-  const [amountPaid, setAmountPaid] = useState<number>(0);
+  const [isCreditManual, setIsCreditManual] = useState(false);
+  const [payments, setPayments] = useState<{ method: string; amount: number }[]>([]);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [localCustomers, setLocalCustomers] = useState(customers);
 
@@ -64,6 +64,26 @@ export default function PosClient({
   const handleCloseCustomerModal = useCallback(() => {
     setIsCustomerModalOpen(false);
   }, []);
+
+  const addPaymentMethod = (method: string) => {
+    setPayments((prev) => {
+      // If method already exists, don't add
+      if (prev.find((p) => p.method === method)) return prev;
+      
+      const remaining = total - prev.reduce((acc, p) => acc + p.amount, 0);
+      return [...prev, { method, amount: Math.max(0, remaining) }];
+    });
+  };
+
+  const removePaymentMethod = (index: number) => {
+    setPayments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updatePaymentAmount = (index: number, amount: number) => {
+    setPayments((prev) =>
+      prev.map((p, i) => (i === index ? { ...p, amount } : p)),
+    );
+  };
 
   const handleAddToCart = (variant: ProductVariantSearch) => {
     setCart((prev) => {
@@ -112,13 +132,14 @@ export default function PosClient({
     setCart((prev) => prev.filter((item) => item.variantId !== variantId));
   };
 
-  const subtotal = useMemo(() => {
-    return cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  }, [cart]);
+  const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
 
-  const total = useMemo(() => {
-    return subtotal - discount + shipping;
-  }, [subtotal, discount, shipping]);
+  const total = subtotal - discount + shipping;
+
+  const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+
+  // Derived credit state: only credit if manual toggle is on AND there's a remaining balance
+  const isCredit = isCreditManual && totalPaid < total;
 
   // Transform cart to submit format
   const cartForSubmit = cart.map((item) => ({
@@ -304,7 +325,7 @@ export default function PosClient({
               <input
                 type="hidden"
                 name="amountPaid"
-                value={amountPaid.toString()}
+                value={totalPaid.toString()}
               />
             )}
 
@@ -352,51 +373,111 @@ export default function PosClient({
               />
 
               {/* Payment Method Selector */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2.5 ml-1">
-                  Método de Pago <span className="text-red-500">*</span>
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {PAYMENT_METHODS.map((method) => (
-                    <button
-                      key={method}
-                      type="button"
-                      onClick={() => setPaymentMethod(method)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                        paymentMethod === method
-                          ? "bg-foreground text-background border-foreground shadow-sm"
-                          : "bg-neutral-50 dark:bg-neutral-900 text-muted border-card-border hover:border-muted"
-                      }`}
-                    >
-                      {method}
-                    </button>
-                  ))}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2.5 ml-1">
+                    Métodos de Pago <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {PAYMENT_METHODS.map((method) => {
+                      const isActive = payments.some(p => p.method === method);
+                      return (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={() => {
+                            if (isActive) {
+                              setPayments(prev => prev.filter(p => p.method !== method));
+                            } else {
+                              addPaymentMethod(method);
+                            }
+                            setPaymentMethod(method); // Primary UI consistency
+                          }}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            isActive
+                              ? "bg-foreground text-background border-foreground shadow-sm"
+                              : "bg-neutral-50 dark:bg-neutral-900 text-muted border-card-border hover:border-muted"
+                          }`}
+                        >
+                          {method}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+
+                {/* Split Payment Desglose */}
+                {payments.length > 0 && (
+                  <div className="bg-neutral-50 dark:bg-neutral-900/50 p-4 rounded-xl border border-card-border space-y-3">
+                    <p className="text-[10px] font-black uppercase text-muted tracking-widest mb-1">
+                      Desglose de Pagos
+                    </p>
+                    {payments.map((p, index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <span className="flex-1 text-sm font-bold text-foreground">{p.method}</span>
+                        <div className="relative w-32">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-[10px]">Bs.</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={p.amount}
+                            onChange={(e) => updatePaymentAmount(index, parseFloat(e.target.value) || 0)}
+                            className="w-full rounded-lg border-card-border bg-card py-1.5 pl-8 pr-3 text-right text-sm font-black text-foreground focus:ring-2 focus:ring-foreground"
+                          />
+                        </div>
+                        <button 
+                          type="button"
+                          onClick={() => removePaymentMethod(index)}
+                          className="p-1.5 text-muted hover:text-red-500 transition-colors"
+                        >
+                          <PlusIcon className="h-4 w-4 rotate-45" />
+                        </button>
+                      </div>
+                    ))}
+                    
+                    <div className="pt-2 border-t border-card-border/50 flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-muted uppercase">Total Pagado</span>
+                      <span className={`text-sm font-black ${
+                        Math.abs(totalPaid - total) < 0.01 
+                        ? "text-green-600 dark:text-green-400" 
+                        : isCredit ? "text-foreground" : "text-red-600 dark:text-red-400"
+                      }`}>
+                        Bs. {totalPaid.toFixed(2)}
+                      </span>
+                    </div>
+                    
+                    {!isCredit && Math.abs(totalPaid - total) > 0.01 && (
+                      <p className="text-[10px] text-red-500 font-bold text-center">
+                        ⚠️ El total debe ser Bs. {total.toFixed(2)} para ventas al contado.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Credit Toggle */}
               <div className="border-t border-card-border/50 pt-6">
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
-                    <label className="text-sm font-bold text-foreground">
+                    <label className={`text-sm font-bold ${totalPaid >= total ? 'text-muted opacity-50' : 'text-foreground'}`}>
                       ¿Es Venta a Crédito?
                     </label>
                     <p className="text-[11px] text-muted">
-                      Permite registrar un abono parcial y cobrar el resto
-                      luego.
+                      {totalPaid >= total 
+                        ? "Bloqueado: Pago total cubierto." 
+                        : "Permite registrar un abono parcial y cobrar el resto luego."}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsCredit(!isCredit);
-                      if (!isCredit) setAmountPaid(0);
-                    }}
+                    disabled={totalPaid >= total}
+                    onClick={() => setIsCreditManual(!isCreditManual)}
                     className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 ${
                       isCredit
                         ? "bg-green-600 dark:bg-green-500"
                         : "bg-neutral-200 dark:bg-neutral-800"
-                    }`}
+                    } ${totalPaid >= total ? 'opacity-30 cursor-not-allowed' : ''}`}
                   >
                     <span
                       className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -420,20 +501,18 @@ export default function PosClient({
                       min="0"
                       max={total}
                       step="0.01"
-                      value={amountPaid || ""}
-                      onChange={(e) =>
-                        setAmountPaid(
-                          Math.min(total, parseFloat(e.target.value) || 0),
-                        )
-                      }
-                      className="block w-full rounded-xl border-card-border bg-card py-2.5 text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm text-center font-black"
-                      placeholder="0.00"
+                      value={totalPaid.toFixed(2)}
+                      disabled
+                      className="block w-full rounded-xl border-card-border bg-neutral-100 dark:bg-neutral-800 py-2.5 text-muted shadow-sm sm:text-sm text-center font-black"
                     />
                     <p className="mt-2 text-[10px] text-muted text-center tracking-tight">
                       Saldo restante:{" "}
                       <span className="font-bold text-red-600 dark:text-red-400">
-                        Bs. {(total - amountPaid).toFixed(2)}
+                        Bs. {(total - totalPaid).toFixed(2)}
                       </span>
+                    </p>
+                    <p className="mt-1 text-[9px] text-center text-muted italic">
+                      Modifica los montos en el desglose superior.
                     </p>
                   </div>
                 )}
@@ -551,33 +630,43 @@ export default function PosClient({
                   </span>
                 </div>
               </div>
-            </div>
 
-            <div className="mt-8 pt-6 border-t border-card-border/50">
-              <button
-                type="submit"
-                disabled={
-                  pending ||
-                  cart.length === 0 ||
-                  discount > subtotal ||
-                  tags.length === 0
-                }
-                className="w-full rounded-xl bg-foreground text-background px-3 py-4 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
-              >
-                {pending ? "Procesando..." : "Finalizar"}
-              </button>
-              <div className="mt-4 text-center">
-                <Link
-                  href="/sales"
-                  className="text-xs font-bold text-muted hover:text-foreground uppercase tracking-widest transition-colors"
-                >
-                  Cancelar Venta
-                </Link>
-              </div>
+                  <input type="hidden" name="discount" value={discount} />
+                  <input type="hidden" name="shipping" value={shipping} />
+                  <input type="hidden" name="customerId" value={selectedCustomerId} />
+                  <input type="hidden" name="tags" value={JSON.stringify(tags)} />
+                  <input type="hidden" name="items" value={JSON.stringify(cart)} />
+                  <input type="hidden" name="isCredit" value={String(isCredit)} />
+                  <input type="hidden" name="paymentMethod" value={paymentMethod} />
+                  <input type="hidden" name="payments" value={JSON.stringify(payments)} />
+                  <input type="hidden" name="amountPaid" value={totalPaid} />
+                  
+                  <button
+                    type="submit"
+                    disabled={
+                      pending ||
+                      cart.length === 0 ||
+                      discount > subtotal ||
+                      tags.length === 0 ||
+                      (!isCredit && Math.abs(totalPaid - total) > 0.01) ||
+                      payments.length === 0
+                    }
+                    className="w-full rounded-xl bg-foreground text-background px-3 py-4 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+                  >
+                    {pending ? "Procesando..." : "Finalizar"}
+                  </button>
+                  <div className="mt-4 text-center">
+                    <Link
+                      href="/sales"
+                      className="text-xs font-bold text-muted hover:text-foreground uppercase tracking-widest transition-colors"
+                    >
+                      Cancelar Venta
+                    </Link>
+                  </div>
+                </div>
+              </form>
             </div>
-          </form>
+          </div>
         </div>
-      </div>
-    </div>
-  );
+      );
 }

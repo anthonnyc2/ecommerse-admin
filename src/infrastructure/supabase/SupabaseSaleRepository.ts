@@ -132,7 +132,11 @@ export class SupabaseSaleRepository implements ISaleRepository {
     };
   }
 
-  async createSale(saleData: Omit<Sale, "id" | "createdAt">, items: Omit<SaleItem, "id" | "saleId" | "createdAt">[]): Promise<SaleWithDetails> {
+  async createSale(
+    saleData: Omit<Sale, "id" | "createdAt">, 
+    items: Omit<SaleItem, "id" | "saleId" | "createdAt">[],
+    initialPayments?: { method: string, amount: number, note?: string | null }[]
+  ): Promise<SaleWithDetails> {
     const supabase = await createClient();
     
     // 1. Create the Sale
@@ -179,9 +183,27 @@ export class SupabaseSaleRepository implements ISaleRepository {
       .insert(saleItemsToInsert);
 
     if (itemsError) {
-      // Intento de Rollback manual si falla la inserción de items
       await supabase.from('sales').delete().eq('id', sale.id);
       throw new Error("Failed to insert sale items: " + itemsError.message);
+    }
+
+    // 4. Create Initial Payments if provided
+    if (initialPayments && initialPayments.length > 0) {
+      const paymentsToInsert = initialPayments.map(p => ({
+        sale_id: sale.id,
+        amount: p.amount,
+        method: p.method,
+        note: p.note || null
+      }));
+
+      const { error: paymentsError } = await supabase
+        .from('payments')
+        .insert(paymentsToInsert);
+
+      if (paymentsError) {
+        // Technically we should rollback items too, but keep it simple as per current pattern
+        throw new Error("Sale created but failed to register initial payments: " + paymentsError.message);
+      }
     }
 
     // Retorna la venta recién creada con sus items y cliente

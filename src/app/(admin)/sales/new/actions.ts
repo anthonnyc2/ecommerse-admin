@@ -59,13 +59,19 @@ export async function processSaleAction(
     if (!itemsJson) throw new Error('No items provided');
     
     const items = JSON.parse(itemsJson) as { variantId: string, quantity: number, price: number }[];
+    const paymentsJson = formData.get('payments') as string | null;
+    const payments = paymentsJson ? JSON.parse(paymentsJson) as { method: string, amount: number, note?: string | null }[] : [];
     
     if (items.length === 0) throw new Error('Sale must contain at least one item');
 
     const discount = discountStr ? parseFloat(discountStr) : 0;
     const shipping = shippingStr ? parseFloat(shippingStr) : 0;
     const tags = tagsJson ? JSON.parse(tagsJson) as string[] : [];
-    const amountPaid = parseFloat(amountPaidStr || '0') || 0;
+    
+    // If we have detailed payments, amountPaid is the sum of them
+    const calculatedAmountPaid = payments.length > 0 
+      ? payments.reduce((acc, p) => acc + p.amount, 0)
+      : parseFloat(amountPaidStr || '0') || 0;
     
     const subtotal = items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
     const total = subtotal - discount + shipping;
@@ -73,8 +79,8 @@ export async function processSaleAction(
     // Determine payment status
     let paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING' = 'PAID';
     if (isCredit) {
-      if (amountPaid <= 0) paymentStatus = 'PENDING';
-      else if (amountPaid < total) paymentStatus = 'PARTIAL';
+      if (calculatedAmountPaid <= 0) paymentStatus = 'PENDING';
+      else if (calculatedAmountPaid < total) paymentStatus = 'PARTIAL';
       else paymentStatus = 'PAID';
     }
     
@@ -95,10 +101,11 @@ export async function processSaleAction(
         tags, 
         paymentMethod, 
         paymentStatus,
-        amountPaid: isCredit ? amountPaid : total,
+        amountPaid: isCredit ? calculatedAmountPaid : total,
         note 
       }, 
-      items
+      items,
+      payments
     );
 
   } catch (error: unknown) {

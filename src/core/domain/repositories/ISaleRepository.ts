@@ -5,7 +5,11 @@ export interface ISaleRepository {
   getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]>;
   getSaleById(id: string): Promise<SaleWithDetails | null>;
   getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]>;
-  createSale(saleData: Omit<Sale, 'id' | 'createdAt'>, items: Omit<SaleItem, 'id' | 'saleId' | 'createdAt'>[]): Promise<SaleWithDetails>;
+  createSale(
+    saleData: Omit<Sale, 'id' | 'createdAt'>, 
+    items: Omit<SaleItem, 'id' | 'saleId' | 'createdAt'>[],
+    initialPayments?: { method: string, amount: number, note?: string | null }[]
+  ): Promise<SaleWithDetails>;
   cancelSale(saleId: string): Promise<boolean>;
   
   // Payments
