@@ -1,5 +1,6 @@
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
+import { SupabaseExpenseRepository } from '@/infrastructure/supabase/SupabaseExpenseRepository';
 
 export default async function DashboardContent({
   searchParams,
@@ -20,16 +21,23 @@ export default async function DashboardContent({
   const start = searchParams.start || defaultStart;
   const end = searchParams.end || defaultEnd;
 
-  // Inicializamos repositorios
+   // Inicializamos repositorios
   const saleRepo = new SupabaseSaleRepository();
   const productRepo = new SupabaseProductRepository();
+  const expenseRepo = new SupabaseExpenseRepository();
   
   // Obtenemos datos para el dashboard con filtros
   const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
   const productsTask = productRepo.getAllProducts().catch(() => []);
   const customersTask = saleRepo.getAllCustomers().catch(() => []);
+  const expensesTask = expenseRepo.findByDateRange(new Date(start), new Date(end)).catch(() => []);
 
-  const [sales, products, customers] = await Promise.all([salesTask, productsTask, customersTask]);
+  const [sales, products, customers, expenses] = await Promise.all([
+    salesTask, 
+    productsTask, 
+    customersTask,
+    expensesTask
+  ]);
 
   // Only consider COMPLETED sales for all metrics and the recent list
   const completedSales = sales.filter(sale => sale.status !== 'CANCELLED');
@@ -52,8 +60,13 @@ export default async function DashboardContent({
     return acc + (subtotal - Number(sale.discount || 0));
   }, 0);
 
-  const totalProfit = totalSalesNet - totalCost;
-  const marginPercentage = totalSalesNet > 0 ? (totalProfit / totalSalesNet) * 100 : 0;
+  const totalProfitBruta = totalSalesNet - totalCost;
+  const marginPercentage = totalSalesNet > 0 ? (totalProfitBruta / totalSalesNet) * 100 : 0;
+
+  // OPEX (Gastos Operativos)
+  const totalExpenses = expenses.reduce((acc, exp) => acc + exp.amount, 0);
+  const netUtility = totalProfitBruta - totalExpenses;
+  const netMarginPercentage = totalSalesNet > 0 ? (netUtility / totalSalesNet) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -75,14 +88,34 @@ export default async function DashboardContent({
         </div>
 
         {/* Card Utilidad Bruta */}
-        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ring-green-500/10 dark:ring-green-400/10">
+        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <div className="flex justify-between items-start">
             <dt className="text-sm font-medium text-muted truncate">Utilidad Bruta</dt>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-tighter">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 uppercase tracking-tighter">
               {marginPercentage.toFixed(1)}% Margen
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">Bs. {totalProfit.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">Bs. {totalProfitBruta.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+        </div>
+
+        {/* Card Gastos (OPEX) */}
+        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
+          <dt className="text-sm font-medium text-muted truncate">Gastos (OPEX)</dt>
+          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">Bs. {totalExpenses.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-red-600 dark:text-red-400">
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
+          </div>
+        </div>
+
+        {/* Card Utilidad Neta */}
+        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ring-green-500/20 dark:ring-green-400/20">
+          <div className="flex justify-between items-start">
+            <dt className="text-sm font-medium text-muted truncate">Utilidad Neta</dt>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-tighter">
+              {netMarginPercentage.toFixed(1)}% Real
+            </span>
+          </div>
+          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">Bs. {netUtility.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-green-600 dark:text-green-400">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
           </div>

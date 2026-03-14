@@ -9,6 +9,7 @@ import {
   UsersIcon,
   InboxStackIcon,
   CreditCardIcon,
+  BanknotesIcon,
   ArrowRightOnRectangleIcon,
   Bars3Icon,
   XMarkIcon,
@@ -20,6 +21,7 @@ const navLinks = [
   { href: "/customers", label: "Clientes", icon: UsersIcon },
   { href: "/inventory", label: "Inventario", icon: InboxStackIcon },
   { href: "/sales", label: "Ventas", icon: CreditCardIcon },
+  { href: "/expenses", label: "Gastos", icon: BanknotesIcon },
 ];
 
 function linkClass(pathname: string, href: string) {
