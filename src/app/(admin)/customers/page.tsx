@@ -1,8 +1,13 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 import CustomersClient from "./CustomersClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Mi Cartera de Clientes",
+};
 
 export default async function CustomersPage() {
   const repository = new SupabaseSaleRepository();
@@ -13,7 +18,7 @@ export default async function CustomersPage() {
       <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Clientes
+            Mi Cartera de Clientes
           </h1>
           <p className="text-muted mt-1">
             Gestiona tu cartera de clientes y su información de contacto.

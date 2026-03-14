@@ -1,6 +1,21 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { notFound } from "next/navigation";
 import CustomerDetailClient from "./CustomerDetailClient";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const repository = new SupabaseSaleRepository();
+  const customer = await repository.getCustomerById(id).catch(() => null);
+
+  return {
+    title: customer ? `Perfil: ${customer.name}` : "Cliente no encontrado",
+  };
+}
 
 interface Props {
   params: {

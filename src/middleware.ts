@@ -1,12 +1,12 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next({
     request: {
       headers: request.headers,
     },
-  })
+  });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,44 +14,50 @@ export async function middleware(request: NextRequest) {
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll()
+          return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value)
+            request.cookies.set(name, value);
             response.cookies.set({
               name,
               value,
               ...options,
-            })
-          })
+            });
+          });
         },
       },
-    }
-  )
+    },
+  );
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
 
   // Si no está auth y trata de ir al admin, llévalo al login
-  if (!user && (path.startsWith('/dashboard') || path.startsWith('/products') || path.startsWith('/inventory') || path.startsWith('/sales'))) {
-    return NextResponse.redirect(new URL('/login', request.url))
+  if (
+    !user &&
+    (path.startsWith("/dashboard") ||
+      path.startsWith("/products") ||
+      path.startsWith("/inventory") ||
+      path.startsWith("/sales"))
+  ) {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   // Si está auth y trata de ir al login o root, llévalo al dashboard
-  if (user && (path === '/login' || path === '/')) {
-    return NextResponse.redirect(new URL('/dashboard', request.url))
+  if (user && (path === "/login" || path === "/")) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   // Si nadie está logueado y va a root, va a login
-  if (!user && path === '/') {
-    return NextResponse.redirect(new URL('/login', request.url))
+  if (!user && path === "/") {
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  return response
+  return response;
 }
 
 export const config = {
@@ -63,6 +69,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - api (API routes except maybe future protected ones)
      */
-    '/((?!_next/static|_next/image|favicon.ico|api).*)',
+    "/((?!_next/static|_next/image|favicon.ico|api).*)",
   ],
-}
+};

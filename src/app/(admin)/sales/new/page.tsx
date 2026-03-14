@@ -1,6 +1,11 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
+
+export const metadata: Metadata = {
+  title: "Terminal de Punto de Venta",
+};
 import PosClient from './PosClient';
 
 export default async function NewSalePage() {

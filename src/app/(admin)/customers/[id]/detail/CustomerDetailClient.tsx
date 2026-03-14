@@ -86,6 +86,7 @@ export default function CustomerDetailClient({
           </Link>
           <div>
             <h1 className="text-3xl font-black tracking-tight text-foreground">
+              <span className="text-sm font-bold text-muted block uppercase tracking-widest mb-1">Perfil de Cliente</span>
               {customer.name}
             </h1>
             <p className="text-muted flex items-center gap-1.5 text-sm">

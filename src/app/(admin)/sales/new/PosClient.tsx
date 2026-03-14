@@ -118,14 +118,14 @@ export default function PosClient({
     <div className="space-y-6 max-w-5xl mx-auto">
       <Breadcrumbs
         items={[
-          { label: "Ventas", href: "/sales" },
-          { label: "Punto de Venta" },
+          { label: "Historial de Ventas", href: "/sales" },
+          { label: "Terminal de Punto de Venta" },
         ]}
       />
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Punto de Venta
+            Terminal de Punto de Venta
           </h1>
           <p className="mt-2 text-sm text-muted">
             Registra una nueva venta seleccionando los productos y asignando un

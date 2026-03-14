@@ -35,7 +35,7 @@ export default function InventoryClient({
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Control de Inventario
+            Control de Stock
           </h1>
           <p className="mt-2 text-sm text-muted">
             Revisa el stock actual de cada variante y registra ajustes u

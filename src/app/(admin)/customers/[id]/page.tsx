@@ -1,7 +1,22 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { notFound } from 'next/navigation';
 import CustomerForm from '../CustomerForm';
 import { updateCustomerAction } from '../actions';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const repository = new SupabaseSaleRepository();
+  const customer = await repository.getCustomerById(id).catch(() => null);
+
+  return {
+    title: customer ? `Editar Perfil: ${customer.name}` : "Cliente no encontrado",
+  };
+}
 
 export default async function EditCustomerPage({
   params,
@@ -17,7 +32,7 @@ export default async function EditCustomerPage({
   return (
     <CustomerForm
       action={updateCustomerAction}
-      title="Editar Cliente"
+      title="Gestión de Perfil de Cliente"
       submitLabel="Guardar Cambios"
       defaultValues={{
         id: customer.id,
@@ -27,7 +42,7 @@ export default async function EditCustomerPage({
         note: customer.note,
       }}
       breadcrumbs={[
-        { label: 'Clientes', href: '/customers' },
+        { label: 'Mi Cartera de Clientes', href: '/customers' },
         { label: customer.name }
       ]}
     />

@@ -1,6 +1,21 @@
+import { Metadata } from "next";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { notFound } from "next/navigation";
 import VariantDetailClient from "./VariantDetailClient";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const repository = new SupabaseInventoryRepository();
+  const detail = await repository.getVariantDetail(id).catch(() => null);
+
+  return {
+    title: detail ? `Kardex: ${detail.variantData.sku}` : "Variante no encontrada",
+  };
+}
 
 interface Props {
   params: Promise<{ id: string }>;

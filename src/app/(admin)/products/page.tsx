@@ -1,9 +1,14 @@
+import { Metadata } from "next";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import Link from "next/link";
 import ProductsClient from "./ProductsClient";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Listado de Productos",
+};
 
 export default async function ProductsPage() {
   const repository = new SupabaseProductRepository();
@@ -19,7 +24,7 @@ export default async function ProductsPage() {
       <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Catálogo
+            Listado de Productos
           </h1>
           <p className="text-muted mt-1">
             Gestiona tu inventario, variantes y presencia visual.

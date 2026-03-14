@@ -1,0 +1,340 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useActionState } from "react";
+import { createProductAction } from "./actions";
+import Link from "next/link";
+import ColorSelect from "@/components/ColorSelect";
+import CategorySelect from "@/components/CategorySelect";
+import SizeSelect from "@/components/SizeSelect";
+import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
+import { generateProductCode, formatSKU } from "@/lib/sku";
+import Breadcrumbs from "@/components/Breadcrumbs";
+
+export default function NewProductClient() {
+  const [state, formAction, pending] = useActionState(
+    createProductAction,
+    null as { error?: string } | null,
+  );
+  
+  const [productCode, setProductCode] = useState("");
+  useEffect(() => {
+    // Generate code on mount and defer setState to avoid "cascading renders" warning
+    const code = generateProductCode();
+    const frameId = requestAnimationFrame(() => setProductCode(code));
+    return () => cancelAnimationFrame(frameId);
+  }, []);
+  const [category, setCategory] = useState("");
+  const [variants, setVariants] = useState([
+    { id: 1, sku: "", price: "", size: "", color: "" },
+  ]);
+  const [images, setImages] = useState<ImageMetadata[]>([]);
+
+  const updateVariant = (id: number, field: string, value: string) => {
+    setVariants(
+      variants.map((v) => {
+        if (v.id === id) {
+          const updated = { ...v, [field]: value };
+          if (field === "color" || field === "size" || field === "category") {
+             updated.sku = formatSKU(category, productCode, updated.color, updated.size);
+          }
+          return updated;
+        }
+        return v;
+      }),
+    );
+  };
+
+  const addVariant = () => {
+    setVariants([
+      ...variants,
+      { id: Date.now(), sku: "", price: "", size: "", color: "" },
+    ]);
+  };
+
+  const removeVariant = (id: number) => {
+    if (variants.length > 1) {
+      setVariants(variants.filter((v) => v.id !== id));
+    }
+  };
+
+  const handleCategoryChange = (val: string) => {
+    setCategory(val);
+    setVariants(prev => prev.map(v => ({
+      ...v,
+      sku: formatSKU(val, productCode, v.color, v.size)
+    })));
+  };
+
+  return (
+    <div className="space-y-6 max-w-2xl mx-auto">
+      <Breadcrumbs
+        items={[
+          { label: "Listado de Productos", href: "/products" },
+          { label: "Registro de Nuevo Producto" },
+        ]}
+      />
+      <div className="sm:flex sm:items-center sm:justify-between px-1">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Registro de Nuevo Producto
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Ingresa los detalles básicos para crear un nuevo producto en el
+            catálogo.
+          </p>
+        </div>
+      </div>
+
+      <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <form action={formAction} className="space-y-8">
+          {state?.error && (
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-4 border border-red-100 dark:border-red-900/50">
+              <div className="flex">
+                <div className="ml-3">
+                  <h3 className="text-sm font-bold text-red-800 dark:text-red-400 uppercase tracking-widest text-[10px]">
+                    Error al guardar
+                  </h3>
+                  <div className="mt-1 text-sm text-red-700 dark:text-red-300">
+                    <p>{state.error}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+            <div className="sm:col-span-4">
+              <label
+                htmlFor="name"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+              >
+                Nombre del Producto *
+              </label>
+              <div className="mt-1">
+                <input
+                  type="text"
+                  name="name"
+                  id="name"
+                  required
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-3">
+              <label
+                htmlFor="category"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+              >
+                Categoría *
+              </label>
+              <div className="mt-1">
+                <CategorySelect
+                  name="category"
+                  value={category}
+                  onChange={handleCategoryChange}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-3">
+              <label
+                htmlFor="brand"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+              >
+                Marca
+              </label>
+              <div className="mt-1">
+                <input
+                  type="text"
+                  name="brand"
+                  id="brand"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="col-span-full">
+              <label
+                htmlFor="description"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+              >
+                Descripción
+              </label>
+              <div className="mt-1">
+                <textarea
+                  id="description"
+                  name="description"
+                  rows={3}
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-6 relative flex items-start">
+              <div className="flex h-6 items-center">
+                <input
+                  id="active"
+                  name="active"
+                  type="checkbox"
+                  value="true"
+                  defaultChecked
+                  className="h-4 w-4 rounded border-card-border bg-card text-foreground focus:ring-foreground"
+                />
+              </div>
+              <div className="ml-3 text-sm leading-6">
+                <label
+                  htmlFor="active"
+                  className="font-bold text-foreground"
+                >
+                  Producto Activo
+                </label>
+                <p className="text-muted text-[11px]">
+                  El producto será visible en el catálogo de inmediato.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-t border-card-border/50 pt-8">
+            <div className="md:flex md:items-center md:justify-between mb-6">
+              <h2 className="text-sm font-black uppercase tracking-widest text-muted">
+                Configuración de Variantes
+              </h2>
+              <button
+                type="button"
+                onClick={addVariant}
+                className="mt-4 md:mt-0 inline-flex items-center gap-x-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-foreground shadow-sm border border-card-border hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all active:scale-95"
+              >
+                + Agregar Variante
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {variants.map((variant) => (
+                <div
+                  key={variant.id}
+                  className="bg-neutral-100/50 dark:bg-neutral-900/40 p-6 rounded-2xl border border-card-border grid grid-cols-1 gap-6 sm:grid-cols-12 relative group animate-in slide-in-from-left-2 duration-300"
+                >
+                  {variants.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeVariant(variant.id)}
+                      className="absolute top-2 right-2 text-neutral-400 hover:text-red-500"
+                    >
+                      <svg
+                        className="h-5 w-5"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                      </svg>
+                    </button>
+                  )}
+
+                  <div className="sm:col-span-4">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      SKU *
+                    </label>
+                    <input
+                      type="text"
+                      name="variant_sku"
+                      value={variant.sku}
+                      onChange={(e) => updateVariant(variant.id, "sku", e.target.value)}
+                      required
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Talla
+                    </label>
+                    <SizeSelect
+                      name="variant_size"
+                      value={variant.size}
+                      onChange={(val) => updateVariant(variant.id, "size", val)}
+                      required
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Color *
+                    </label>
+                    <ColorSelect 
+                      value={variant.color}
+                      onChange={(val) => updateVariant(variant.id, "color", val || "")}
+                      required
+                    />
+                    <input type="hidden" name="variant_color" value={variant.color} />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Precio de Venta *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      name="variant_price"
+                      required
+                      placeholder="Bs. 0.00"
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-6">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Precio Original
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      name="variant_compare_at_price"
+                      placeholder="Bs. 0.00 (tachado)"
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-card-border/50 pt-8">
+            <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-6">
+              Galería de Imágenes
+            </h2>
+            
+            <input type="hidden" name="images_json" value={JSON.stringify(images)} />
+            
+            <ImageUpload onChange={setImages} />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 border-t border-card-border/50 pt-8">
+            <Link
+              href="/products"
+              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
+            >
+              Cancelar
+            </Link>
+            <button
+              type="submit"
+              disabled={pending}
+              className="rounded-xl bg-foreground text-background px-8 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
+            >
+              {pending ? (
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                  <span>Guardando...</span>
+                </div>
+              ) : "Crear Producto"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -26,14 +26,14 @@ export default function ProductEditClient({
     <div className="space-y-6 max-w-2xl mx-auto">
       <Breadcrumbs
         items={[
-          { label: "Productos", href: "/products" },
-          { label: product.name },
+          { label: "Listado de Productos", href: "/products" },
+          { label: "Editar: " + product.name },
         ]}
       />
       <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Editar Producto
+            Gestión de Producto
           </h1>
           <p className="mt-1 text-sm text-muted">
             Actualiza los detalles básicos de {product.name}.

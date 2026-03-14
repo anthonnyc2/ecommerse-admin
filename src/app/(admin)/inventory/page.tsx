@@ -1,8 +1,13 @@
+import { Metadata } from "next";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import InventoryClient from "./InventoryClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Control de Stock",
+};
 
 export default async function InventoryPage() {
   const inventoryRepo = new SupabaseInventoryRepository();

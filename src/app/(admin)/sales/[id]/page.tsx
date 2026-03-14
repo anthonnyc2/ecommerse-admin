@@ -1,6 +1,23 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const saleRepo = new SupabaseSaleRepository();
+  const sale = await saleRepo.getSaleById(id).catch(() => null);
+
+  const displayId = sale ? sale.id.split("-")[0].toUpperCase() : "";
+
+  return {
+    title: sale ? `Recibo #${displayId}` : "Venta no encontrada",
+  };
+}
 import CancelSaleButton from "./CancelSaleButton";
 import RegisterPaymentForm from "./RegisterPaymentForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -52,7 +69,7 @@ export default async function SaleReceiptPage({
     <div className="max-w-3xl mx-auto space-y-6">
       <Breadcrumbs
         items={[
-          { label: "Ventas", href: "/sales" },
+          { label: "Historial de Ventas", href: "/sales" },
           { label: `Recibo #${displayId}` },
         ]}
       />

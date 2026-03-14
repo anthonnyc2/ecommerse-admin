@@ -1,7 +1,12 @@
+import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Historial de Ventas",
+};
 
 const STATUS_FILTERS = [
   { label: "Todas", value: "" },
@@ -30,7 +35,7 @@ export default async function SalesPage({
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Ventas
+            Historial de Ventas
           </h1>
           <p className="mt-2 text-sm text-muted">
             Registra nuevas ventas físicas y visualiza el historial de

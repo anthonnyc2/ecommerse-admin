@@ -50,8 +50,8 @@ export default function VariantDetailClient({ detail }: Props) {
     <div className="space-y-6">
       <Breadcrumbs
         items={[
-          { label: "Inventario", href: "/inventory" },
-          { label: detail.variantData.sku },
+          { label: "Control de Stock", href: "/inventory" },
+          { label: "Variante: " + detail.variantData.sku },
         ]}
       />
 
@@ -59,7 +59,7 @@ export default function VariantDetailClient({ detail }: Props) {
       <div className="flex items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Detalle de Inventario
+            Kardex de Variante
           </h1>
           <p className="text-sm text-muted">
             Gestiona y audita el stock de esta variante específica.
