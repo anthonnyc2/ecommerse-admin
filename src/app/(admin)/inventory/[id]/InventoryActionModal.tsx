@@ -38,14 +38,20 @@ export default function InventoryActionModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-card-border">
-        <div className="px-6 py-4 border-b border-card-border/50 flex justify-between items-center bg-neutral-100/50 dark:bg-neutral-900/50">
-          <h2 className="text-lg font-black text-foreground uppercase tracking-tight leading-none">{title}</h2>
-          <button
-            onClick={onClose}
-            className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"
-          >
-            <XMarkIcon className="h-5 w-5 text-muted" />
-          </button>
+        <div className="px-6 py-4 border-b border-card-border/50 bg-neutral-100/50 dark:bg-neutral-900/50">
+          <div className="flex justify-between items-center mb-1">
+            <h2 className="text-lg font-black text-foreground uppercase tracking-tight leading-none">{title}</h2>
+            <button
+              onClick={onClose}
+              type="button"
+              className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"
+            >
+              <XMarkIcon className="h-5 w-5 text-muted" />
+            </button>
+          </div>
+          <p className="text-xs text-muted leading-relaxed">
+            {description}
+          </p>
         </div>
 
         <form action={formAction} className="p-6 space-y-4">

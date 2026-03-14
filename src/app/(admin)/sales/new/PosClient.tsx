@@ -3,6 +3,7 @@
 import { useState, useActionState, useMemo } from "react";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
+import Image from "next/image";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductSearch, {
@@ -173,9 +174,11 @@ export default function PosClient({
                     <div className="flex items-center gap-4">
                       {item.imageUrl ? (
                         <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-md border border-card-border">
-                          <img
+                          <Image
                             src={item.imageUrl}
                             alt={item.name}
+                            width={48}
+                            height={48}
                             className="h-full w-full object-cover object-center"
                           />
                         </div>

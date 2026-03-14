@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from "@headlessui/react";
 import { CheckIcon, MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 
@@ -78,12 +79,18 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                     }
                     value={variant}
                   >
-                    {({ selected, focus }) => (
+                    {({ selected }) => (
                       <>
                         <div className="flex items-center gap-3">
                           {variant.imageUrl ? (
                             <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg border border-card-border">
-                              <img src={variant.imageUrl} alt="" className="h-full w-full object-cover" />
+                              <Image 
+                                src={variant.imageUrl} 
+                                alt="" 
+                                width={40}
+                                height={40}
+                                className="h-full w-full object-cover" 
+                              />
                             </div>
                           ) : (
                             <div className="h-10 w-10 flex-shrink-0 rounded-lg bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center border border-card-border">

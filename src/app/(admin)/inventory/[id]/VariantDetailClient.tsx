@@ -2,6 +2,7 @@
 
 import { VariantDetail } from "@/core/domain/entities/Inventory";
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import InventoryActionModal from "./InventoryActionModal";
 import { 
@@ -75,9 +76,11 @@ export default function VariantDetailClient({ detail }: Props) {
               {/* Product Image */}
               <div className="w-32 h-40 bg-neutral-100 dark:bg-neutral-900 rounded-lg overflow-hidden flex-shrink-0 border border-card-border">
                 {detail.productData.imageUrl ? (
-                  <img 
+                  <Image 
                     src={detail.productData.imageUrl} 
                     alt={detail.productData.name} 
+                    width={128}
+                    height={160}
                     className="w-full h-full object-cover"
                   />
                 ) : (
