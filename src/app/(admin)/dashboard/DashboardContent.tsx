@@ -39,6 +39,22 @@ export default async function DashboardContent({
   const totalReceivable = completedSales.reduce((acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)), 0);
   const totalBilled = completedSales.reduce((acc, sale) => acc + Number(sale.total), 0);
 
+  // Cálculos de Utilidad
+  const totalCost = completedSales.reduce((acc, sale) => {
+    const saleCost = sale.items.reduce((itemAcc, item) => itemAcc + (Number(item.costPrice || 0) * item.quantity), 0);
+    return acc + saleCost;
+  }, 0);
+
+  // La utilidad es: (Suma de precios de items - Descuentos) - Costo total de items
+  // Nota: No incluimos el shipping en la utilidad ya que suele ser un costo operativo passthrough
+  const totalSalesNet = completedSales.reduce((acc, sale) => {
+    const subtotal = sale.items.reduce((itemAcc, item) => itemAcc + (item.price * item.quantity), 0);
+    return acc + (subtotal - Number(sale.discount || 0));
+  }, 0);
+
+  const totalProfit = totalSalesNet - totalCost;
+  const marginPercentage = totalSalesNet > 0 ? (totalProfit / totalSalesNet) * 100 : 0;
+
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
@@ -52,9 +68,23 @@ export default async function DashboardContent({
         {/* Card Ingresos Recaudados */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Ingresos (Recaudado)</dt>
-          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">Bs. {totalCollected.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-foreground">Bs. {totalCollected.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity dark:opacity-[0.05]">
             <svg className="w-24 h-24 text-foreground" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.97 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.61-2.4 1.53 0 .8.63 1.4 2.1 1.74 2.39.52 4.75 1.28 4.75 4.18 0 2.05-1.49 3.11-3.13 3.51z"/></svg>
+          </div>
+        </div>
+
+        {/* Card Utilidad Bruta */}
+        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ring-green-500/10 dark:ring-green-400/10">
+          <div className="flex justify-between items-start">
+            <dt className="text-sm font-medium text-muted truncate">Utilidad Bruta</dt>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-tighter">
+              {marginPercentage.toFixed(1)}% Margen
+            </span>
+          </div>
+          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">Bs. {totalProfit.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-green-600 dark:text-green-400">
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
           </div>
         </div>
 
