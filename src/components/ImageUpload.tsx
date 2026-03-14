@@ -83,18 +83,18 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         {images.map((img, index) => (
-          <div key={index} className="relative group bg-neutral-50 rounded-lg p-2 border border-neutral-200">
+          <div key={index} className="relative group bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-2 border border-card-border">
             <div className="aspect-square relative mb-2">
               <Image
                 src={img.url}
                 alt={`Imagen ${index}`}
                 fill
-                className="rounded-md object-cover"
+                className="rounded-md object-cover border border-card-border/50"
               />
               <button
                 type="button"
                 onClick={() => removeImage(index)}
-                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -103,7 +103,7 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
             </div>
             
             <div className="space-y-1">
-              <label className="text-[10px] uppercase font-bold text-neutral-400">Color</label>
+              <label className="text-[10px] uppercase font-black text-muted tracking-widest ml-1">Color</label>
               <ColorSelect 
                 value={img.color || ""} 
                 onChange={(color) => updateColor(index, color || null)}
@@ -114,7 +114,7 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
         ))}
 
         <label className={`
-          aspect-square flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg cursor-pointer hover:border-black transition-colors bg-neutral-50
+          aspect-square flex flex-col items-center justify-center border-2 border-dashed border-card-border rounded-xl cursor-pointer hover:border-foreground transition-all bg-neutral-50 dark:bg-neutral-900/50 group/upload
           ${isUploading ? "opacity-50 cursor-not-allowed" : ""}
         `}>
           <input
@@ -125,16 +125,16 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
             disabled={isUploading}
             className="hidden"
           />
-          <svg className="w-8 h-8 text-neutral-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-8 h-8 text-card-border group-hover/upload:text-foreground mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
           </svg>
-          <span className="text-xs font-medium text-neutral-600">
+          <span className="text-xs font-black uppercase tracking-widest text-muted group-hover/upload:text-foreground transition-colors">
             {isUploading ? "Subiendo..." : "Subir fotos"}
           </span>
         </label>
       </div>
       
-      <p className="text-xs text-neutral-500">
+      <p className="text-[11px] text-muted italic font-medium">
         Tip: Asocia cada foto a un color para que el cliente las vea al seleccionar la variante. Si lo dejas vacío, será una foto general.
       </p>
     </div>

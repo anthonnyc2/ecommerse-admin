@@ -25,10 +25,10 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
       <dialog 
         ref={dialogRef}
         open
-        className="relative bg-white rounded-lg shadow-xl w-full max-w-md p-6 m-0"
+        className="relative bg-card rounded-lg shadow-xl w-full max-w-md p-6 m-0 border border-card-border"
       >
         <div className="absolute top-4 right-4">
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-500">
+          <button onClick={onClose} className="text-muted hover:text-foreground">
             <span className="sr-only">Cerrar</span>
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -37,42 +37,42 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
         </div>
 
         <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900">Ingresar Mercancía (RESTOCK)</h2>
-          <p className="mt-1 text-sm text-neutral-500">Selecciona la variante y la cantidad a añadir al inventario actual.</p>
+          <h2 className="text-lg font-black text-foreground uppercase tracking-tight">Ingresar Mercancía (RESTOCK)</h2>
+          <p className="mt-1 text-sm text-muted">Selecciona la variante y la cantidad a añadir al inventario actual.</p>
         </div>
 
         <form action={formAction} className="space-y-4">
           {state?.error && (
-            <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-3 text-sm text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50">
               {state.error}
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1">Buscar Variante (SKU / Nombre)</label>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2 ml-1">Buscar Variante (SKU / Nombre)</label>
             <input type="hidden" name="variantId" value={selectedVariant?.variantId || ""} required />
             <ProductSearch 
               variants={variants} 
               onSelect={setSelectedVariant} 
             />
             {selectedVariant && (
-              <div className="mt-2 p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-sm">
-                <p className="font-semibold text-neutral-900">Variante seleccionada:</p>
-                <p className="text-neutral-600">{selectedVariant.sku} - {selectedVariant.name}</p>
-                <p className="text-xs text-neutral-500 mt-1">Stock actual: {selectedVariant.stock} unidades</p>
+              <div className="mt-2 p-3 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border text-sm">
+                <p className="font-bold text-foreground">Variante seleccionada:</p>
+                <p className="text-muted">{selectedVariant.sku} - {selectedVariant.name}</p>
+                <p className="text-xs text-muted/60 mt-1 uppercase font-bold tracking-tight">Stock actual: {selectedVariant.stock} unidades</p>
               </div>
             )}
           </div>
 
           <div>
-            <label htmlFor="quantity" className="block text-sm font-medium text-neutral-700">Cantidad Entrante</label>
+            <label htmlFor="quantity" className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1 ml-1">Cantidad Entrante</label>
             <input
               type="number"
               id="quantity"
               name="quantity"
               min="1"
               required
-              className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+              className="mt-1 block w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground transition-all"
             />
           </div>
 
@@ -80,14 +80,14 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50"
+              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2.5 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border uppercase tracking-widest"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="rounded-md bg-black px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50"
+              className="rounded-xl bg-foreground text-background px-4 py-2.5 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
               {pending ? 'Procesando...' : 'Confirmar Ingreso'}
             </button>

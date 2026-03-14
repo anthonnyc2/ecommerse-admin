@@ -113,9 +113,9 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
       <div className="mt-8 flow-root">
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-neutral-200 bg-white">
-              <table className="min-w-full divide-y divide-neutral-200">
-                <thead className="bg-neutral-50 text-neutral-500 uppercase text-[10px] font-bold tracking-wider">
+            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-card-border bg-card">
+              <table className="min-w-full divide-y divide-card-border">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-muted uppercase text-[10px] font-bold tracking-wider">
                   <tr>
                     <th scope="col" className="py-4 pl-4 pr-3 text-left sm:pl-6">
                       Producto
@@ -123,10 +123,10 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                     <th scope="col" className="px-3 py-4 text-left">
                       Categoría
                     </th>
-                    <th scope="col" className="px-3 py-4 text-left">
+                    <th scope="col" className="px-3 py-4 text-left border-l border-card-border/50">
                       Variantes
                     </th>
-                    <th scope="col" className="px-3 py-4 text-left">
+                    <th scope="col" className="px-3 py-4 text-left border-l border-card-border/50">
                       Estado
                     </th>
                     <th scope="col" className="relative py-4 pl-3 pr-4 sm:pr-6">
@@ -134,9 +134,9 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100">
+                <tbody className="divide-y divide-card-border/50">
                   {filteredProducts.map((product) => (
-                    <tr key={product.id} className="hover:bg-neutral-50/50 transition-colors group">
+                    <tr key={product.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group">
                       <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                         <div className="flex items-center gap-4">
                           <div className="h-12 w-12 flex-shrink-0 animate-in zoom-in-90 duration-300">
@@ -146,10 +146,10 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                                 alt={product.name}
                                 width={48}
                                 height={48}
-                                className="h-full w-full rounded-xl object-cover border border-neutral-100 shadow-sm"
+                                className="h-full w-full rounded-xl object-cover border border-card-border shadow-sm"
                               />
                             ) : (
-                              <div className="h-full w-full rounded-xl bg-neutral-100 flex items-center justify-center border border-neutral-100">
+                              <div className="h-full w-full rounded-xl bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center border border-card-border">
                                 <Image
                                   src={defaultProductImage}
                                   alt="Sin imagen"
@@ -161,45 +161,45 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                             )}
                           </div>
                           <div className="flex flex-col">
-                            <span className="font-semibold text-neutral-900 group-hover:text-black transition-colors">
+                            <span className="font-semibold text-foreground group-hover:text-foreground transition-colors">
                               {product.name}
                             </span>
-                            <span className="text-xs text-neutral-400">
+                            <span className="text-xs text-muted">
                               {product.variants[0]?.sku || 'Sin SKU'}
                             </span>
                           </div>
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-4 text-sm">
-                        <span className="px-2.5 py-1 bg-neutral-100 text-neutral-600 rounded-full text-[11px] font-medium">
+                        <span className="px-2.5 py-1 bg-neutral-100 dark:bg-neutral-900 text-foreground rounded-full text-[11px] font-medium border border-card-border">
                           {product.category || "General"}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm">
+                      <td className="whitespace-nowrap px-3 py-4 text-sm border-l border-card-border/30">
                         <div className="flex flex-col">
                           {product.variants.length > 0 ? (
                             <>
-                              <span className="text-neutral-700 font-medium">
-                                {product.variants.length} <span className="text-neutral-400 font-normal">variantes</span>
+                              <span className="text-foreground font-medium">
+                                {product.variants.length} <span className="text-muted font-normal">variantes</span>
                               </span>
-                              <span className="text-[10px] text-neutral-400">
+                              <span className="text-[10px] text-muted">
                                 Stock total: {product.variants.reduce((acc, v) => acc + (stock.find(s => s.variantId === v.id)?.stock || 0), 0)}
                               </span>
                             </>
                           ) : (
-                            <span className="text-neutral-400 italic">Sin variantes</span>
+                            <span className="text-muted italic">Sin variantes</span>
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm">
+                      <td className="whitespace-nowrap px-3 py-4 text-sm border-l border-card-border/30">
                         {product.active ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-700 text-[11px] font-bold border border-green-100">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-[11px] font-bold border border-green-100 dark:border-green-900/50">
                             <span className="h-1.5 w-1.5 rounded-full bg-green-600 animate-pulse"></span>
                             ACTIVO
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-50 text-neutral-500 text-[11px] font-bold border border-neutral-100">
-                            <span className="h-1.5 w-1.5 rounded-full bg-neutral-400"></span>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-900/50 text-muted text-[11px] font-bold border border-card-border">
+                            <span className="h-1.5 w-1.5 rounded-full bg-muted"></span>
                             INACTIVO
                           </span>
                         )}
@@ -207,7 +207,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                       <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
                         <Link
                           href={`/products/${product.id}`}
-                          className="text-neutral-400 hover:text-black transition-colors p-2 hover:bg-neutral-100 rounded-lg inline-block"
+                          className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
                         >
                           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -221,10 +221,10 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                     <tr>
                       <td colSpan={5} className="py-20 text-center">
                         <div className="flex flex-col items-center gap-3">
-                          <div className="h-16 w-16 bg-neutral-50 rounded-full flex items-center justify-center border border-neutral-100">
-                             <MagnifyingGlassIcon className="h-8 w-8 text-neutral-300" />
+                          <div className="h-16 w-16 bg-neutral-50 dark:bg-neutral-900/50 rounded-full flex items-center justify-center border border-card-border">
+                             <MagnifyingGlassIcon className="h-8 w-8 text-muted" />
                           </div>
-                          <p className="text-sm font-medium text-neutral-500">
+                          <p className="text-sm font-medium text-muted">
                             No encontramos productos que coincidan con tus filtros.
                           </p>
                           <button
@@ -236,7 +236,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                               stock: 'all',
                               sortBy: 'recent'
                             })}
-                            className="text-xs font-bold text-black underline underline-offset-4"
+                            className="text-xs font-bold text-foreground underline underline-offset-4"
                           >
                             Ver todos los productos
                           </button>

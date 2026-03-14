@@ -31,8 +31,8 @@ export default function ColorSelect({
     ([, hex]) => hex === "animal-print",
   );
 
-  const padding = size === "sm" ? "py-1 px-2" : "py-1.5 px-3";
-  const baseClass = `block w-full rounded-md border-0 ${padding} text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white`;
+  const padding = size === "sm" ? "py-1 px-2" : "py-2 px-3";
+  const baseClass = `block w-full rounded-xl border border-card-border ${padding} text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm transition-all`;
 
   return (
     <select
@@ -42,7 +42,7 @@ export default function ColorSelect({
       onChange={(e) => onChange?.(e.target.value)}
       disabled={disabled}
       required={required}
-      className={`${baseClass} ${className} ${disabled ? "opacity-60 cursor-not-allowed bg-neutral-50" : ""}`}
+      className={`${baseClass} ${className} ${disabled ? "opacity-60 cursor-not-allowed bg-neutral-50 dark:bg-neutral-900" : "bg-card"}`}
     >
       <option value="">{required ? "— Seleccionar color * —" : "— Sin color —"}</option>
       {solidColors.map(([key]) => (

@@ -28,10 +28,28 @@ export class SupabaseSaleRepository implements ISaleRepository {
     }
 
     const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as unknown as DbSaleWithRelations[]).map(this.mapSale);
+  }
+
+  async getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('sales')
+      .select(`
+        *,
+        customers (*),
+        sale_items (*)
+      `)
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false });
 
     if (error) throw new Error(error.message);
+    return (data as unknown as DbSaleWithRelations[]).map(this.mapSale);
+  }
 
-    return (data as unknown as DbSaleWithRelations[]).map((item) => ({
+  private mapSale(item: DbSaleWithRelations): SaleWithDetails {
+    return {
       id: item.id,
       customerId: item.customer_id,
       total: item.total,
@@ -59,7 +77,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         price: si.price,
         createdAt: si.created_at,
       }))
-    }));
+    };
   }
 
   async getSaleById(id: string): Promise<SaleWithDetails | null> {

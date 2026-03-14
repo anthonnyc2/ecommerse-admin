@@ -27,7 +27,7 @@ export default function SizeSelect({
       onChange={(e) => onChange?.(e.target.value)}
       disabled={disabled}
       required={required}
-      className={`block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white ${className}`}
+      className={`block w-full rounded-xl border-card-border bg-card py-2 px-3 text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm transition-all ${className}`}
     >
       <option value="">— Ninguna —</option>
       {PRODUCT_SIZES.map((size) => (

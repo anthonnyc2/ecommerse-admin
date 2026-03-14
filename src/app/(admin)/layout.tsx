@@ -6,11 +6,11 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex">
+    <div className="min-h-screen bg-background text-foreground flex">
       <AdminSidebar />
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">
         {/* Spacer so content doesn't hide under the fixed mobile header */}
         <div className="md:hidden h-16 shrink-0" />
 

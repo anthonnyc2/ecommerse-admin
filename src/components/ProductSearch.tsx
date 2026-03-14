@@ -44,12 +44,12 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
         }}
       >
         <div className="relative mt-1">
-          <div className="relative w-full cursor-default overflow-hidden rounded-lg bg-white text-left shadow-sm border border-neutral-300 focus-within:ring-2 focus-within:ring-black sm:text-sm">
+          <div className="relative w-full cursor-default overflow-hidden rounded-xl bg-card text-left shadow-sm border border-card-border focus-within:ring-2 focus-within:ring-foreground sm:text-sm transition-all">
             <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-              <MagnifyingGlassIcon className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+              <MagnifyingGlassIcon className="h-4 w-4 text-muted" aria-hidden="true" />
             </div>
             <ComboboxInput
-              className="w-full border-none py-2 pl-10 pr-10 text-sm leading-5 text-neutral-900 focus:ring-0"
+              className="w-full border-none py-2.5 pl-10 pr-10 text-sm leading-5 text-foreground bg-card focus:ring-0 placeholder:text-muted/50 font-medium"
               displayValue={(v: Variant) => v?.name || ""}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Escribe SKU, nombre o color del producto..."
@@ -62,9 +62,9 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
             leaveTo="opacity-0"
             afterLeave={() => setQuery("")}
           >
-            <ComboboxOptions className="absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-none sm:text-sm z-50">
+            <ComboboxOptions className="absolute mt-2 max-h-60 w-full overflow-auto rounded-xl bg-card py-2 text-base shadow-2xl border border-card-border focus:outline-none sm:text-sm z-[70] animate-in fade-in zoom-in-95 duration-100">
               {filteredVariants.length === 0 && query !== "" ? (
-                <div className="relative cursor-default select-none py-2 px-4 text-neutral-700">
+                <div className="relative cursor-default select-none py-4 px-4 text-muted text-center italic text-xs">
                   No se encontraron productos.
                 </div>
               ) : (
@@ -72,8 +72,8 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                   <ComboboxOption
                     key={variant.variantId}
                     className={({ focus }) =>
-                      `relative cursor-default select-none py-2 pl-10 pr-4 ${
-                        focus ? "bg-black text-white" : "text-neutral-900"
+                      `relative cursor-default select-none py-3 pl-10 pr-4 transition-colors ${
+                        focus ? "bg-neutral-100 dark:bg-neutral-900 text-foreground" : "text-foreground"
                       }`
                     }
                     value={variant}
@@ -82,19 +82,21 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                       <>
                         <div className="flex items-center gap-3">
                           {variant.imageUrl ? (
-                            <img src={variant.imageUrl} alt="" className="h-8 w-8 flex-shrink-0 rounded-md object-cover" />
+                            <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg border border-card-border">
+                              <img src={variant.imageUrl} alt="" className="h-full w-full object-cover" />
+                            </div>
                           ) : (
-                            <div className="h-8 w-8 flex-shrink-0 rounded-md bg-neutral-100 flex items-center justify-center">
-                              <MagnifyingGlassIcon className="h-4 w-4 text-neutral-400" />
+                            <div className="h-10 w-10 flex-shrink-0 rounded-lg bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center border border-card-border">
+                              <MagnifyingGlassIcon className="h-4 w-4 text-muted" />
                             </div>
                           )}
                           <div className="flex-1 overflow-hidden">
                             <div className="flex justify-between items-center">
-                              <span className={`block truncate ${selected ? "font-medium" : "font-normal"}`}>
-                                <span className="font-bold mr-2 text-xs opacity-70">[{variant.sku}]</span>
+                              <span className={`block truncate ${selected ? "font-bold" : "font-medium"}`}>
+                                <span className="font-black mr-2 text-[10px] opacity-40 uppercase tracking-tighter">[{variant.sku}]</span>
                                 {variant.name} {variant.color ? `(${variant.color})` : ""} {variant.size ? `[${variant.size}]` : ""}
                               </span>
-                              <span className={`ml-2 text-xs ${focus ? "text-neutral-200" : "text-neutral-500"}`}>
+                              <span className="ml-2 text-[10px] font-black uppercase text-muted tracking-widest">
                                 Bs. {variant.price.toFixed(2)} | Stock: {variant.stock}
                               </span>
                             </div>
@@ -102,9 +104,7 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                         </div>
                         {selected ? (
                           <span
-                            className={`absolute inset-y-0 left-0 flex items-center pl-3 ${
-                              focus ? "text-white" : "text-black"
-                            }`}
+                            className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground"
                           >
                             <CheckIcon className="h-5 w-5" aria-hidden="true" />
                           </span>

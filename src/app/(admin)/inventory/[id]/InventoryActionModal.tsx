@@ -37,14 +37,14 @@ export default function InventoryActionModal({
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/50">
-          <h2 className="text-lg font-bold text-neutral-900">{title}</h2>
+      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-card-border">
+        <div className="px-6 py-4 border-b border-card-border/50 flex justify-between items-center bg-neutral-50/50 dark:bg-neutral-900/50">
+          <h2 className="text-lg font-black text-foreground uppercase tracking-tight">{title}</h2>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-neutral-200 rounded-lg transition-colors"
+            className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"
           >
-            <XMarkIcon className="h-5 w-5 text-neutral-500" />
+            <XMarkIcon className="h-5 w-5 text-muted" />
           </button>
         </div>
 
@@ -53,16 +53,16 @@ export default function InventoryActionModal({
           <input type="hidden" name="type" value={mode} />
 
           {state?.error && (
-            <div className="p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-600 font-medium">
+            <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50 rounded-xl text-sm text-red-700 dark:text-red-400 font-medium">
               {state.error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
+            <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2 ml-1">
               Variante Seleccionada
             </label>
-            <div className="p-3 bg-neutral-100 rounded-lg text-sm font-semibold text-neutral-700">
+            <div className="p-3 bg-neutral-100 dark:bg-neutral-900 rounded-xl text-sm font-bold text-foreground border border-card-border">
               {sku}
             </div>
           </div>
@@ -70,7 +70,7 @@ export default function InventoryActionModal({
           <div>
             <label
               htmlFor="quantity"
-              className="block text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2"
+              className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2 ml-1"
             >
               Cantidad a {mode === "RESTOCK" ? "Añadir" : "Ajustar"}
             </label>
@@ -80,7 +80,7 @@ export default function InventoryActionModal({
               id="quantity"
               name="quantity"
               required
-              className="block w-full rounded-xl border-0 py-3 px-4 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm font-bold"
+              className="block w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
               placeholder={
                 mode === "RESTOCK"
                   ? "Ej: 10"
@@ -93,14 +93,14 @@ export default function InventoryActionModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-neutral-200 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition-colors"
+              className="flex-1 px-4 py-3 rounded-xl border border-card-border bg-neutral-100 dark:bg-neutral-900 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={pending}
-              className="flex-1 px-4 py-2.5 rounded-xl bg-black text-white text-sm font-semibold hover:bg-neutral-800 disabled:opacity-50 transition-all shadow-sm"
+              className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
               {pending ? "Guardando..." : "Confirmar"}
             </button>

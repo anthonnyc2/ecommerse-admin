@@ -33,10 +33,10 @@ export default function InventoryClient({
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Control de Inventario
           </h1>
-          <p className="mt-2 text-sm text-neutral-600">
+          <p className="mt-2 text-sm text-muted">
             Revisa el stock actual de cada variante y registra ajustes u
             entradas nuevas.
           </p>
@@ -55,31 +55,31 @@ export default function InventoryClient({
       <div className="mt-8 flow-root">
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-neutral-200">
-              <table className="min-w-full divide-y divide-neutral-200">
-                <thead className="bg-neutral-50">
+            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-card-border bg-card">
+              <table className="min-w-full divide-y divide-card-border">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/50">
                   <tr>
                     <th
                       scope="col"
-                      className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-neutral-900 sm:pl-6"
+                      className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-foreground sm:pl-6"
                     >
                       Producto
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-foreground"
                     >
                       Variante (SKU)
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-foreground"
                     >
                       Stock Actual
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900"
+                      className="px-3 py-3.5 text-left text-sm font-semibold text-foreground"
                     >
                       Última Actualización
                     </th>
@@ -91,13 +91,13 @@ export default function InventoryClient({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 bg-white">
+                <tbody className="divide-y divide-card-border/50">
                   {initialStock.map((item) => (
                     <tr
                       key={item.variantId}
-                      className="hover:bg-neutral-50 transition-colors"
+                      className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group"
                     >
-                      <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-neutral-900 sm:pl-6">
+                      <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-foreground sm:pl-6">
                         <div className="flex items-center gap-3">
                           <Image
                             src={item.productData?.imageUrl || defaultProductImage}
@@ -109,9 +109,9 @@ export default function InventoryClient({
                           {item.productData?.name || "Desconocido"}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-500">
-                        {item.variantData?.sku || "N/A"}
-                        <span className="text-xs ml-2 text-neutral-400">
+                      <td className="whitespace-nowrap px-3 py-4 text-sm text-muted">
+                        <span className="font-semibold text-foreground/80">{item.variantData?.sku || "N/A"}</span>
+                        <span className="text-xs ml-2 text-muted/60">
                           ({item.variantData?.color || "N/A"} /{" "}
                           {item.variantData?.size || "N/A"})
                         </span>
@@ -129,7 +129,7 @@ export default function InventoryClient({
                           {item.stock} unidades
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-500">
+                      <td className="whitespace-nowrap px-3 py-4 text-sm text-muted font-medium">
                         {new Date(item.updatedAt!).toLocaleDateString()}
                       </td>
                       <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">

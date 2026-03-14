@@ -18,7 +18,7 @@ export default function Breadcrumbs({ items }: Props) {
       <ol role="list" className="flex items-center space-x-2 whitespace-nowrap">
         <li>
           <div>
-            <Link href="/" className="text-neutral-400 hover:text-neutral-500 transition-colors">
+            <Link href="/" className="text-muted hover:text-foreground transition-colors">
               <HomeIcon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
               <span className="sr-only">Inicio</span>
             </Link>
@@ -28,18 +28,18 @@ export default function Breadcrumbs({ items }: Props) {
           <li key={item.label}>
             <div className="flex items-center">
               <ChevronRightIcon
-                className="h-5 w-5 flex-shrink-0 text-neutral-300"
+                className="h-5 w-5 flex-shrink-0 text-card-border"
                 aria-hidden="true"
               />
               {item.href ? (
                 <Link
                   href={item.href}
-                  className="ml-2 text-sm font-medium text-neutral-500 hover:text-neutral-700 transition-colors"
+                  className="ml-2 text-xs font-bold uppercase tracking-widest text-muted hover:text-foreground transition-colors"
                 >
                   {item.label}
                 </Link>
               ) : (
-                <span className="ml-2 text-sm font-bold text-neutral-900">
+                <span className="ml-2 text-xs font-black uppercase tracking-widest text-foreground">
                   {item.label}
                 </span>
               )}

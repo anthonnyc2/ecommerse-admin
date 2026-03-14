@@ -1,12 +1,12 @@
-import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
-import Link from 'next/link';
+import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
+import Link from "next/link";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 const STATUS_FILTERS = [
-  { label: 'Todas', value: '' },
-  { label: 'Completadas', value: 'COMPLETED' },
-  { label: 'Canceladas', value: 'CANCELLED' },
+  { label: "Todas", value: "" },
+  { label: "Completadas", value: "COMPLETED" },
+  { label: "Canceladas", value: "CANCELLED" },
 ];
 
 export default async function SalesPage({
@@ -15,29 +15,32 @@ export default async function SalesPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   const resolvedSearch = await searchParams;
-  const statusFilter = resolvedSearch.status || '';
+  const statusFilter = resolvedSearch.status || "";
 
   const repository = new SupabaseSaleRepository();
   const allSales = await repository.getAllSales().catch(() => []);
 
   // Apply status filter client-side to avoid adding a parameter to the repository
   const sales = statusFilter
-    ? allSales.filter(s => s.status === statusFilter)
+    ? allSales.filter((s) => s.status === statusFilter)
     : allSales;
 
   return (
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">Ventas &amp; POS</h1>
-          <p className="mt-2 text-sm text-neutral-600">
-            Registra nuevas ventas físicas y visualiza el historial de transacciones.
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Ventas &amp; POS
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            Registra nuevas ventas físicas y visualiza el historial de
+            transacciones.
           </p>
         </div>
-        <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
+        <div className="mt-6 sm:mt-0 flex items-center gap-4">
           <Link
             href="/sales/new"
-            className="block rounded-md bg-black px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 transition-colors"
+            className="inline-flex items-center justify-center rounded-2xl bg-black px-6 py-3 text-sm font-bold text-white shadow-xl hover:bg-neutral-800 transition-all hover:scale-[1.02] active:scale-[0.98]"
           >
             Nueva Venta (POS)
           </Link>
@@ -45,28 +48,34 @@ export default async function SalesPage({
       </div>
 
       {/* Status Filter Tabs */}
-      <div className="border-b border-neutral-200">
-        <nav className="-mb-px flex gap-6" aria-label="Filtros de estado">
-          {STATUS_FILTERS.map(filter => {
+      <div className="border-b border-card-border/50">
+        <nav className="-mb-px flex gap-8" aria-label="Filtros de estado">
+          {STATUS_FILTERS.map((filter) => {
             const isActive = statusFilter === filter.value;
-            const href = filter.value ? `/sales?status=${filter.value}` : '/sales';
+            const href = filter.value
+              ? `/sales?status=${filter.value}`
+              : "/sales";
             const count = filter.value
-              ? allSales.filter(s => s.status === filter.value).length
+              ? allSales.filter((s) => s.status === filter.value).length
               : allSales.length;
             return (
               <Link
-                key={filter.value || 'all'}
+                key={filter.value || "all"}
                 href={href}
-                className={`whitespace-nowrap pb-3 px-1 border-b-2 text-sm font-medium transition-colors flex items-center gap-2 ${
+                className={`whitespace-nowrap pb-3 px-1 border-b-2 text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-2.5 ${
                   isActive
-                    ? 'border-black text-black'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted hover:text-foreground hover:border-card-border"
                 }`}
               >
                 {filter.label}
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  isActive ? 'bg-black text-white' : 'bg-neutral-100 text-neutral-600'
-                }`}>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                    isActive
+                      ? "bg-foreground text-background"
+                      : "bg-neutral-100 dark:bg-neutral-900 text-muted border border-card-border"
+                  }`}
+                >
                   {count}
                 </span>
               </Link>
@@ -78,86 +87,124 @@ export default async function SalesPage({
       <div className="flow-root">
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-neutral-200">
-              <table className="min-w-full divide-y divide-neutral-200">
-                <thead className="bg-neutral-50">
-                  <tr>
-                    <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-neutral-900 sm:pl-6">ID Venta</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Fecha</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Cliente</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Ítems</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Total</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Pago</th>
-                    <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-neutral-900">Estado</th>
-                    <th scope="col" className="relative py-3.5 pl-3 pr-4 sm:pr-6">
+            <div className="overflow-hidden shadow-sm sm:rounded-2xl border border-card-border">
+              <table className="min-w-full divide-y divide-card-border/50">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/50">
+                  <tr className="text-[10px] font-black uppercase tracking-widest text-muted">
+                    <th
+                      scope="col"
+                      className="py-4 pl-4 pr-3 text-left sm:pl-8"
+                    >
+                      ID Venta
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Fecha
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Cliente
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Ítems
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Total
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Pago
+                    </th>
+                    <th scope="col" className="px-3 py-4 text-left">
+                      Estado
+                    </th>
+                    <th scope="col" className="relative py-4 pl-3 pr-4 sm:pr-8">
                       <span className="sr-only">Detalles</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 bg-white">
+                <tbody className="divide-y divide-card-border/50 bg-card capitalize">
                   {sales.map((sale) => (
-                    <tr key={sale.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-neutral-900 sm:pl-6">
-                        <span className="font-mono text-xs bg-neutral-100 px-2 py-1 rounded text-neutral-600">
-                          {sale.id.split('-')[0]}
+                    <tr
+                      key={sale.id}
+                      className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group"
+                    >
+                      <td className="whitespace-nowrap py-5 pl-4 pr-3 sm:pl-8">
+                        <span className="font-mono text-[10px] bg-neutral-100 dark:bg-neutral-900 px-2 py-1 rounded-lg text-muted border border-card-border font-bold">
+                          {sale.id.split("-")[0].toUpperCase()}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-500">
-                        {new Date(sale.createdAt!).toLocaleString()}
+                      <td className="whitespace-nowrap px-3 py-5 text-sm text-muted">
+                        {new Date(sale.createdAt!).toLocaleDateString()}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-900">
+                      <td className="whitespace-nowrap px-3 py-5 text-sm text-foreground">
                         {sale.customer?.name ? (
                           <div className="flex flex-col">
-                            <span>{sale.customer.name}</span>
-                            {sale.customer.email && <span className="text-xs text-neutral-400">{sale.customer.email}</span>}
+                            <span className="font-bold">
+                              {sale.customer.name}
+                            </span>
+                            {sale.customer.email && (
+                              <span className="text-[10px] text-muted tracking-tight">
+                                {sale.customer.email}
+                              </span>
+                            )}
                           </div>
                         ) : (
-                          <span className="text-neutral-400 italic">Venta Anónima</span>
+                          <span className="text-muted/50 italic text-xs font-medium">
+                            Venta Anónima
+                          </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm text-neutral-500">
-                        {sale.items.reduce((acc, item) => acc + item.quantity, 0)} items
+                      <td className="whitespace-nowrap px-3 py-5 text-xs text-muted font-bold uppercase tracking-tighter">
+                        {sale.items.reduce(
+                          (acc, item) => acc + item.quantity,
+                          0,
+                        )}{" "}
+                        items
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm font-bold text-neutral-900">
-                        ${Number(sale.total).toFixed(2)}
+                      <td className="whitespace-nowrap px-3 py-5 text-sm font-black text-foreground">
+                        Bs. {Number(sale.total).toFixed(2)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm">
+                      <td className="whitespace-nowrap px-3 py-5 text-sm">
                         <div className="flex flex-col gap-1">
-                          {sale.paymentStatus === 'PAID' ? (
-                            <span className="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 ring-1 ring-inset ring-green-600/20 w-fit">
-                              Saldado
+                          {sale.paymentStatus === "PAID" ? (
+                            <span className="inline-flex items-center rounded-lg bg-green-50 dark:bg-green-950/30 px-2 py-0.5 text-[10px] font-black text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50 w-fit">
+                              SALDADO
                             </span>
-                          ) : sale.paymentStatus === 'PARTIAL' ? (
-                            <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20 w-fit">
-                              Parcial
+                          ) : sale.paymentStatus === "PARTIAL" ? (
+                            <span className="inline-flex items-center rounded-lg bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 w-fit">
+                              PARCIAL
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700 ring-1 ring-inset ring-red-600/20 w-fit">
-                              Pendiente
+                            <span className="inline-flex items-center rounded-lg bg-red-50 dark:bg-red-950/30 px-2 py-0.5 text-[10px] font-black text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50 w-fit">
+                              PENDIENTE
                             </span>
                           )}
-                          
-                          {sale.paymentStatus !== 'PAID' && (
+
+                          {sale.paymentStatus !== "PAID" && (
                             <span className="text-[10px] font-bold text-red-600 px-1">
-                              Faltan: Bs. {(Number(sale.total) - Number(sale.amountPaid)).toFixed(2)}
+                              Faltan: Bs.{" "}
+                              {(
+                                Number(sale.total) - Number(sale.amountPaid)
+                              ).toFixed(2)}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-4 text-sm">
-                        {sale.status === 'CANCELLED' ? (
-                          <span className="inline-flex items-center rounded-full bg-red-50 px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-600/20">
+                      <td className="whitespace-nowrap px-3 py-5 text-sm">
+                        {sale.status === "CANCELLED" ? (
+                          <span className="inline-flex items-center rounded-lg bg-red-100 dark:bg-red-950/50 px-2.5 py-1 text-[10px] font-black text-red-700 dark:text-red-400 uppercase tracking-widest">
                             Cancelada
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+                          <span className="inline-flex items-center rounded-lg bg-green-100 dark:bg-green-950/50 px-2.5 py-1 text-[10px] font-black text-green-700 dark:text-green-400 uppercase tracking-widest">
                             Completada
                           </span>
                         )}
                       </td>
-                      <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                        <Link href={`/sales/${sale.id}`} className="text-blue-600 hover:text-blue-900">
-                          Ver Recibo<span className="sr-only">, Venta {sale.id}</span>
+                      <td className="relative whitespace-nowrap py-5 pl-3 pr-4 text-right text-sm sm:pr-8">
+                        <Link
+                          href={`/sales/${sale.id}`}
+                          className="text-muted hover:text-foreground transition-all font-black uppercase text-[10px] tracking-widest"
+                        >
+                          Ver Mas →
                         </Link>
                       </td>
                     </tr>
@@ -165,7 +212,10 @@ export default async function SalesPage({
 
                   {sales.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-sm text-neutral-500">
+                      <td
+                        colSpan={7}
+                        className="py-8 text-center text-sm text-neutral-500"
+                      >
                         No hay ventas con ese estado.
                       </td>
                     </tr>

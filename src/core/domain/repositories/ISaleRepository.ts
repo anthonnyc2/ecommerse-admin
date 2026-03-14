@@ -4,6 +4,7 @@ export interface ISaleRepository {
   // Sales
   getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]>;
   getSaleById(id: string): Promise<SaleWithDetails | null>;
+  getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]>;
   createSale(saleData: Omit<Sale, 'id' | 'createdAt'>, items: Omit<SaleItem, 'id' | 'saleId' | 'createdAt'>[]): Promise<SaleWithDetails>;
   cancelSale(saleId: string): Promise<boolean>;
   

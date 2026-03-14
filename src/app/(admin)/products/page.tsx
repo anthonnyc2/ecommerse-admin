@@ -11,17 +11,17 @@ export default async function ProductsPage() {
 
   const [products, stock] = await Promise.all([
     repository.getAllProducts().catch(() => []),
-    inventoryRepo.getAllStock().catch(() => [])
+    inventoryRepo.getAllStock().catch(() => []),
   ]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
       <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
-          <h1 className="text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Catálogo
           </h1>
-          <p className="mt-2 text-base text-neutral-500">
+          <p className="text-muted mt-1">
             Gestiona tu inventario, variantes y presencia visual.
           </p>
         </div>

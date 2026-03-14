@@ -16,10 +16,10 @@ export default async function DashboardPage({
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Dashboard
           </h1>
-          <p className="text-neutral-500 mt-1">
+          <p className="text-muted mt-1">
             Resumen general de tu negocio.
           </p>
         </div>

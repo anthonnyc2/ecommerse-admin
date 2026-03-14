@@ -58,7 +58,7 @@ export default async function SaleReceiptPage({
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50">
+          <button className="rounded-xl bg-card px-4 py-2.5 text-sm font-bold text-foreground shadow-sm border border-card-border hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all uppercase tracking-widest">
             <span className="flex items-center gap-2">
               <svg
                 className="w-4 h-4"
@@ -82,7 +82,7 @@ export default async function SaleReceiptPage({
         </div>
       </div>
 
-      <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200 print:shadow-none print:border-none">
+      <div className="bg-card px-4 py-5 shadow sm:rounded-2xl sm:p-8 border border-card-border print:shadow-none print:border-none">
         {/* Cancelled Banner */}
         {sale.status === "CANCELLED" && (
           <div className="mb-4 rounded-md bg-red-50 border border-red-200 px-4 py-3 flex items-center gap-3">
@@ -106,14 +106,14 @@ export default async function SaleReceiptPage({
         )}
 
         {/* Receipt Header */}
-        <div className="text-center border-b border-neutral-200 pb-6 mb-6">
-          <h1 className="text-3xl font-black tracking-tighter text-black uppercase">
+        <div className="text-center border-b border-card-border pb-8 mb-8">
+          <h1 className="text-4xl font-black tracking-tighter text-foreground uppercase">
             Raquel Boutique
           </h1>
-          <p className="mt-1 text-sm text-neutral-500 font-mono">
+          <p className="mt-2 text-xs text-muted font-mono uppercase tracking-widest">
             RECIBO #{displayId}
           </p>
-          <p className="text-sm text-neutral-500 mt-1">
+          <p className="text-xs text-muted mt-1 uppercase tracking-tighter">
             {new Date(sale.createdAt!).toLocaleString()}
           </p>
         </div>
@@ -126,14 +126,14 @@ export default async function SaleReceiptPage({
             </h3>
             {sale.customer ? (
               <div className="text-sm">
-                <p className="font-medium text-neutral-900">
+                <p className="font-bold text-foreground">
                   {sale.customer.name}
                 </p>
                 {sale.customer.email && (
-                  <p className="text-neutral-500">{sale.customer.email}</p>
+                  <p className="text-muted">{sale.customer.email}</p>
                 )}
                 {sale.customer.phone && (
-                  <p className="text-neutral-500">{sale.customer.phone}</p>
+                  <p className="text-muted">{sale.customer.phone}</p>
                 )}
               </div>
             ) : (
@@ -144,22 +144,22 @@ export default async function SaleReceiptPage({
           </div>
 
           {/* Internal Information (Tags & Notes) */}
-          <div className="print:hidden border-l border-neutral-100 pl-8">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">
+          <div className="print:hidden border-l border-card-border/50 pl-8">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-muted mb-4">
               Información Interna
             </h3>
             <div className="space-y-4">
               {/* Tags */}
               {sale.tags && sale.tags.length > 0 && (
                 <div>
-                  <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">
+                  <p className="text-[10px] text-muted uppercase font-black mb-2 tracking-widest">
                     Categorías
                   </p>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {sale.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600"
+                        className="inline-flex items-center rounded-lg bg-neutral-100 dark:bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-muted border border-card-border"
                       >
                         {tag}
                       </span>
@@ -170,10 +170,10 @@ export default async function SaleReceiptPage({
 
               {/* Payment Method */}
               <div>
-                <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">
+                <p className="text-[10px] text-muted uppercase font-black mb-1 tracking-widest">
                   Método de Pago
                 </p>
-                <p className="text-sm font-medium text-neutral-900">
+                <p className="text-sm font-bold text-foreground">
                   {sale.paymentMethod || "No especificado"}
                 </p>
               </div>
@@ -181,37 +181,37 @@ export default async function SaleReceiptPage({
               {/* Note */}
               {sale.note && (
                 <div>
-                  <p className="text-[10px] text-neutral-400 uppercase font-bold mb-1">
+                  <p className="text-[10px] text-muted uppercase font-black mb-1 tracking-widest">
                     Notas
                   </p>
-                  <p className="text-sm text-neutral-700 whitespace-pre-wrap bg-neutral-50 p-2 rounded border border-neutral-100 italic">
+                  <p className="text-xs text-foreground whitespace-pre-wrap bg-neutral-50 dark:bg-neutral-900 p-3 rounded-xl border border-card-border italic">
                     &ldquo;{sale.note}&rdquo;
                   </p>
                 </div>
               )}
 
               {/* Payment Summary & Balance */}
-              <div className="pt-4 border-t border-neutral-100">
-                <p className="text-[10px] text-neutral-400 uppercase font-bold mb-2">
+              <div className="pt-6 border-t border-card-border/50">
+                <p className="text-[10px] text-muted uppercase font-black mb-3 tracking-widest">
                   Resumen de Pago
                 </p>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-neutral-50 p-2 rounded border border-neutral-100">
-                    <p className="text-[10px] text-neutral-500 uppercase">
+                  <div className="bg-neutral-50 dark:bg-neutral-900 p-3 rounded-xl border border-card-border">
+                    <p className="text-[10px] text-muted uppercase font-bold mb-1">
                       Pagado
                     </p>
-                    <p className="text-sm font-bold text-green-600">
+                    <p className="text-sm font-black text-green-600 dark:text-green-400">
                       Bs. {Number(sale.amountPaid).toFixed(2)}
                     </p>
                   </div>
                   <div
-                    className={`p-2 rounded border ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "bg-red-50 border-red-100" : "bg-green-50 border-green-100"}`}
+                    className={`p-3 rounded-xl border ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "bg-red-50 dark:bg-red-950/20 border-red-100 dark:border-red-900/50" : "bg-green-50 dark:bg-green-950/20 border-green-100 dark:border-green-900/50"}`}
                   >
-                    <p className="text-[10px] text-neutral-500 uppercase">
+                    <p className="text-[10px] text-muted uppercase font-bold mb-1">
                       Saldo
                     </p>
                     <p
-                      className={`text-sm font-bold ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "text-red-600" : "text-green-600"}`}
+                      className={`text-sm font-black ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}
                     >
                       Bs.{" "}
                       {(Number(sale.total) - Number(sale.amountPaid)).toFixed(
@@ -233,30 +233,30 @@ export default async function SaleReceiptPage({
 
               {/* Payment History List */}
               {sale.payments && sale.payments.length > 0 && (
-                <div className="pt-4 border-t border-neutral-100">
-                  <p className="text-[10px] text-neutral-400 uppercase font-bold mb-2">
+                <div className="pt-6 border-t border-card-border/50">
+                  <p className="text-[10px] text-muted uppercase font-black mb-3 tracking-widest">
                     Historial de Abonos
                   </p>
                   <ul className="space-y-2">
                     {sale.payments.map((p) => (
                       <li
                         key={p.id}
-                        className="text-xs flex justify-between items-start bg-neutral-50 p-2 rounded border border-neutral-100"
+                        className="text-xs flex justify-between items-start bg-neutral-50 dark:bg-neutral-900 p-3 rounded-xl border border-card-border"
                       >
                         <div>
-                          <p className="font-medium text-neutral-900">
+                          <p className="font-bold text-foreground">
                             Bs. {Number(p.amount).toFixed(2)}
                           </p>
-                          <p className="text-[10px] text-neutral-500">
+                          <p className="text-[10px] text-muted uppercase tracking-tighter">
                             {new Date(p.date).toLocaleDateString()}
                           </p>
                           {p.note && (
-                            <p className="text-[10px] text-neutral-500">
-                              {p.note}
+                            <p className="text-[10px] text-muted italic mt-1">
+                              &ldquo;{p.note}&rdquo;
                             </p>
                           )}
                         </div>
-                        <span className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 ring-1 ring-inset ring-neutral-200">
+                        <span className="inline-flex items-center rounded-lg bg-neutral-100 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-bold text-muted border border-card-border uppercase tracking-widest">
                           {p.method}
                         </span>
                       </li>
@@ -275,22 +275,17 @@ export default async function SaleReceiptPage({
         </div>
 
         {/* Items Table */}
-        <table className="w-full text-left text-sm mb-6">
-          <thead>
-            <tr className="border-b border-neutral-200">
-              <th className="py-2 font-semibold text-neutral-900">Cant.</th>
-              <th className="py-2 font-semibold text-neutral-900">
-                Descripción
-              </th>
-              <th className="py-2 font-semibold text-neutral-900 text-right">
-                Precio Unit.
-              </th>
-              <th className="py-2 font-semibold text-neutral-900 text-right">
-                Subtotal
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
+        <div className="my-8 overflow-hidden rounded-2xl border border-card-border">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="bg-neutral-50 dark:bg-neutral-900/50 text-[10px] font-black uppercase tracking-widest text-muted">
+                <th className="px-6 py-4">Cant.</th>
+                <th className="px-6 py-4">Descripción</th>
+                <th className="px-6 py-4 text-right">Precio Unit.</th>
+                <th className="px-6 py-4 text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-card-border/50">
             {sale.items.map((item) => {
               const details = variantLookup[item.variantId];
               const desc = details
@@ -299,32 +294,33 @@ export default async function SaleReceiptPage({
               const sku = details?.sku || item.variantId.split("-")[0];
 
               return (
-                <tr key={item.id} className="text-neutral-700">
-                  <td className="py-3 align-top">{item.quantity}</td>
-                  <td className="py-3">
-                    <p className="font-medium text-neutral-900">{desc}</p>
-                    <p className="text-xs text-neutral-500 font-mono">
+                <tr key={item.id} className="text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900/30 transition-colors">
+                  <td className="px-6 py-4 align-top font-bold">{item.quantity}</td>
+                  <td className="px-6 py-4">
+                    <p className="font-bold text-foreground">{desc}</p>
+                    <p className="text-[10px] text-muted font-mono uppercase tracking-tighter">
                       SKU: {sku}
                     </p>
                   </td>
-                  <td className="py-3 text-right align-top">
+                  <td className="px-6 py-4 text-right align-top text-muted">
                     Bs. {Number(item.price).toFixed(2)}
                   </td>
-                  <td className="py-3 text-right align-top font-medium text-neutral-900">
+                  <td className="px-6 py-4 text-right align-top font-black text-foreground">
                     Bs. {(item.quantity * item.price).toFixed(2)}
                   </td>
                 </tr>
               );
             })}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
 
         {/* Totals */}
-        <div className="border-t border-neutral-200 pt-4 flex flex-col items-end">
-          <div className="w-full sm:w-1/2 space-y-3">
+        <div className="border-t border-card-border pt-8 flex flex-col items-end">
+          <div className="w-full sm:w-1/2 space-y-4">
             <div className="flex justify-between text-sm">
-              <span className="text-neutral-500">Subtotal</span>
-              <span className="font-medium text-neutral-900">
+              <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Subtotal</span>
+              <span className="font-black text-foreground">
                 Bs.{" "}
                 {sale.items
                   .reduce((acc, item) => acc + item.quantity * item.price, 0)
@@ -334,8 +330,8 @@ export default async function SaleReceiptPage({
 
             {Number(sale.discount) > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-neutral-500">Descuento</span>
-                <span className="font-medium text-red-600">
+                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Descuento</span>
+                <span className="font-black text-red-600 dark:text-red-400">
                   -Bs. {Number(sale.discount).toFixed(2)}
                 </span>
               </div>
@@ -343,16 +339,16 @@ export default async function SaleReceiptPage({
 
             {Number(sale.shipping) > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-neutral-500">Costo de Envío</span>
-                <span className="font-medium text-neutral-900">
+                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Costo de Envío</span>
+                <span className="font-black text-foreground">
                   Bs. {Number(sale.shipping).toFixed(2)}
                 </span>
               </div>
             )}
 
-            <div className="flex justify-between border-t border-neutral-200 pt-3">
-              <span className="text-lg font-bold text-neutral-900">Total</span>
-              <span className="text-xl font-bold text-neutral-900">
+            <div className="flex justify-between border-t border-card-border pt-4">
+              <span className="text-xl font-black text-foreground uppercase tracking-tighter">Total</span>
+              <span className="text-3xl font-black text-foreground">
                 Bs. {Number(sale.total).toFixed(2)}
               </span>
             </div>
@@ -360,8 +356,8 @@ export default async function SaleReceiptPage({
         </div>
 
         {/* Footer */}
-        <div className="mt-12 text-center border-t border-neutral-200 pt-6">
-          <p className="text-sm italic text-neutral-500">
+        <div className="mt-16 text-center border-t border-card-border/50 pt-8">
+          <p className="text-sm italic text-muted font-medium">
             ¡Gracias por su compra en Raquel Boutique!
           </p>
         </div>
