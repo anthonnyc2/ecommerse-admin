@@ -6,6 +6,9 @@ export class GetExpenses {
 
   async execute(startDate?: Date, endDate?: Date): Promise<Expense[]> {
     if (startDate && endDate) {
+      if (startDate > endDate) {
+        throw new Error("La fecha de inicio no puede ser posterior a la fecha de fin.");
+      }
       return await this.expenseRepository.findByDateRange(startDate, endDate);
     }
     return await this.expenseRepository.findAll();

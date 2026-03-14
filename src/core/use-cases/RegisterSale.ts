@@ -1,6 +1,18 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 
+export interface RegisterSaleInput {
+  customerId?: string | null;
+  total: number;
+  discount?: number;
+  shipping?: number;
+  tags: string[];
+  paymentMethod: string;
+  paymentStatus: "PAID" | "PARTIAL" | "PENDING";
+  amountPaid: number;
+  note?: string | null;
+}
+
 export class RegisterSale {
   constructor(
     private saleRepository: ISaleRepository,
@@ -8,17 +20,7 @@ export class RegisterSale {
   ) {}
 
   async execute(
-    saleData: {
-      customerId?: string | null;
-      total: number;
-      discount?: number;
-      shipping?: number;
-      tags: string[];
-      paymentMethod: string;
-      paymentStatus: "PAID" | "PARTIAL" | "PENDING";
-      amountPaid: number;
-      note?: string | null;
-    },
+    saleData: RegisterSaleInput,
     items: { variantId: string; quantity: number; price: number }[],
     payments?: { method: string, amount: number, note?: string | null }[]
   ) {

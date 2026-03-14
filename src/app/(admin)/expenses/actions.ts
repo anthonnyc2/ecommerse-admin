@@ -3,8 +3,13 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 
+import { RegisterExpense } from "@/core/use-cases/RegisterExpense";
+import { UpdateExpense } from "@/core/use-cases/UpdateExpense";
+import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+
 export async function createExpenseAction(formData: FormData) {
-  const supabase = await createClient();
+  const repository = new SupabaseExpenseRepository();
+  const useCase = new RegisterExpense(repository);
   
   const description = formData.get("description") as string;
   const amount = parseFloat(formData.get("amount") as string);
@@ -12,20 +17,17 @@ export async function createExpenseAction(formData: FormData) {
   const date = formData.get("date") as string;
   const note = formData.get("note") as string;
 
-  if (!description || isNaN(amount) || !category || !date) {
-    return { error: "Todos los campos obligatorios deben estar llenos." };
-  }
-
-  const { error } = await supabase.from("expenses").insert({
-    description,
-    amount,
-    category,
-    date,
-    note: note || null,
-  });
-
-  if (error) {
-    return { error: error.message };
+  try {
+    await useCase.execute({
+      description,
+      amount,
+      category,
+      date: new Date(date),
+      note: note || null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Error desconocido";
+    return { error: message };
   }
 
   revalidatePath("/expenses");
@@ -36,7 +38,8 @@ export async function createExpenseAction(formData: FormData) {
 }
 
 export async function updateExpenseAction(id: string, formData: FormData) {
-  const supabase = await createClient();
+  const repository = new SupabaseExpenseRepository();
+  const useCase = new UpdateExpense(repository);
   
   const description = formData.get("description") as string;
   const amount = parseFloat(formData.get("amount") as string);
@@ -44,23 +47,17 @@ export async function updateExpenseAction(id: string, formData: FormData) {
   const date = formData.get("date") as string;
   const note = formData.get("note") as string;
 
-  if (!description || isNaN(amount) || !category || !date) {
-    return { error: "Todos los campos obligatorios deben estar llenos." };
-  }
-
-  const { error } = await supabase
-    .from("expenses")
-    .update({
+  try {
+    await useCase.execute(id, {
       description,
       amount,
       category,
-      date,
+      date: new Date(date),
       note: note || null,
-    })
-    .eq("id", id);
-
-  if (error) {
-    return { error: error.message };
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Error desconocido";
+    return { error: message };
   }
 
   revalidatePath("/expenses");
