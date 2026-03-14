@@ -5,11 +5,13 @@ import { processSaleAction } from "./actions";
 import Link from "next/link";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
+import ProductSearch, {
+  Variant as ProductVariantSearch,
+} from "@/components/ProductSearch";
 import CustomerSearch from "@/components/CustomerSearch";
 
 interface PosClientProps {
-  customers: { id: string; name: string, phone: string | null }[];
+  customers: { id: string; name: string; phone: string | null }[];
   availableVariants: ProductVariantSearch[];
 }
 
@@ -37,7 +39,9 @@ export default function PosClient({
   const [discount, setDiscount] = useState<number>(0);
   const [shipping, setShipping] = useState<number>(0);
   const [tags, setTags] = useState<string[]>([SALE_TAGS[0]]); // Default tag ('En Tienda')
-  const [paymentMethod, setPaymentMethod] = useState<string>(PAYMENT_METHODS[0]); // Default ('Efectivo')
+  const [paymentMethod, setPaymentMethod] = useState<string>(
+    PAYMENT_METHODS[0],
+  ); // Default ('Efectivo')
   const [isCredit, setIsCredit] = useState(false);
   const [amountPaid, setAmountPaid] = useState<number>(0);
 
@@ -120,7 +124,7 @@ export default function PosClient({
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Punto de Venta (POS)
+            Punto de Venta
           </h1>
           <p className="mt-2 text-sm text-muted">
             Registra una nueva venta seleccionando los productos y asignando un
@@ -134,9 +138,9 @@ export default function PosClient({
         <div className="md:col-span-8 bg-card shadow-sm sm:rounded-lg border border-card-border flex flex-col h-[calc(100vh-200px)] min-h-[500px]">
           {/* Add Product Section */}
           <div className="p-4 border-b border-card-border bg-neutral-50 dark:bg-neutral-900/50">
-            <ProductSearch 
-              variants={availableVariants} 
-              onSelect={handleAddToCart} 
+            <ProductSearch
+              variants={availableVariants}
+              onSelect={handleAddToCart}
             />
           </div>
 
@@ -177,8 +181,18 @@ export default function PosClient({
                         </div>
                       ) : (
                         <div className="h-12 w-12 flex-shrink-0 flex items-center justify-center bg-neutral-100 dark:bg-neutral-900 rounded-md border border-card-border">
-                          <svg className="h-6 w-6 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          <svg
+                            className="h-6 w-6 text-muted"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={1}
+                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                            />
                           </svg>
                         </div>
                       )}
@@ -187,7 +201,8 @@ export default function PosClient({
                           {item.name}
                         </span>
                         <span className="text-xs text-muted">
-                          SKU: {item.sku} | Unitario: Bs. {item.price.toFixed(2)}
+                          SKU: {item.sku} | Unitario: Bs.{" "}
+                          {item.price.toFixed(2)}
                         </span>
                       </div>
                     </div>
@@ -248,7 +263,7 @@ export default function PosClient({
         <div className="md:col-span-4 bg-card shadow-sm sm:rounded-lg border border-red-200 dark:border-red-950/20 p-6 flex flex-col h-fit relative overflow-hidden">
           {/* Subtle accent line for the POS panel */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-foreground opacity-10"></div>
-          
+
           <h2 className="text-lg font-bold text-foreground mb-6">
             Resumen de Venta
           </h2>
@@ -289,11 +304,15 @@ export default function PosClient({
                   Cliente (Opcional)
                 </label>
                 <div className="mt-1">
-                  <input type="hidden" name="customerId" value={selectedCustomerId} />
-                  <CustomerSearch 
-                    customers={customers} 
-                    selectedId={selectedCustomerId} 
-                    onSelect={setSelectedCustomerId} 
+                  <input
+                    type="hidden"
+                    name="customerId"
+                    value={selectedCustomerId}
+                  />
+                  <CustomerSearch
+                    customers={customers}
+                    selectedId={selectedCustomerId}
+                    onSelect={setSelectedCustomerId}
                   />
                 </div>
               </div>
@@ -329,7 +348,8 @@ export default function PosClient({
                       ¿Es Venta a Crédito?
                     </label>
                     <p className="text-[11px] text-muted">
-                      Permite registrar un abono parcial y cobrar el resto luego.
+                      Permite registrar un abono parcial y cobrar el resto
+                      luego.
                     </p>
                   </div>
                   <button
@@ -339,7 +359,9 @@ export default function PosClient({
                       if (!isCredit) setAmountPaid(0);
                     }}
                     className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 ${
-                      isCredit ? "bg-green-600 dark:bg-green-500" : "bg-neutral-200 dark:bg-neutral-800"
+                      isCredit
+                        ? "bg-green-600 dark:bg-green-500"
+                        : "bg-neutral-200 dark:bg-neutral-800"
                     }`}
                   >
                     <span
@@ -508,7 +530,7 @@ export default function PosClient({
                 }
                 className="w-full rounded-xl bg-foreground text-background px-3 py-4 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
               >
-                {pending ? "Procesando..." : "Finalizar y Cobrar"}
+                {pending ? "Procesando..." : "Finalizar"}
               </button>
               <div className="mt-4 text-center">
                 <Link

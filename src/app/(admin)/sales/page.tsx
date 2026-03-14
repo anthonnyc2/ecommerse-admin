@@ -30,7 +30,7 @@ export default async function SalesPage({
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Ventas &amp; POS
+            Ventas
           </h1>
           <p className="mt-2 text-sm text-muted">
             Registra nuevas ventas físicas y visualiza el historial de
@@ -42,7 +42,7 @@ export default async function SalesPage({
             href="/sales/new"
             className="inline-flex items-center justify-center rounded-2xl bg-black dark:bg-neutral-800 px-6 py-3 text-sm font-bold text-white shadow-xl hover:bg-neutral-800 transition-all hover:scale-[1.02] active:scale-[0.98]"
           >
-            Nueva Venta (POS)
+            Nueva Venta
           </Link>
         </div>
       </div>
