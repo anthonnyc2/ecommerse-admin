@@ -32,3 +32,8 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
 ## 6. General Agentic Rules
 - **Context First**: If in doubt about the DB schema, refer to `context.md` or the `types.ts` file before making blind assumptions.
 - **Small Commits / Tool Calls**: Make changes step-by-step to avoid breaking existing functionality, especially when touching core Repositories.
+- **Code Formatting**: Strictly follow the rules in `.prettierrc`:
+  - Use double quotes (`"`) for strings.
+  - Always use semicolons (`;`).
+  - Use 2-space indentation.
+  - Use trailing commas in multiline lists/objects.
