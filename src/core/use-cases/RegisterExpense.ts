@@ -1,5 +1,5 @@
-import { IExpenseRepository } from "../repositories/IExpenseRepository";
-import { Expense } from "../entities/Expense";
+import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
+import { Expense } from "../domain/entities/Expense";
 
 export class RegisterExpense {
   constructor(private expenseRepository: IExpenseRepository) {}
