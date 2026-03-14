@@ -23,7 +23,7 @@ export default function CategorySelect({
       defaultValue={defaultValue}
       onChange={(e) => onChange?.(e.target.value)}
       required={required}
-      className="block w-full rounded-xl border-card-border bg-card py-2 px-3 text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm transition-all"
+      className="block w-full rounded-xl border border-card-border bg-card py-2 px-3 text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm transition-all"
     >
       <option value="">Selecciona una categoría</option>
       {PRODUCT_CATEGORIES.map((cat) => (

@@ -115,7 +115,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
           <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
             <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-card-border bg-card">
               <table className="min-w-full divide-y divide-card-border">
-                <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-muted uppercase text-[10px] font-bold tracking-wider">
+                <thead className="bg-neutral-100/50 dark:bg-neutral-900/80 text-muted uppercase text-[10px] font-bold tracking-wider">
                   <tr>
                     <th scope="col" className="py-4 pl-4 pr-3 text-left sm:pl-6">
                       Producto
@@ -136,7 +136,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
                   {filteredProducts.map((product) => (
-                    <tr key={product.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group">
+                    <tr key={product.id} className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group">
                       <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                         <div className="flex items-center gap-4">
                           <div className="h-12 w-12 flex-shrink-0 animate-in zoom-in-90 duration-300">
@@ -221,7 +221,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                     <tr>
                       <td colSpan={5} className="py-20 text-center">
                         <div className="flex flex-col items-center gap-3">
-                          <div className="h-16 w-16 bg-neutral-50 dark:bg-neutral-900/50 rounded-full flex items-center justify-center border border-card-border">
+                          <div className="h-16 w-16 bg-neutral-100/50 dark:bg-neutral-900/50 rounded-full flex items-center justify-center border border-card-border">
                              <MagnifyingGlassIcon className="h-8 w-8 text-muted" />
                           </div>
                           <p className="text-sm font-medium text-muted">

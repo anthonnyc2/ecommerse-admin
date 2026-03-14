@@ -38,8 +38,8 @@ export default function InventoryActionModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-card rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-card-border">
-        <div className="px-6 py-4 border-b border-card-border/50 flex justify-between items-center bg-neutral-50/50 dark:bg-neutral-900/50">
-          <h2 className="text-lg font-black text-foreground uppercase tracking-tight">{title}</h2>
+        <div className="px-6 py-4 border-b border-card-border/50 flex justify-between items-center bg-neutral-100/50 dark:bg-neutral-900/50">
+          <h2 className="text-lg font-black text-foreground uppercase tracking-tight leading-none">{title}</h2>
           <button
             onClick={onClose}
             className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"
@@ -62,7 +62,7 @@ export default function InventoryActionModal({
             <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2 ml-1">
               Variante Seleccionada
             </label>
-            <div className="p-3 bg-neutral-100 dark:bg-neutral-900 rounded-xl text-sm font-bold text-foreground border border-card-border">
+            <div className="p-3 bg-neutral-100/50 dark:bg-neutral-900/50 rounded-xl text-sm font-black text-foreground border border-card-border shadow-inner">
               {sku}
             </div>
           </div>
@@ -80,7 +80,7 @@ export default function InventoryActionModal({
               id="quantity"
               name="quantity"
               required
-              className="block w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
+              className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
               placeholder={
                 mode === "RESTOCK"
                   ? "Ej: 10"
@@ -93,7 +93,7 @@ export default function InventoryActionModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-xl border border-card-border bg-neutral-100 dark:bg-neutral-900 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest"
+              className="flex-1 px-4 py-3 rounded-xl border border-card-border bg-neutral-100 dark:bg-neutral-900/50 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest active:scale-95"
             >
               Cancelar
             </button>
@@ -102,7 +102,12 @@ export default function InventoryActionModal({
               disabled={pending}
               className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
-              {pending ? "Guardando..." : "Confirmar"}
+              {pending ? (
+                <div className="flex items-center justify-center gap-2">
+                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                  <span>Guardando...</span>
+                </div>
+              ) : "Confirmar"}
             </button>
           </div>
         </form>

@@ -74,28 +74,28 @@ export default function NewProductForm() {
           { label: "Nuevo Producto" },
         ]}
       />
-      <div className="sm:flex sm:items-center sm:justify-between">
+      <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Nuevo Producto
           </h1>
-          <p className="mt-2 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-muted">
             Ingresa los detalles básicos para crear un nuevo producto en el
             catálogo.
           </p>
         </div>
       </div>
 
-      <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200">
-        <form action={formAction} className="space-y-6">
+      <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <form action={formAction} className="space-y-8">
           {state?.error && (
-            <div className="rounded-md bg-red-50 p-4">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-4 border border-red-100 dark:border-red-900/50">
               <div className="flex">
                 <div className="ml-3">
-                  <h3 className="text-sm font-medium text-red-800">
+                  <h3 className="text-sm font-bold text-red-800 dark:text-red-400 uppercase tracking-widest text-[10px]">
                     Error al guardar
                   </h3>
-                  <div className="mt-2 text-sm text-red-700">
+                  <div className="mt-1 text-sm text-red-700 dark:text-red-300">
                     <p>{state.error}</p>
                   </div>
                 </div>
@@ -107,27 +107,27 @@ export default function NewProductForm() {
             <div className="sm:col-span-4">
               <label
                 htmlFor="name"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Nombre del Producto *
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <input
                   type="text"
                   name="name"
                   id="name"
                   required
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                 />
               </div>
             </div>            <div className="sm:col-span-3">
               <label
                 htmlFor="category"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Categoría *
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <CategorySelect
                   name="category"
                   value={category}
@@ -140,16 +140,16 @@ export default function NewProductForm() {
             <div className="sm:col-span-3">
               <label
                 htmlFor="brand"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Marca
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <input
                   type="text"
                   name="brand"
                   id="brand"
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                 />
               </div>
             </div>
@@ -157,16 +157,16 @@ export default function NewProductForm() {
             <div className="col-span-full">
               <label
                 htmlFor="description"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Descripción
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <textarea
                   id="description"
                   name="description"
                   rows={3}
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all resize-none"
                 />
               </div>
             </div>
@@ -179,32 +179,32 @@ export default function NewProductForm() {
                   type="checkbox"
                   value="true"
                   defaultChecked
-                  className="h-4 w-4 rounded border-gray-300 text-black focus:ring-black"
+                  className="h-4 w-4 rounded border-card-border bg-card text-foreground focus:ring-foreground"
                 />
               </div>
               <div className="ml-3 text-sm leading-6">
                 <label
                   htmlFor="active"
-                  className="font-medium text-neutral-900"
+                  className="font-bold text-foreground"
                 >
                   Producto Activo
                 </label>
-                <p className="text-neutral-500">
+                <p className="text-muted text-[11px]">
                   El producto será visible en el catálogo de inmediato.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-neutral-900/10 pt-8">
-            <div className="md:flex md:items-center md:justify-between mb-4">
-              <h2 className="text-base font-semibold leading-7 text-neutral-900">
-                Variantes
+          <div className="border-t border-card-border/50 pt-8">
+            <div className="md:flex md:items-center md:justify-between mb-6">
+              <h2 className="text-sm font-black uppercase tracking-widest text-muted">
+                Configuración de Variantes
               </h2>
               <button
                 type="button"
                 onClick={addVariant}
-                className="mt-2 md:mt-0 inline-flex items-center gap-x-1.5 rounded-md bg-white px-3 py-2 text-sm font-semibold text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50"
+                className="mt-4 md:mt-0 inline-flex items-center gap-x-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-foreground shadow-sm border border-card-border hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all active:scale-95"
               >
                 + Agregar Variante
               </button>
@@ -214,7 +214,7 @@ export default function NewProductForm() {
               {variants.map((variant) => (
                 <div
                   key={variant.id}
-                  className="bg-neutral-50 p-4 rounded-lg border border-neutral-200 grid grid-cols-1 gap-4 sm:grid-cols-12 relative"
+                  className="bg-neutral-100/50 dark:bg-neutral-900/40 p-6 rounded-2xl border border-card-border grid grid-cols-1 gap-6 sm:grid-cols-12 relative group animate-in slide-in-from-left-2 duration-300"
                 >
                   {variants.length > 1 && (
                     <button
@@ -233,7 +233,7 @@ export default function NewProductForm() {
                   )}
 
                   <div className="sm:col-span-4">
-                    <label className="block text-xs font-medium text-neutral-700">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                       SKU *
                     </label>
                     <input
@@ -242,12 +242,12 @@ export default function NewProductForm() {
                       value={variant.sku}
                       onChange={(e) => updateVariant(variant.id, "sku", e.target.value)}
                       required
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                     />
                   </div>
 
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-medium text-neutral-700">
+                  <div className="sm:col-span-3">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                       Talla
                     </label>
                     <SizeSelect
@@ -258,8 +258,8 @@ export default function NewProductForm() {
                     />
                   </div>
 @@
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-medium text-neutral-700">
+                  <div className="sm:col-span-5">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                       Color *
                     </label>
                     <ColorSelect 
@@ -269,33 +269,31 @@ export default function NewProductForm() {
                     />
                     <input type="hidden" name="variant_color" value={variant.color} />
                   </div>
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Precio *
+                  <div className="sm:col-span-6">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Precio de Venta *
                     </label>
                     <input
                       type="number"
                       min={1}
                       name="variant_price"
                       required
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                      placeholder="Bs. 0.00"
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
                     />
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label className="block text-xs font-medium text-neutral-700">
-                      Precio Original (opcional)
-                      <span className="ml-1 font-normal text-neutral-400">
-                        — dejar vacío si no hay rebaja
-                      </span>
+                  <div className="sm:col-span-6">
+                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                      Precio Original
                     </label>
                     <input
                       type="number"
                       min={0}
                       step="0.01"
                       name="variant_compare_at_price"
-                      placeholder="Ej. 100.00"
-                      className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                      placeholder="Bs. 0.00 (tachado)"
+                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                     />
                   </div>
                 </div>
@@ -303,8 +301,8 @@ export default function NewProductForm() {
             </div>
           </div>
 
-          <div className="border-t border-neutral-900/10 pt-8">
-            <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-4">
+          <div className="border-t border-card-border/50 pt-8">
+            <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-6">
               Galería de Imágenes
             </h2>
             
@@ -314,19 +312,24 @@ export default function NewProductForm() {
             <ImageUpload onChange={setImages} />
           </div>
 
-          <div className="flex items-center justify-end gap-x-6 border-t border-neutral-900/10 pt-6">
+          <div className="flex items-center justify-end gap-3 border-t border-card-border/50 pt-8">
             <Link
               href="/products"
-              className="text-sm font-semibold leading-6 text-neutral-900"
+              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
             >
               Cancelar
             </Link>
             <button
               type="submit"
               disabled={pending}
-              className="rounded-md bg-black px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50 transition-colors"
+              className="rounded-xl bg-foreground text-background px-8 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
-              {pending ? "Guardando..." : "Crear Producto"}
+              {pending ? (
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                  <span>Guardando...</span>
+                </div>
+              ) : "Crear Producto"}
             </button>
           </div>
         </form>

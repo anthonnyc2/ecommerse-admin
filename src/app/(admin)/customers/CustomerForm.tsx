@@ -38,18 +38,18 @@ export default function CustomerForm({
   );
 
   const inputClass =
-    "block w-full rounded-md border-0 py-2 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 placeholder:text-neutral-400 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6";
+    "block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all";
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+      <div className="px-1">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           {title}
         </h1>
       </div>
 
-      <div className="bg-white px-6 py-8 shadow sm:rounded-lg border border-neutral-200">
+      <div className="bg-card px-6 py-8 shadow-sm sm:rounded-2xl border border-card-border animate-in fade-in slide-in-from-bottom-2 duration-500">
         <form action={formAction} className="space-y-6">
           {/* Hidden ID for edit mode */}
           {defaultValues?.id && (
@@ -57,7 +57,8 @@ export default function CustomerForm({
           )}
 
           {state?.error && (
-            <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-4 text-sm text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50">
+              <span className="font-bold uppercase text-[10px] block mb-1 tracking-widest">Error</span>
               {state.error}
             </div>
           )}
@@ -65,11 +66,11 @@ export default function CustomerForm({
           <div>
             <label
               htmlFor="name"
-              className="block text-sm font-medium leading-6 text-neutral-900"
+              className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
             >
               Nombre <span className="text-red-500">*</span>
             </label>
-            <div className="mt-2">
+            <div className="mt-1">
               <input
                 type="text"
                 id="name"
@@ -85,11 +86,11 @@ export default function CustomerForm({
           <div>
             <label
               htmlFor="email"
-              className="block text-sm font-medium leading-6 text-neutral-900"
+              className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
             >
               Email
             </label>
-            <div className="mt-2">
+            <div className="mt-1">
               <input
                 type="email"
                 id="email"
@@ -104,11 +105,11 @@ export default function CustomerForm({
           <div>
             <label
               htmlFor="phone"
-              className="block text-sm font-medium leading-6 text-neutral-900"
+              className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
             >
               Teléfono <span className="text-red-500">*</span>
             </label>
-            <div className="mt-2">
+            <div className="mt-1">
               <input
                 type="tel"
                 id="phone"
@@ -124,15 +125,15 @@ export default function CustomerForm({
           <div>
             <label
               htmlFor="note"
-              className="block text-sm font-medium leading-6 text-neutral-900"
+              className="block text-[10px] font-black uppercase text-muted mb-1 tracking-widest ml-1"
             >
               Nota Interna
             </label>
-            <p className="mt-1 text-xs text-neutral-500">
+            <p className="mb-2 text-[10px] text-muted ml-1">
               Una nota privada de referencia. Por ejemplo: &quot;Amiga de
               Raquel&quot; o &quot;Prefiere tallas M&quot;.
             </p>
-            <div className="mt-2">
+            <div className="mt-1">
               <textarea
                 id="note"
                 name="note"
@@ -144,19 +145,24 @@ export default function CustomerForm({
             </div>
           </div>
 
-          <div className="flex justify-end gap-4 pt-2">
+          <div className="flex justify-end gap-3 pt-4 border-t border-card-border/50">
             <Link
               href="/customers"
-              className="rounded-md bg-white px-4 py-2 text-sm font-semibold text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 hover:bg-neutral-50"
+              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
             >
               Cancelar
             </Link>
             <button
               type="submit"
               disabled={pending}
-              className="rounded-md bg-black px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50"
+              className="rounded-xl bg-foreground text-background px-6 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
-              {pending ? "Guardando..." : submitLabel}
+              {pending ? (
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                  <span>Guardando...</span>
+                </div>
+              ) : submitLabel}
             </button>
           </div>
         </form>

@@ -30,30 +30,30 @@ export default function ProductEditClient({
           { label: product.name },
         ]}
       />
-      <div className="sm:flex sm:items-center sm:justify-between">
+      <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Editar Producto
           </h1>
-          <p className="mt-2 text-sm text-neutral-600">
+          <p className="mt-1 text-sm text-muted">
             Actualiza los detalles básicos de {product.name}.
           </p>
         </div>
       </div>
 
       {/* ── Section 1: Product details ── */}
-      <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200">
-        <form action={formAction} className="space-y-6">
+      <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border animate-in fade-in slide-in-from-bottom-2 duration-500">
+        <form action={formAction} className="space-y-8">
           <input type="hidden" name="id" value={product.id} />
 
           {state?.error && (
-            <div className="rounded-md bg-red-50 p-4">
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-4 border border-red-100 dark:border-red-900/50">
               <div className="flex">
                 <div className="ml-3">
-                  <h3 className="text-sm font-medium text-red-800">
+                  <h3 className="text-sm font-bold text-red-800 dark:text-red-400 uppercase tracking-widest text-[10px]">
                     Error al actualizar
                   </h3>
-                  <div className="mt-2 text-sm text-red-700">
+                  <div className="mt-1 text-sm text-red-700 dark:text-red-300">
                     <p>{state.error}</p>
                   </div>
                 </div>
@@ -65,18 +65,18 @@ export default function ProductEditClient({
             <div className="sm:col-span-4">
               <label
                 htmlFor="name"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Nombre del Producto *
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <input
                   type="text"
                   name="name"
                   id="name"
                   defaultValue={product.name}
                   required
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                 />
               </div>
             </div>
@@ -84,11 +84,11 @@ export default function ProductEditClient({
             <div className="sm:col-span-3">
               <label
                 htmlFor="category"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Categoría *
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <CategorySelect
                   name="category"
                   value={category}
@@ -101,17 +101,17 @@ export default function ProductEditClient({
             <div className="sm:col-span-3">
               <label
                 htmlFor="brand"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Marca
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <input
                   type="text"
                   name="brand"
                   id="brand"
                   defaultValue={product.brand || ""}
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                 />
               </div>
             </div>
@@ -119,17 +119,17 @@ export default function ProductEditClient({
             <div className="col-span-full">
               <label
                 htmlFor="description"
-                className="block text-sm font-medium leading-6 text-neutral-900"
+                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
               >
                 Descripción
               </label>
-              <div className="mt-2">
+              <div className="mt-1">
                 <textarea
                   id="description"
                   name="description"
                   rows={3}
                   defaultValue={product.description || ""}
-                  className="block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6"
+                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all resize-none"
                 />
               </div>
             </div>
@@ -142,25 +142,25 @@ export default function ProductEditClient({
                   type="checkbox"
                   value="true"
                   defaultChecked={product.active}
-                  className="h-4 w-4 rounded border-gray-300 text-black focus:ring-black"
+                  className="h-4 w-4 rounded border-card-border bg-card text-foreground focus:ring-foreground"
                 />
               </div>
               <div className="ml-3 text-sm leading-6">
                 <label
                   htmlFor="active"
-                  className="font-medium text-neutral-900"
+                  className="font-bold text-foreground"
                 >
                   Producto Activo
                 </label>
-                <p className="text-neutral-500">
+                <p className="text-muted text-[11px]">
                   Si se desmarca, el producto dejará de verse en el catálogo.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-neutral-900/10 pt-8 mt-4">
-            <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-4">
+          <div className="border-t border-card-border/50 pt-8 mt-4">
+            <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-6">
               Galería de Imágenes
             </h2>
 
@@ -172,37 +172,42 @@ export default function ProductEditClient({
             />
             <ImageUpload initialImages={product.images} onChange={setImages} />
 
-            <p className="mt-2 text-xs text-neutral-500">
+            <p className="mt-4 text-[11px] text-muted ml-1">
               {
                 'Las imágenes se guardarán solo al pulsar el botón "Guardar Cambios" del producto.'
               }
             </p>
           </div>
 
-          <div className="flex items-center justify-end gap-x-6 border-t border-neutral-900/10 pt-6">
+          <div className="flex items-center justify-end gap-3 border-t border-card-border/50 pt-8">
             <Link
               href="/products"
-              className="text-sm font-semibold leading-6 text-neutral-900"
+              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
             >
               Cancelar
             </Link>
             <button
               type="submit"
               disabled={pending}
-              className="rounded-md bg-black px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50 transition-colors"
+              className="rounded-xl bg-foreground text-background px-10 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
             >
-              {pending ? "Guardando..." : "Guardar Cambios"}
+              {pending ? (
+                <div className="flex items-center gap-2">
+                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
+                  <span>Guardando...</span>
+                </div>
+              ) : "Guardar Cambios"}
             </button>
           </div>
         </form>
       </div>
 
       {/* ── Section 2: Variant editor ── */}
-      <div className="bg-white px-4 py-5 shadow sm:rounded-lg sm:p-6 border border-neutral-200">
-        <h2 className="text-base font-semibold leading-7 text-neutral-900 mb-1">
+      <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border">
+        <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-1">
           Variantes
         </h2>
-        <p className="text-xs text-neutral-500 mb-4">
+        <p className="text-[11px] text-muted mb-6">
           Cada fila se guarda de forma independiente. Deja &quot;Precio
           Original&quot; vacío si no hay rebaja activa.
         </p>

@@ -59,7 +59,7 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
               <div className="mt-2 p-3 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border text-sm">
                 <p className="font-bold text-foreground">Variante seleccionada:</p>
                 <p className="text-muted">{selectedVariant.sku} - {selectedVariant.name}</p>
-                <p className="text-xs text-muted/60 mt-1 uppercase font-bold tracking-tight">Stock actual: {selectedVariant.stock} unidades</p>
+                <p className="text-[10px] text-muted/60 mt-1 uppercase font-black tracking-widest">Stock actual: {selectedVariant.stock} unidades</p>
               </div>
             )}
           </div>
@@ -72,7 +72,7 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
               name="quantity"
               min="1"
               required
-              className="mt-1 block w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground transition-all"
+              className="mt-1 block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
             />
           </div>
 

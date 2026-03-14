@@ -42,7 +42,7 @@ export default function ColorSelect({
       onChange={(e) => onChange?.(e.target.value)}
       disabled={disabled}
       required={required}
-      className={`${baseClass} ${className} ${disabled ? "opacity-60 cursor-not-allowed bg-neutral-50 dark:bg-neutral-900" : "bg-card"}`}
+      className={`${baseClass} ${className} ${disabled ? "opacity-60 cursor-not-allowed bg-neutral-100/50 dark:bg-neutral-900/50" : "bg-card"}`}
     >
       <option value="">{required ? "— Seleccionar color * —" : "— Sin color —"}</option>
       {solidColors.map(([key]) => (

@@ -21,9 +21,9 @@ export default function VariantDetailClient({ detail }: Props) {
   const [modalMode, setModalMode] = useState<'RESTOCK' | 'ADJUSTMENT' | null>(null);
 
   const stockStatus = 
-    detail.stock > 10 ? { label: "Disponible", color: "bg-green-50 text-green-700 ring-green-600/20" } :
-    detail.stock > 0 ? { label: "Stock Bajo", color: "bg-yellow-50 text-yellow-800 ring-yellow-600/20" } :
-    { label: "Agotado", color: "bg-red-50 text-red-700 ring-red-600/10" };
+    detail.stock > 10 ? { label: "Disponible", color: "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50" } :
+    detail.stock > 0 ? { label: "Stock Bajo", color: "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50" } :
+    { label: "Agotado", color: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50" };
 
   const getMovementIcon = (type: string) => {
     switch (type) {
@@ -179,9 +179,9 @@ export default function VariantDetailClient({ detail }: Props) {
         {/* Right Column: Actions & Huge Stock */}
         <div className="space-y-6">
           {/* Stock Big Display */}
-          <div className="bg-foreground text-background rounded-2xl p-8 shadow-xl shadow-foreground/10 relative overflow-hidden">
+          <div className="bg-card text-foreground rounded-2xl p-8 shadow-xl shadow-foreground/5 border border-card-border relative overflow-hidden group/stock">
             <div className="relative z-10">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/50 mb-2">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted mb-2">
                 Stock Disponible
               </p>
               <div className="flex items-baseline gap-2">
@@ -189,16 +189,16 @@ export default function VariantDetailClient({ detail }: Props) {
                 <span className="text-xl font-medium opacity-70">unid.</span>
               </div>
               <div className="mt-6">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${stockStatus.color} ring-0`}>
+                <span className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${stockStatus.color}`}>
                   {stockStatus.label}
                 </span>
-                <p className="mt-3 text-[10px] opacity-40">
+                <p className="mt-4 text-[10px] opacity-40 font-medium">
                   Actualizado el {new Date(detail.updatedAt!).toLocaleDateString()}
                 </p>
               </div>
             </div>
             {/* Background design element */}
-            <div className="absolute -right-8 -bottom-8 h-40 w-40 bg-white/5 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -right-8 -bottom-8 h-40 w-40 bg-foreground/5 rounded-full blur-3xl pointer-events-none group-hover/stock:scale-110 transition-transform duration-700" />
           </div>
 
           {/* Quick Actions */}
@@ -208,18 +208,18 @@ export default function VariantDetailClient({ detail }: Props) {
             </h3>
             
             <button
-              className="w-full flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-4 py-2.5 rounded-lg text-sm font-bold transition-all shadow-sm uppercase tracking-widest"
+              className="w-full flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
               onClick={() => setModalMode('RESTOCK')}
             >
-              <ArrowTrendingUpIcon className="h-4 w-4" />
+              <ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />
               Ingresar Mercadería
             </button>
 
             <button
-              className="w-full flex items-center justify-center gap-2 bg-neutral-100 dark:bg-neutral-900 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-foreground border border-card-border px-4 py-2.5 rounded-lg text-sm font-bold transition-all uppercase tracking-widest"
+              className="w-full flex items-center justify-center gap-2 bg-neutral-100 dark:bg-neutral-900/50 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-foreground border border-card-border px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
               onClick={() => setModalMode('ADJUSTMENT')}
             >
-              <ArrowsRightLeftIcon className="h-4 w-4" />
+              <ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />
               Ajuste Manual
             </button>
           </div>

@@ -36,7 +36,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
             placeholder="Buscar por nombre o descripción..."
             value={filters.search}
             onChange={(e) => updateFilter('search', e.target.value)}
-            className="block w-full pl-11 pr-4 py-3 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground placeholder:text-muted/60 focus:ring-2 focus:ring-foreground focus:bg-card focus:border-card-border transition-all"
+            className="block w-full pl-11 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground placeholder:text-muted/60 focus:ring-2 focus:ring-foreground focus:bg-card focus:border-card-border transition-all"
           />
         </div>
 
@@ -48,7 +48,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           <select
             value={filters.sortBy}
             onChange={(e) => updateFilter('sortBy', e.target.value as FilterState['sortBy'])}
-            className="block w-full pl-10 pr-4 py-3 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
+            className="block w-full pl-10 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="recent">Más recientes</option>
             <option value="name">Nombre (A-Z)</option>
@@ -65,7 +65,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           <select
             value={filters.category}
             onChange={(e) => updateFilter('category', e.target.value)}
-            className="block w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
+            className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="">Todas las categorías</option>
             {categories.map(cat => (
@@ -80,7 +80,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           <select
             value={filters.color}
             onChange={(e) => updateFilter('color', e.target.value)}
-            className="block w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
+            className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="">Todos los colores</option>
             {colors.map(color => (
@@ -95,7 +95,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           <select
             value={filters.status}
             onChange={(e) => updateFilter('status', e.target.value as FilterState['status'])}
-            className="block w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
+            className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="all">Todos los estados</option>
             <option value="active">Activos</option>
@@ -109,7 +109,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           <select
             value={filters.stock}
             onChange={(e) => updateFilter('stock', e.target.value as FilterState['stock'])}
-            className="block w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
+            className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="all">Todo el stock</option>
             <option value="low">Bajo stock (≤10)</option>
