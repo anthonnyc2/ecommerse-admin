@@ -24,6 +24,7 @@ export interface SaleItem {
   variantId: string; // UUID
   quantity: number;
   price: number;
+  costPrice: number;
   createdAt?: string;
 }
 

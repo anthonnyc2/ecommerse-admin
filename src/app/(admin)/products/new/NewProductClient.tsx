@@ -26,7 +26,17 @@ export default function NewProductClient() {
   }, []);
   const [category, setCategory] = useState("");
   const [variants, setVariants] = useState([
-    { id: 1, sku: "", price: "", size: "", color: "" },
+    {
+      id: 1,
+      sku: "",
+      price: "",
+      size: "",
+      color: "",
+      costEur: "",
+      shippingEur: "",
+      exchangeRate: "",
+      costPriceBs: "",
+    },
   ]);
   const [images, setImages] = useState<ImageMetadata[]>([]);
 
@@ -48,7 +58,17 @@ export default function NewProductClient() {
   const addVariant = () => {
     setVariants([
       ...variants,
-      { id: Date.now(), sku: "", price: "", size: "", color: "" },
+      {
+        id: Date.now(),
+        sku: "",
+        price: "",
+        size: "",
+        color: "",
+        costEur: "",
+        shippingEur: "",
+        exchangeRate: "",
+        costPriceBs: "",
+      },
     ]);
   };
 
@@ -297,6 +317,92 @@ export default function NewProductClient() {
                       placeholder="Bs. 0.00 (tachado)"
                       className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                     />
+                  </div>
+
+                  {/* Calculator Section */}
+                  <div className="sm:col-span-12 mt-4 pt-6 border-t border-card-border/30">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="bg-amber-100 dark:bg-amber-950/30 p-1 rounded-lg">
+                        <svg className="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </div>
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">Calculadora SHEIN (Euros)</h3>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
+                      <div>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Costo SHEIN (€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          name="variant_cost_eur"
+                          value={variant.costEur}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const eur = Number(val) || 0;
+                            const ship = Number(variant.shippingEur) || 0;
+                            const rate = Number(variant.exchangeRate) || 0;
+                            const totalBs = (eur + ship) * rate;
+                            updateVariant(variant.id, "costEur", val);
+                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                          }}
+                          placeholder="0.00"
+                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Envío (€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          name="variant_shipping_eur"
+                          value={variant.shippingEur}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const eur = Number(variant.costEur) || 0;
+                            const ship = Number(val) || 0;
+                            const rate = Number(variant.exchangeRate) || 0;
+                            const totalBs = (eur + ship) * rate;
+                            updateVariant(variant.id, "shippingEur", val);
+                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                          }}
+                          placeholder="0.00"
+                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Cambio (Bs/€)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          name="variant_exchange_rate"
+                          value={variant.exchangeRate}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const eur = Number(variant.costEur) || 0;
+                            const ship = Number(variant.shippingEur) || 0;
+                            const rate = Number(val) || 0;
+                            const totalBs = (eur + ship) * rate;
+                            updateVariant(variant.id, "exchangeRate", val);
+                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                          }}
+                          placeholder="7.50"
+                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1">Costo Total (Bs)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          name="variant_cost_price_bs"
+                          value={variant.costPriceBs}
+                          readOnly
+                          className="block w-full rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/10 py-2 px-3 text-xs font-black text-foreground cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               ))}

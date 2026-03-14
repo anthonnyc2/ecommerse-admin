@@ -18,6 +18,10 @@ export interface DbVariant {
   compare_at_price: number | null;
   color: string | null;
   size: string | null;
+  cost_eur: number;
+  shipping_eur: number;
+  exchange_rate: number;
+  cost_price_bs: number;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +65,7 @@ export interface DbSaleItem {
   variant_id: string;
   quantity: number;
   price: number;
+  cost_price: number;
   created_at: string;
 }
 

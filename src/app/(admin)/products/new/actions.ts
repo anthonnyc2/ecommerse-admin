@@ -23,6 +23,10 @@ export async function createProductAction(prevState: unknown, formData: FormData
     const compareAtPrices = formData.getAll('variant_compare_at_price') as string[];
     const sizes = formData.getAll('variant_size') as string[];
     const colors = formData.getAll('variant_color') as string[];
+    const costEurs = formData.getAll('variant_cost_eur') as string[];
+    const shippingEurs = formData.getAll('variant_shipping_eur') as string[];
+    const exchangeRates = formData.getAll('variant_exchange_rate') as string[];
+    const costPriceBss = formData.getAll('variant_cost_price_bs') as string[];
 
     const variants = skus.map((sku, index) => ({
       sku,
@@ -30,6 +34,10 @@ export async function createProductAction(prevState: unknown, formData: FormData
       compareAtPrice: compareAtPrices[index] ? Number(compareAtPrices[index]) : null,
       size: sizes[index] || null,
       color: colors[index] || null,
+      costEur: Number(costEurs[index] || 0),
+      shippingEur: Number(shippingEurs[index] || 0),
+      exchangeRate: Number(exchangeRates[index] || 0),
+      costPriceBs: Number(costPriceBss[index] || 0),
     }));
 
     // Parse images from JSON

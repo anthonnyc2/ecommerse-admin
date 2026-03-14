@@ -13,6 +13,10 @@ function mapVariant(v: DbVariant): ProductVariant {
     compareAtPrice: v.compare_at_price ? Number(v.compare_at_price) : null,
     color: v.color,
     size: v.size,
+    costEur: Number(v.cost_eur || 0),
+    shippingEur: Number(v.shipping_eur || 0),
+    exchangeRate: Number(v.exchange_rate || 0),
+    costPriceBs: Number(v.cost_price_bs || 0),
     createdAt: v.created_at,
     updatedAt: v.updated_at,
   };
@@ -186,6 +190,10 @@ export class SupabaseProductRepository implements IProductRepository {
       compare_at_price: v.compareAtPrice ?? null,
       color: v.color,
       size: v.size,
+      cost_eur: v.costEur,
+      shipping_eur: v.shippingEur,
+      exchange_rate: v.exchangeRate,
+      cost_price_bs: v.costPriceBs,
     }));
 
     const { data, error } = await supabase
@@ -336,6 +344,10 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(data.compareAtPrice !== undefined && { compare_at_price: data.compareAtPrice }),
         ...(data.color !== undefined && { color: data.color }),
         ...(data.size !== undefined && { size: data.size }),
+        ...(data.costEur !== undefined && { cost_eur: data.costEur }),
+        ...(data.shippingEur !== undefined && { shipping_eur: data.shippingEur }),
+        ...(data.exchangeRate !== undefined && { exchange_rate: data.exchangeRate }),
+        ...(data.costPriceBs !== undefined && { cost_price_bs: data.costPriceBs }),
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)

@@ -63,9 +63,9 @@ export class RegisterSale {
         ...saleData,
         amountPaid: 0,
         paymentStatus: "PENDING",
-        items: items.map((i) => ({ ...i, id: "", saleId: "" })), // Temporarily empty IDs for the entity before creation
+        items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })), // Temporarily empty IDs for the entity before creation
       },
-      items,
+      items.map((i) => ({ ...i, costPrice: 0 })),
     );
 
     // If there's an initial payment, register it in the payments table

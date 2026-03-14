@@ -18,6 +18,10 @@ export interface ProductVariant {
   compareAtPrice: number | null; // If set and > price, the variant is on sale
   color: string | null;
   size: string | null;
+  costEur: number;
+  shippingEur: number;
+  exchangeRate: number;
+  costPriceBs: number;
   createdAt?: string;
   updatedAt?: string;
 }

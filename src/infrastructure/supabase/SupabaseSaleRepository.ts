@@ -75,8 +75,9 @@ export class SupabaseSaleRepository implements ISaleRepository {
         variantId: si.variant_id,
         quantity: si.quantity,
         price: si.price,
+        costPrice: Number(si.cost_price || 0),
         createdAt: si.created_at,
-      }))
+      })),
     };
   }
 
@@ -125,8 +126,9 @@ export class SupabaseSaleRepository implements ISaleRepository {
         variantId: si.variant_id,
         quantity: si.quantity,
         price: si.price,
+        costPrice: Number(si.cost_price || 0),
         createdAt: si.created_at,
-      }))
+      })),
     };
   }
 
@@ -152,14 +154,24 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (saleError) throw new Error(saleError.message);
 
-    // 2. Create the Sale Items
-    // IMPORTANTE: Al hacer este insert, se va a ejecutar de forma automática el TRIGGER en la base de datos
-    // para descontar el inventario y guardar el historial de movimientos de inventario.
+    // 2. Fetch current cost prices for variants
+    const variantIds = items.map(i => i.variantId);
+    const { data: variantCosts, error: costError } = await supabase
+      .from('product_variants')
+      .select('id, cost_price_bs')
+      .in('id', variantIds);
+
+    if (costError) throw new Error("Failed to fetch variant costs: " + costError.message);
+    
+    const costMap = new Map(variantCosts?.map(v => [v.id, Number(v.cost_price_bs || 0)]) || []);
+
+    // 3. Create the Sale Items with historical cost
     const saleItemsToInsert = items.map(item => ({
       sale_id: sale.id,
       variant_id: item.variantId,
       quantity: item.quantity,
-      price: item.price
+      price: item.price,
+      cost_price: costMap.get(item.variantId) || 0
     }));
 
     const { error: itemsError } = await supabase

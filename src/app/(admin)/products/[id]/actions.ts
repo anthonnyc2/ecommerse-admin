@@ -55,6 +55,10 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
     const compareAtPriceStr = formData.get('compareAtPrice') as string;
     const color = formData.get('color') as string;
     const size = formData.get('size') as string;
+    const costEur = Number(formData.get('costEur') || 0);
+    const shippingEur = Number(formData.get('shippingEur') || 0);
+    const exchangeRate = Number(formData.get('exchangeRate') || 0);
+    const costPriceBs = Number(formData.get('costPriceBs') || 0);
 
     if (!variantId) throw new Error('ID de variante requerido');
     if (!sku) throw new Error('El SKU es requerido');
@@ -74,6 +78,10 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
       compareAtPrice,
       color: color || null,
       size: size || null,
+      costEur,
+      shippingEur,
+      exchangeRate,
+      costPriceBs,
     });
 
     revalidatePath(`/products/${productId}`);
@@ -92,6 +100,10 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
     const compareAtPriceStr = formData.get('compareAtPrice') as string;
     const color = formData.get('color') as string;
     const size = formData.get('size') as string;
+    const costEur = Number(formData.get('costEur') || 0);
+    const shippingEur = Number(formData.get('shippingEur') || 0);
+    const exchangeRate = Number(formData.get('exchangeRate') || 0);
+    const costPriceBs = Number(formData.get('costPriceBs') || 0);
 
     if (!productId) throw new Error('ID de producto requerido');
     if (!sku) throw new Error('El SKU es requerido');
@@ -112,6 +124,10 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
       compareAtPrice,
       color: color || null,
       size: size || null,
+      costEur,
+      shippingEur,
+      exchangeRate,
+      costPriceBs,
     }]);
 
     revalidatePath(`/products/${productId}`);
