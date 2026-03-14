@@ -5,20 +5,12 @@ import { processSaleAction } from "./actions";
 import Link from "next/link";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
+import CustomerSearch from "@/components/CustomerSearch";
 
 interface PosClientProps {
-  customers: { id: string; name: string }[];
-  availableVariants: {
-    variantId: string;
-    productId: string;
-    name: string;
-    sku: string;
-    price: number;
-    compareAtPrice: number | null;
-    size: string | null;
-    color: string | null;
-    stock: number;
-  }[];
+  customers: { id: string; name: string, phone: string | null }[];
+  availableVariants: ProductVariantSearch[];
 }
 
 interface CartItem {
@@ -28,6 +20,7 @@ interface CartItem {
   price: number;
   quantity: number;
   maxStock: number;
+  imageUrl: string | null;
 }
 
 export default function PosClient({
@@ -40,7 +33,7 @@ export default function PosClient({
   );
 
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [discount, setDiscount] = useState<number>(0);
   const [shipping, setShipping] = useState<number>(0);
   const [tags, setTags] = useState<string[]>([SALE_TAGS[0]]); // Default tag ('En Tienda')
@@ -54,14 +47,7 @@ export default function PosClient({
     );
   };
 
-  const handleAddToCart = () => {
-    if (!selectedVariantId) return;
-
-    const variant = availableVariants.find(
-      (v) => v.variantId === selectedVariantId,
-    );
-    if (!variant) return;
-
+  const handleAddToCart = (variant: ProductVariantSearch) => {
     setCart((prev) => {
       const existing = prev.find(
         (item) => item.variantId === variant.variantId,
@@ -83,12 +69,10 @@ export default function PosClient({
           price: variant.price,
           quantity: 1,
           maxStock: variant.stock,
+          imageUrl: variant.imageUrl,
         },
       ];
     });
-
-    // Reset selection after adding
-    setSelectedVariantId("");
   };
 
   const updateQuantity = (variantId: string, diff: number) => {
@@ -149,38 +133,11 @@ export default function PosClient({
         {/* Left Side: Product Selection & Cart */}
         <div className="md:col-span-8 bg-white shadow sm:rounded-lg border border-neutral-200 flex flex-col h-[calc(100vh-200px)] min-h-[500px]">
           {/* Add Product Section */}
-          <div className="p-4 border-b border-neutral-200 bg-neutral-50 flex gap-4">
-            <div className="flex-1">
-              <label htmlFor="variant-select" className="sr-only">
-                Buscar producto
-              </label>
-              <select
-                id="variant-select"
-                value={selectedVariantId}
-                onChange={(e) => setSelectedVariantId(e.target.value)}
-                className="block w-full rounded-md border-0 py-2 pl-3 pr-10 text-neutral-900 ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-black sm:text-sm sm:leading-6 bg-white"
-              >
-                <option value="">Buscar por producto o SKU...</option>
-                {availableVariants.map((v) => (
-                  <option key={v.variantId} value={v.variantId}>
-                    {v.sku} - {v.name} {v.color ? `(${v.color})` : ""}{" "}
-                    {v.size ? `[${v.size}]` : ""} - Bs. {v.price.toFixed(2)}
-                    {v.compareAtPrice
-                      ? ` (antes Bs. ${v.compareAtPrice.toFixed(2)})`
-                      : ""}{" "}
-                    | (Disp: {v.stock})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              disabled={!selectedVariantId}
-              className="rounded-md bg-black px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-neutral-800 disabled:opacity-50"
-            >
-              Agregar
-            </button>
+          <div className="p-4 border-b border-neutral-200 bg-neutral-50">
+            <ProductSearch 
+              variants={availableVariants} 
+              onSelect={handleAddToCart} 
+            />
           </div>
 
           {/* Cart Items */}
@@ -209,13 +166,30 @@ export default function PosClient({
                     key={item.variantId}
                     className="py-4 flex items-center justify-between"
                   >
-                    <div className="flex flex-col">
-                      <span className="font-medium text-neutral-900">
-                        {item.name}
-                      </span>
-                      <span className="text-xs text-neutral-500">
-                        SKU: {item.sku} | Unitario: Bs. {item.price.toFixed(2)}
-                      </span>
+                    <div className="flex items-center gap-4">
+                      {item.imageUrl ? (
+                        <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-md border border-neutral-200">
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="h-full w-full object-cover object-center"
+                          />
+                        </div>
+                      ) : (
+                        <div className="h-12 w-12 flex-shrink-0 flex items-center justify-center bg-neutral-100 rounded-md border border-neutral-200">
+                          <svg className="h-6 w-6 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                          </svg>
+                        </div>
+                      )}
+                      <div className="flex flex-col">
+                        <span className="font-medium text-neutral-900">
+                          {item.name}
+                        </span>
+                        <span className="text-xs text-neutral-500">
+                          SKU: {item.sku} | Unitario: Bs. {item.price.toFixed(2)}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-6">
@@ -308,25 +282,16 @@ export default function PosClient({
               )}
 
               <div>
-                <label
-                  htmlFor="customerId"
-                  className="block text-sm font-medium leading-6 text-neutral-900"
-                >
+                <label className="block text-sm font-medium leading-6 text-neutral-900">
                   Cliente (Opcional)
                 </label>
-                <div className="mt-2">
-                  <select
-                    id="customerId"
-                    name="customerId"
-                    className="block w-full rounded-md border-0 py-2 pl-3 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
-                  >
-                    <option value="">Consumidor Final (Anónimo)</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="mt-1">
+                  <input type="hidden" name="customerId" value={selectedCustomerId} />
+                  <CustomerSearch 
+                    customers={customers} 
+                    selectedId={selectedCustomerId} 
+                    onSelect={setSelectedCustomerId} 
+                  />
                 </div>
               </div>
 

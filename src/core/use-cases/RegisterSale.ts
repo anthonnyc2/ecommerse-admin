@@ -43,13 +43,17 @@ export class RegisterSale {
       }
     }
 
-    // Create the sale
+    // Create the sale initially with 0 paid and PENDING status
+    // The actual payment will be registered in the next step to avoid double counting
     const sale = await this.saleRepository.createSale({
       ...saleData,
+      amountPaid: 0,
+      paymentStatus: 'PENDING',
       items: items.map(i => ({ ...i, id: '', saleId: '' })) // Temporarily empty IDs for the entity before creation
     }, items);
 
-    // If there's an initial payment, register it in the payments table too
+    // If there's an initial payment, register it in the payments table
+    // RegisterPayment will update the sales table's amount_paid and payment_status
     if (saleData.amountPaid > 0) {
       await this.saleRepository.registerPayment({
         saleId: sale.id,
@@ -57,6 +61,10 @@ export class RegisterSale {
         method: saleData.paymentMethod,
         note: "Abono inicial en el momento de la venta"
       });
+
+      // Update the local object we return to reflect the payment just made
+      sale.amountPaid = saleData.amountPaid;
+      sale.paymentStatus = (saleData.amountPaid >= saleData.total) ? 'PAID' : 'PARTIAL';
     }
 
     return sale;

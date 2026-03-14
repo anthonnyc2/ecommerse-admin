@@ -1,16 +1,18 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { restockAction } from './actions';
+import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
 
 interface RestockFormProps {
-  variants: { id: string; sku: string; name: string }[];
+  variants: ProductVariantSearch[];
   onClose: () => void;
 }
 
 export function RestockForm({ variants, onClose }: RestockFormProps) {
   const [state, formAction, pending] = useActionState(restockAction, null as { error?: string; success?: boolean } | null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariantSearch | null>(null);
 
   useEffect(() => {
     if (state?.success) {
@@ -47,20 +49,19 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
           )}
 
           <div>
-            <label htmlFor="variantId" className="block text-sm font-medium text-neutral-700">Variante (SKU)</label>
-            <select
-              id="variantId"
-              name="variantId"
-              required
-              className="mt-1 block w-full rounded-md border-0 py-1.5 px-3 text-neutral-900 shadow-sm ring-1 ring-inset ring-neutral-300 focus:ring-2 focus:ring-inset focus:ring-black sm:text-sm sm:leading-6 bg-white"
-            >
-              <option value="">Selecciona una variante...</option>
-              {variants.map(v => (
-                <option key={v.id} value={v.id}>
-                  {v.sku} - {v.name}
-                </option>
-              ))}
-            </select>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">Buscar Variante (SKU / Nombre)</label>
+            <input type="hidden" name="variantId" value={selectedVariant?.variantId || ""} required />
+            <ProductSearch 
+              variants={variants} 
+              onSelect={setSelectedVariant} 
+            />
+            {selectedVariant && (
+              <div className="mt-2 p-3 bg-neutral-50 rounded-lg border border-neutral-200 text-sm">
+                <p className="font-semibold text-neutral-900">Variante seleccionada:</p>
+                <p className="text-neutral-600">{selectedVariant.sku} - {selectedVariant.name}</p>
+                <p className="text-xs text-neutral-500 mt-1">Stock actual: {selectedVariant.stock} unidades</p>
+              </div>
+            )}
           </div>
 
           <div>

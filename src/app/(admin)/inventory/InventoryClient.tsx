@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { RestockForm } from "./RestockForm";
+import { Variant as ProductVariantSearch } from "@/components/ProductSearch";
 
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
@@ -19,7 +20,7 @@ type StockItem = Inventory & {
 
 interface InventoryClientProps {
   initialStock: StockItem[];
-  availableVariants: { id: string; sku: string; name: string }[];
+  availableVariants: ProductVariantSearch[];
 }
 
 export default function InventoryClient({

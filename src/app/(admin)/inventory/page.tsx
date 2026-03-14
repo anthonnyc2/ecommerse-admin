@@ -18,10 +18,16 @@ export default async function InventoryPage() {
     .filter((p) => p.active)
     .flatMap((p) =>
       p.variants.map((v) => ({
-        id: v.id,
+        variantId: v.id,
+        productId: p.id,
+        name: p.name,
         sku: v.sku,
-        name: `${p.name} ${v.color ? `(${v.color})` : ""} ${v.size ? `[${v.size}]` : ""}`.trim(),
-        images: p.images,
+        price: v.price,
+        compareAtPrice: v.compareAtPrice,
+        stock: stockItems.find((s) => s.variantId === v.id)?.stock || 0,
+        color: v.color,
+        size: v.size,
+        imageUrl: p.images[0]?.url || null,
       })),
     );
 

@@ -8,11 +8,17 @@ export default async function NewSalePage() {
   const productRepo = new SupabaseProductRepository();
   const inventoryRepo = new SupabaseInventoryRepository();
 
-  const [customers, products, stock] = await Promise.all([
+  const [customersData, products, stock] = await Promise.all([
     saleRepo.getAllCustomers().catch(() => []),
     productRepo.getAllProducts().catch(() => []),
     inventoryRepo.getAllStock().catch(() => [])
   ]);
+
+  const customers = customersData.map(c => ({
+    id: c.id,
+    name: c.name,
+    phone: c.phone
+  }));
 
   // Only show variants from active products that still have stock
   const availableVariants = products
@@ -29,7 +35,8 @@ export default async function NewSalePage() {
           compareAtPrice: v.compareAtPrice,
           size: v.size,
           color: v.color,
-          stock: variantStock
+          stock: variantStock,
+          imageUrl: p.images[0]?.url || null
         };
       })
     ).filter(v => v.stock > 0); // Omit variants with absolutely 0 stock from the selector
