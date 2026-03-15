@@ -1,7 +1,22 @@
-import { Product, ProductWithDetails, ProductVariant, ProductImage } from "../entities/Product";
+import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductWithDetails } from "../entities/Product";
+
+export interface CatalogFilters {
+  category?: string[];
+  colors?: string[];
+  sizes?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  page?: number;
+  limit?: number;
+}
+
+export type CatalogSortBy = 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc';
 
 export interface IProductRepository {
   getAllProducts(): Promise<ProductWithDetails[]>;
+  getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }>;
+  getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null>;
+  getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }>;
   getProductBySlug(slug: string): Promise<ProductWithDetails | null>;
   getProductById(id: string): Promise<ProductWithDetails | null>;
   createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product>;

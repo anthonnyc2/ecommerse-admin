@@ -1,6 +1,6 @@
 import { createClient } from './server';
-import { IProductRepository } from '@/core/domain/repositories/IProductRepository';
-import { Product, ProductWithDetails, ProductVariant, ProductImage } from '@/core/domain/entities/Product';
+import { CatalogFilters, CatalogSortBy, IProductRepository } from '@/core/domain/repositories/IProductRepository';
+import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductVariant, PublicProductWithDetails } from '@/core/domain/entities/Product';
 import { DbProductWithRelations, DbVariant, DbImage } from './types';
 
 /** Shared helper: maps a DbVariant to the domain ProductVariant */
@@ -17,6 +17,21 @@ function mapVariant(v: DbVariant): ProductVariant {
     shippingEur: Number(v.shipping_eur || 0),
     exchangeRate: Number(v.exchange_rate || 0),
     costPriceBs: Number(v.cost_price_bs || 0),
+    createdAt: v.created_at,
+    updatedAt: v.updated_at,
+  };
+}
+
+/** Shared helper: maps a DbVariant to the public domain ProductVariant (omits costs) */
+function mapPublicVariant(v: DbVariant): PublicProductVariant {
+  return {
+    id: v.id,
+    productId: v.product_id,
+    sku: v.sku,
+    price: Number(v.price),
+    compareAtPrice: v.compare_at_price ? Number(v.compare_at_price) : null,
+    color: v.color,
+    size: v.size,
     createdAt: v.created_at,
     updatedAt: v.updated_at,
   };
@@ -79,6 +94,172 @@ export class SupabaseProductRepository implements IProductRepository {
       variants: item.product_variants.map(mapVariant),
       images: item.product_images.map(mapImage),
     }));
+  }
+
+  async getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }> {
+    const supabase = await createClient();
+    const page = filters?.page || 1;
+    const limit = filters?.limit || 12;
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+    
+    // Base query with count
+    let query = supabase
+      .from('products')
+      .select(`
+        *,
+        product_variants!inner (*),
+        product_images (*)
+      `, { count: 'exact' })
+      .eq('active', true);
+
+    // Apply filters (Case-insensitive)
+    if (filters?.category && filters.category.length > 0) {
+      const categoryOr = filters.category.map(c => `category.ilike.${c}`).join(',');
+      query = query.or(categoryOr);
+    }
+
+    if (filters?.colors && filters.colors.length > 0) {
+      const colorOr = filters.colors.map(c => `color.ilike.${c}`).join(',');
+      query = query.or(colorOr, { foreignTable: 'product_variants' });
+    }
+
+    if (filters?.sizes && filters.sizes.length > 0) {
+      const sizeOr = filters.sizes.map(s => `size.ilike.${s}`).join(',');
+      query = query.or(sizeOr, { foreignTable: 'product_variants' });
+    }
+
+    if (filters?.minPrice !== undefined) {
+      query = query.gte('product_variants.price', filters.minPrice);
+    }
+
+    if (filters?.maxPrice !== undefined) {
+      query = query.lte('product_variants.price', filters.maxPrice);
+    }
+
+    // Sorting
+    if (sortBy === 'name-asc') query = query.order('name', { ascending: true });
+    else if (sortBy === 'name-desc') query = query.order('name', { ascending: false });
+    else query = query.order('created_at', { ascending: false });
+
+    // Range for pagination
+    query = query.range(from, to);
+
+    const { data, error, count } = await query;
+
+    if (error) throw new Error(error.message);
+
+    const results: PublicProductWithDetails[] = (data as unknown as DbProductWithRelations[]).map((item) => {
+      let filteredImages = item.product_images.map(mapImage);
+      
+      // If color filters are applied, we should also filter the images displayed
+      if (filters?.colors && filters.colors.length > 0) {
+        const selectedColors = filters.colors.map(c => c.toLowerCase());
+        filteredImages = filteredImages.filter(img => 
+          !img.color || selectedColors.includes(img.color.toLowerCase())
+        );
+      }
+
+      return {
+        id: item.id,
+        name: item.name,
+        slug: item.slug,
+        description: item.description,
+        category: item.category,
+        brand: item.brand,
+        active: item.active,
+        createdAt: item.created_at,
+        updatedAt: item.updated_at,
+        variants: item.product_variants.map(mapPublicVariant),
+        images: filteredImages,
+      };
+    });
+
+    // Post-processing JS sorting for price
+    if (sortBy === 'price-asc') {
+      results.sort((a, b) => {
+        const minA = Math.min(...a.variants.map(v => v.price));
+        const minB = Math.min(...b.variants.map(v => v.price));
+        return minA - minB;
+      });
+    } else if (sortBy === 'price-desc') {
+      results.sort((a, b) => {
+        const minA = Math.min(...a.variants.map(v => v.price));
+        const minB = Math.min(...b.variants.map(v => v.price));
+        return minB - minA;
+      });
+    }
+
+    return {
+      products: results,
+      total: count || 0
+    };
+  }
+
+  // Method to get a public product by its slug (sanitized data)
+  async getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null> {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select(`
+        *,
+        product_variants (*),
+        product_images (*)
+      `)
+      .eq('slug', slug)
+      .eq('active', true)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // Not found
+      throw new Error(error.message);
+    }
+
+    const item = data as unknown as DbProductWithRelations;
+
+    return {
+      id: item.id,
+      name: item.name,
+      slug: item.slug,
+      description: item.description,
+      category: item.category,
+      brand: item.brand,
+      active: item.active,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      variants: item.product_variants.map(mapPublicVariant),
+      images: item.product_images.map(mapImage),
+    };
+  }
+
+  async getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }> {
+    const supabase = await createClient();
+
+    // 1. Get unique categories
+    const { data: categoriesData } = await supabase
+      .from('products')
+      .select('category')
+      .not('category', 'is', null)
+      .eq('active', true);
+    
+    const categories = [...new Set((categoriesData || []).map(item => item.category as string))].sort();
+
+    // 2. Get unique colors and sizes from variants
+    const { data: variantsData } = await supabase
+      .from('product_variants')
+      .select('color, size');
+    
+    const colors = [...new Set((variantsData || [])
+      .map(item => item.color)
+      .filter((c): c is string => !!c))]
+      .sort();
+    
+    const sizes = [...new Set((variantsData || [])
+      .map(item => item.size)
+      .filter((s): s is string => !!s))]
+      .sort();
+
+    return { categories, colors, sizes };
   }
 
   async getProductBySlug(slug: string): Promise<ProductWithDetails | null> {

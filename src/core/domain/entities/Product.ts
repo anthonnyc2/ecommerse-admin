@@ -40,3 +40,11 @@ export interface ProductWithDetails extends Product {
   variants: ProductVariant[];
   images: ProductImage[];
 }
+
+// Representación pública para el catálogo (sin datos sensibles de costos)
+export type PublicProductVariant = Omit<ProductVariant, 'costEur' | 'shippingEur' | 'exchangeRate' | 'costPriceBs'>;
+
+export interface PublicProductWithDetails extends Product {
+  variants: PublicProductVariant[];
+  images: ProductImage[];
+}
