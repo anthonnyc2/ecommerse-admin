@@ -5,6 +5,7 @@ import { PlusIcon, TrashIcon, BanknotesIcon, PencilSquareIcon } from "@heroicons
 import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from "./actions";
 import { useRouter } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { formatDate } from "@/lib/utils/date";
 
 interface Expense {
   id: string;
@@ -111,7 +112,7 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
               initialExpenses.map((expense) => (
                 <tr key={expense.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors">
                   <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
-                    {new Date(expense.date).toLocaleDateString()}
+                    {formatDate(expense.date)}
                   </td>
                   <td className="px-6 py-4 text-sm text-foreground">
                     <div className="font-bold">{expense.description}</div>

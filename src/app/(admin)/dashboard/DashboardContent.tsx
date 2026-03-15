@@ -1,6 +1,7 @@
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { SupabaseExpenseRepository } from '@/infrastructure/supabase/SupabaseExpenseRepository';
+import { formatDate } from '@/lib/utils/date';
 
 export default async function DashboardContent({
   searchParams,
@@ -8,15 +9,15 @@ export default async function DashboardContent({
   searchParams: { start?: string; end?: string };
 }) {
   const now = new Date();
-  const formatDate = (date: Date) => {
+  const formatToISO = (date: Date) => {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
 
-  const defaultStart = formatDate(new Date(now.getFullYear(), now.getMonth(), 1));
-  const defaultEnd = formatDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  const defaultStart = formatToISO(new Date(now.getFullYear(), now.getMonth(), 1));
+  const defaultEnd = formatToISO(new Date(now.getFullYear(), now.getMonth() + 1, 0));
 
   const start = searchParams.start || defaultStart;
   const end = searchParams.end || defaultEnd;
@@ -154,7 +155,7 @@ export default async function DashboardContent({
               <li key={sale.id} className="p-6 flex justify-between items-center hover:bg-neutral-50 dark:hover:bg-neutral-900/50 transition-colors">
                 <div>
                   <p className="font-medium text-foreground">{sale.customer?.name || "Venta anónima"}</p>
-                  <p className="text-sm text-muted">{new Date(sale.createdAt!).toLocaleDateString()} • {sale.items.length} ítems</p>
+                  <p className="text-sm text-muted">{formatDate(sale.createdAt)} • {sale.items.length} ítems</p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-foreground">Bs. {Number(sale.total).toFixed(2)}</p>

@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
+import { formatDate } from "@/lib/utils/date";
 
 export async function generateMetadata({
   params,
@@ -131,7 +132,7 @@ export default async function SaleReceiptPage({
             RECIBO #{displayId}
           </p>
           <p className="text-xs text-muted mt-1 uppercase tracking-tighter">
-            {new Date(sale.createdAt!).toLocaleString()}
+            {formatDate(sale.createdAt)}
           </p>
         </div>
 
@@ -265,7 +266,7 @@ export default async function SaleReceiptPage({
                             Bs. {Number(p.amount).toFixed(2)}
                           </p>
                           <p className="text-[10px] text-muted uppercase tracking-tighter">
-                            {new Date(p.date).toLocaleDateString()}
+                            {formatDate(p.date)}
                           </p>
                           {p.note && (
                             <p className="text-[10px] text-muted italic mt-1">

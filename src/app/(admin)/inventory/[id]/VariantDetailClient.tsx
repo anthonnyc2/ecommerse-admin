@@ -13,6 +13,7 @@ import {
   PencilSquareIcon
 } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { formatDate } from "@/lib/utils/date";
 
 interface Props {
   detail: VariantDetail;
@@ -154,7 +155,7 @@ export default function VariantDetailClient({ detail }: Props) {
                           {getMovementLabel(mov.type)}
                         </p>
                         <p className="text-xs text-muted">
-                          {new Date(mov.createdAt!).toLocaleString('es-BO')}
+                          {formatDate(mov.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -196,7 +197,7 @@ export default function VariantDetailClient({ detail }: Props) {
                   {stockStatus.label}
                 </span>
                 <p className="mt-4 text-[10px] opacity-40 font-medium">
-                  Actualizado el {new Date(detail.updatedAt!).toLocaleDateString()}
+                  Actualizado el {formatDate(detail.updatedAt)}
                 </p>
               </div>
             </div>

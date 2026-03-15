@@ -13,8 +13,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { Customer, SaleWithDetails } from "@/core/domain/entities/Sale";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
+import { formatDate } from "@/lib/utils/date";
 
 interface CustomerDetailClientProps {
   customer: Customer;
@@ -91,12 +90,7 @@ export default function CustomerDetailClient({
             </h1>
             <p className="text-muted flex items-center gap-1.5 text-sm">
               <span className="h-2 w-2 rounded-full bg-green-500"></span>
-              Cliente desde{" "}
-              {customer.createdAt
-                ? format(new Date(customer.createdAt), "MMMM yyyy", {
-                    locale: es,
-                  })
-                : "N/A"}
+              Cliente desde {formatDate(customer.createdAt)}
             </p>
           </div>
         </div>
@@ -231,13 +225,7 @@ export default function CustomerDetailClient({
                       className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group"
                     >
                       <td className="whitespace-nowrap px-8 py-5 text-sm text-foreground font-medium">
-                        {sale.createdAt
-                          ? format(
-                              new Date(sale.createdAt),
-                              "d 'de' MMMM, yyyy",
-                              { locale: es },
-                            )
-                          : "N/A"}
+                        {formatDate(sale.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm">
                         <span className="text-foreground font-bold">

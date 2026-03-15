@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
+import { formatDate } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 
@@ -125,7 +126,7 @@ export default async function SalesPage({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-card-border/50 bg-card capitalize">
+                <tbody className="divide-y divide-card-border/50 bg-card">
                   {sales.map((sale) => (
                     <tr
                       key={sale.id}
@@ -137,16 +138,16 @@ export default async function SalesPage({
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-sm text-muted">
-                        {new Date(sale.createdAt!).toLocaleDateString()}
+                        {formatDate(sale.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-sm text-foreground">
                         {sale.customer?.name ? (
                           <div className="flex flex-col">
-                            <span className="font-bold">
+                            <span className="font-bold capitalize">
                               {sale.customer.name}
                             </span>
                             {sale.customer.email && (
-                              <span className="text-[10px] text-muted tracking-tight">
+                              <span className="text-[10px] text-muted tracking-tight lowercase">
                                 {sale.customer.email}
                               </span>
                             )}
