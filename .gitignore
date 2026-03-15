@@ -45,4 +45,6 @@ next-env.d.ts
 .idea/
 *.swp
 *.swo
-Thumbs.db
+# supabase
+/supabase/snippets/
+/supabase/.temp/
