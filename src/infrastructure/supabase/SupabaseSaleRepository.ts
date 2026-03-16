@@ -312,17 +312,24 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (paymentError) throw new Error(paymentError.message);
 
-    // 2. Actualización de la venta (acumular amount_paid)
-    // Primero obtenemos la venta actual para saber el total y cuánto se ha pagado
+    // 2. Actualización de la venta (recalcular amount_paid desde la tabla payments)
+    // Usamos SUM en vez de acumular para evitar desincronización si algún paso falla parcialmente
     const { data: sale, error: saleError } = await supabase
       .from("sales")
-      .select("total, amount_paid")
+      .select("total")
       .eq("id", payment.saleId)
       .single();
 
     if (saleError) throw new Error(saleError.message);
 
-    const newAmountPaid = (sale.amount_paid || 0) + payment.amount;
+    const { data: paymentsData, error: paymentsError } = await supabase
+      .from("payments")
+      .select("amount")
+      .eq("sale_id", payment.saleId);
+
+    if (paymentsError) throw new Error(paymentsError.message);
+
+    const newAmountPaid = paymentsData.reduce((sum, p) => sum + Number(p.amount), 0);
     const newStatus = newAmountPaid >= sale.total ? "PAID" : "PARTIAL";
 
     const { error: updateError } = await supabase
