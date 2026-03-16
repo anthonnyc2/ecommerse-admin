@@ -18,7 +18,13 @@ export interface IProductRepository {
   getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null>;
   getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }>;
   getAllCategories(): Promise<Category[]>;
+  createCategory(category: Omit<Category, 'id'>): Promise<Category>;
+  updateCategory(id: string, category: Partial<Category>): Promise<Category>;
+  deleteCategory(id: string): Promise<void>;
   getAllColors(): Promise<Color[]>;
+  createColor(color: Omit<Color, 'id'>): Promise<Color>;
+  updateColor(id: string, color: Partial<Color>): Promise<Color>;
+  deleteColor(id: string): Promise<void>;
   getProductBySlug(slug: string): Promise<ProductWithDetails | null>;
   getProductById(id: string): Promise<ProductWithDetails | null>;
   createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product>;

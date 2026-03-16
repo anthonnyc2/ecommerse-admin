@@ -13,6 +13,7 @@ import {
   ArrowRightOnRectangleIcon,
   Bars3Icon,
   XMarkIcon,
+  TagIcon,
 } from "@heroicons/react/24/outline";
 
 const navLinks = [
@@ -22,6 +23,7 @@ const navLinks = [
   { href: "/inventory", label: "Inventario", icon: InboxStackIcon },
   { href: "/sales", label: "Ventas", icon: CreditCardIcon },
   { href: "/expenses", label: "Gastos", icon: BanknotesIcon },
+  { href: "/attributes", label: "Atributos", icon: TagIcon },
 ];
 
 function linkClass(pathname: string, href: string) {

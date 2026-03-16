@@ -616,4 +616,117 @@ export class SupabaseProductRepository implements IProductRepository {
     if (error) throw new Error(error.message);
     return true;
   }
+
+  // --- Category CRUD ---
+  async createCategory(category: Omit<Category, 'id'>): Promise<Category> {
+    const { data, error } = await this.supabase
+      .from('categories')
+      .insert([category])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return data as Category;
+  }
+
+  async updateCategory(id: string, category: Partial<Category>): Promise<Category> {
+    const { data, error } = await this.supabase
+      .from('categories')
+      .update(category)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return data as Category;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    // Check for associated products
+    const { count, error: countError } = await this.supabase
+      .from('products')
+      .select('*', { count: 'exact', head: true })
+      .eq('category_id', id);
+
+    if (countError) throw new Error(countError.message);
+    if (count && count > 0) {
+      throw new Error(`No se puede eliminar la categoría porque tiene ${count} producto(s) asociado(s).`);
+    }
+
+    const { error } = await this.supabase
+      .from('categories')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+  }
+
+  // --- Color CRUD ---
+  async createColor(color: Omit<Color, 'id'>): Promise<Color> {
+    const { data, error } = await this.supabase
+      .from('colors')
+      .insert([{
+        name: color.name,
+        hex_code: color.hexCode
+      }])
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return {
+      id: data.id,
+      name: data.name,
+      hexCode: data.hex_code
+    };
+  }
+
+  async updateColor(id: string, color: Partial<Color>): Promise<Color> {
+    const { data, error } = await this.supabase
+      .from('colors')
+      .update({
+        ...(color.name && { name: color.name }),
+        ...(color.hexCode !== undefined && { hex_code: color.hexCode })
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return {
+      id: data.id,
+      name: data.name,
+      hexCode: data.hex_code
+    };
+  }
+
+  async deleteColor(id: string): Promise<void> {
+    // 1. Check associated variants
+    const { count: variantCount, error: vError } = await this.supabase
+      .from('product_variants')
+      .select('*', { count: 'exact', head: true })
+      .eq('color_id', id);
+    
+    if (vError) throw new Error(vError.message);
+    if (variantCount && variantCount > 0) {
+      throw new Error(`No se puede eliminar el color porque está siendo usado en ${variantCount} variante(s).`);
+    }
+
+    // 2. Check associated images
+    const { count: imageCount, error: iError } = await this.supabase
+      .from('product_images')
+      .select('*', { count: 'exact', head: true })
+      .eq('color_id', id);
+
+    if (iError) throw new Error(iError.message);
+    if (imageCount && imageCount > 0) {
+      throw new Error(`No se puede eliminar el color porque está siendo usado en ${imageCount} foto(s).`);
+    }
+
+    const { error } = await this.supabase
+      .from('colors')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+  }
 }
