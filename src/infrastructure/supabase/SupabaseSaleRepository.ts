@@ -310,7 +310,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       note: payment.note || null,
     });
 
-    if (paymentError) throw paymentError;
+    if (paymentError) throw new Error(paymentError.message);
 
     // 2. Actualización de la venta (acumular amount_paid)
     // Primero obtenemos la venta actual para saber el total y cuánto se ha pagado
@@ -320,7 +320,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       .eq("id", payment.saleId)
       .single();
 
-    if (saleError) throw saleError;
+    if (saleError) throw new Error(saleError.message);
 
     const newAmountPaid = (sale.amount_paid || 0) + payment.amount;
     const newStatus = newAmountPaid >= sale.total ? "PAID" : "PARTIAL";
@@ -333,7 +333,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       })
       .eq("id", payment.saleId);
 
-    if (updateError) throw updateError;
+    if (updateError) throw new Error(updateError.message);
 
     return true;
   }
