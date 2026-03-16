@@ -98,7 +98,7 @@ export interface DbSale {
   status: string;
   tags: string[];
   payment_method: string;
-  payment_status: 'PAID' | 'PARTIAL' | 'PENDING';
+  payment_status: "PAID" | "PARTIAL" | "PENDING";
   amount_paid: number;
   note: string | null;
   created_at: string;
@@ -115,8 +115,13 @@ export interface DbPayment {
 
 // Joined Types for queries
 
+export interface DbVariantWithInventory extends DbVariant {
+  // Supabase can return inventory as an array (1-to-many select) or a plain object (1-to-1 PK join)
+  inventory?: DbInventory[] | DbInventory | null;
+}
+
 export interface DbProductWithRelations extends DbProduct {
-  product_variants: DbVariant[];
+  product_variants: DbVariantWithInventory[];
   product_images: DbImage[];
 }
 
@@ -125,11 +130,13 @@ export interface DbVariantWithProduct extends DbVariant {
 }
 
 export interface DbInventoryWithRelations extends DbInventory {
-  product_variants: (DbVariant & { 
-    products: DbProduct & { 
-      product_images: DbImage[] 
-    } 
-  }) | null;
+  product_variants:
+    | (DbVariant & {
+        products: DbProduct & {
+          product_images: DbImage[];
+        };
+      })
+    | null;
 }
 
 export interface DbSaleWithRelations extends DbSale {

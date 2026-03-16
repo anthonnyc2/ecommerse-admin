@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const onlyInUse = searchParams.get("onlyInUse") === "true";
+
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     
-    const colors = await repository.getAllColors();
+    const colors = await repository.getAllColors(onlyInUse);
     
     return NextResponse.json(colors);
   } catch (error: unknown) {

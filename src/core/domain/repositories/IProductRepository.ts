@@ -17,11 +17,11 @@ export interface IProductRepository {
   getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }>;
   getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null>;
   getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }>;
-  getAllCategories(): Promise<Category[]>;
+  getAllCategories(onlyInUse?: boolean): Promise<Category[]>;
   createCategory(category: Omit<Category, 'id'>): Promise<Category>;
   updateCategory(id: string, category: Partial<Category>): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
-  getAllColors(): Promise<Color[]>;
+  getAllColors(onlyInUse?: boolean): Promise<Color[]>;
   createColor(color: Omit<Color, 'id'>): Promise<Color>;
   updateColor(id: string, color: Partial<Color>): Promise<Color>;
   deleteColor(id: string): Promise<void>;

@@ -1,10 +1,29 @@
-import { type SupabaseClient } from '@supabase/supabase-js';
-import { CatalogFilters, CatalogSortBy, IProductRepository } from '@/core/domain/repositories/IProductRepository';
-import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductVariant, PublicProductWithDetails, Category, Color } from '@/core/domain/entities/Product';
-import { DbProductWithRelations, DbVariant, DbImage, DbCategory, DbColor } from './types';
+import { type SupabaseClient } from "@supabase/supabase-js";
+import {
+  CatalogFilters,
+  CatalogSortBy,
+  IProductRepository,
+} from "@/core/domain/repositories/IProductRepository";
+import {
+  Product,
+  ProductWithDetails,
+  ProductVariant,
+  ProductImage,
+  PublicProductVariant,
+  PublicProductWithDetails,
+  Category,
+  Color,
+} from "@/core/domain/entities/Product";
+import {
+  DbProductWithRelations,
+  DbVariantWithInventory,
+  DbImage,
+  DbCategory,
+  DbColor,
+} from "./types";
 
 /** Shared helper: maps a DbVariant to the domain ProductVariant */
-function mapVariant(v: DbVariant): ProductVariant {
+function mapVariant(v: DbVariantWithInventory): ProductVariant {
   return {
     id: v.id,
     productId: v.product_id,
@@ -23,8 +42,15 @@ function mapVariant(v: DbVariant): ProductVariant {
   };
 }
 
+/** Extracts stock from inventory, handling both array and plain-object shapes from Supabase */
+function getStock(inventory: DbVariantWithInventory['inventory']): number {
+  if (!inventory) return 0;
+  if (Array.isArray(inventory)) return inventory[0]?.stock ?? 0;
+  return (inventory as { stock: number }).stock ?? 0;
+}
+
 /** Shared helper: maps a DbVariant to the public domain ProductVariant (omits costs) */
-function mapPublicVariant(v: DbVariant): PublicProductVariant {
+function mapPublicVariant(v: DbVariantWithInventory): PublicProductVariant {
   return {
     id: v.id,
     productId: v.product_id,
@@ -36,6 +62,7 @@ function mapPublicVariant(v: DbVariant): PublicProductVariant {
     size: v.size,
     createdAt: v.created_at,
     updatedAt: v.updated_at,
+    stock: getStock(v.inventory),
   };
 }
 
@@ -57,15 +84,15 @@ export class SupabaseProductRepository implements IProductRepository {
 
   /** Helper to extract storage path from a public URL */
   private getStoragePathFromUrl(url: string): string | null {
-    const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+    const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
     // Expected URL format: https://[project].supabase.co/storage/v1/object/public/[bucketName]/[path]
     const marker = `/public/${bucketName}/`;
     const index = url.indexOf(marker);
     if (index === -1) return null;
-    
+
     let path = url.substring(index + marker.length);
     // Remove query parameters if any (Supabase adds them for versioning/caching)
-    const queryIndex = path.indexOf('?');
+    const queryIndex = path.indexOf("?");
     if (queryIndex !== -1) {
       path = path.substring(0, queryIndex);
     }
@@ -75,13 +102,15 @@ export class SupabaseProductRepository implements IProductRepository {
   async getAllProducts(): Promise<ProductWithDetails[]> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
-      .select(`
+      .from("products")
+      .select(
+        `
         *,
-        product_variants (*),
+        product_variants (*, inventory(*)),
         product_images (*)
-      `)
-      .order('created_at', { ascending: false });
+      `,
+      )
+      .order("created_at", { ascending: false });
 
     if (error) throw new Error(error.message);
 
@@ -101,51 +130,61 @@ export class SupabaseProductRepository implements IProductRepository {
     }));
   }
 
-  async getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }> {
+  async getCatalogProducts(
+    filters?: CatalogFilters,
+    sortBy?: CatalogSortBy,
+  ): Promise<{ products: PublicProductWithDetails[]; total: number }> {
     const supabase = this.supabase;
     const page = filters?.page || 1;
     const limit = filters?.limit || 12;
     const from = (page - 1) * limit;
     const to = from + limit - 1;
-    
+
     // Base query with count
     let query = supabase
-      .from('products')
-      .select(`
+      .from("products")
+      .select(
+        `
         *,
-        product_variants!inner (*),
+        product_variants!inner (
+          *,
+          inventory!inner(*)
+        ),
         product_images (*)
-      `, { count: 'exact' })
-      .eq('active', true);
+      `,
+        { count: "exact" },
+      )
+      .eq("active", true)
+      .gt("product_variants.inventory.stock", 0);
 
     // Apply filters (Case-insensitive)
     if (filters?.category && filters.category.length > 0) {
-      const categoryOr = filters.category.map(c => `category.ilike.${c}`).join(',');
+      const categoryOr = filters.category.map((c) => `category.ilike.${c}`).join(",");
       query = query.or(categoryOr);
     }
 
     if (filters?.colors && filters.colors.length > 0) {
-      const colorOr = filters.colors.map(c => `color.ilike.${c}`).join(',');
-      query = query.or(colorOr, { foreignTable: 'product_variants' });
+      const colorOr = filters.colors.map((c) => `color.ilike.${c}`).join(",");
+      query = query.or(colorOr, { foreignTable: "product_variants" });
     }
 
     if (filters?.sizes && filters.sizes.length > 0) {
-      const sizeOr = filters.sizes.map(s => `size.ilike.${s}`).join(',');
-      query = query.or(sizeOr, { foreignTable: 'product_variants' });
+      const sizeOr = filters.sizes.map((s) => `size.ilike.${s}`).join(",");
+      query = query.or(sizeOr, { foreignTable: "product_variants" });
     }
 
     if (filters?.minPrice !== undefined) {
-      query = query.gte('product_variants.price', filters.minPrice);
+      query = query.gte("product_variants.price", filters.minPrice);
     }
 
     if (filters?.maxPrice !== undefined) {
-      query = query.lte('product_variants.price', filters.maxPrice);
+      query = query.lte("product_variants.price", filters.maxPrice);
     }
 
     // Sorting
-    if (sortBy === 'name-asc') query = query.order('name', { ascending: true });
-    else if (sortBy === 'name-desc') query = query.order('name', { ascending: false });
-    else query = query.order('created_at', { ascending: false });
+    if (sortBy === "name-asc") query = query.order("name", { ascending: true });
+    else if (sortBy === "name-desc") query = query.order("name", { ascending: false });
+    else query = query.order("created_at", { ascending: false });
 
     // Range for pagination
     query = query.range(from, to);
@@ -154,51 +193,53 @@ export class SupabaseProductRepository implements IProductRepository {
 
     if (error) throw new Error(error.message);
 
-    const results: PublicProductWithDetails[] = (data as unknown as DbProductWithRelations[]).map((item) => {
-      let filteredImages = item.product_images.map(mapImage);
-      
-      // If color filters are applied, we should also filter the images displayed
-      if (filters?.colors && filters.colors.length > 0) {
-        const selectedColors = filters.colors.map(c => c.toLowerCase());
-        filteredImages = filteredImages.filter(img => 
-          !img.color || selectedColors.includes(img.color.toLowerCase())
-        );
-      }
+    const results: PublicProductWithDetails[] = (data as unknown as DbProductWithRelations[]).map(
+      (item) => {
+        let filteredImages = item.product_images.map(mapImage);
 
-      return {
-        id: item.id,
-        name: item.name,
-        slug: item.slug,
-        description: item.description,
-        category: item.category,
-        categoryId: item.category_id,
-        brand: item.brand,
-        active: item.active,
-        createdAt: item.created_at,
-        updatedAt: item.updated_at,
-        variants: item.product_variants.map(mapPublicVariant),
-        images: filteredImages,
-      };
-    });
+        // If color filters are applied, we should also filter the images displayed
+        if (filters?.colors && filters.colors.length > 0) {
+          const selectedColors = filters.colors.map((c) => c.toLowerCase());
+          filteredImages = filteredImages.filter(
+            (img) => !img.color || selectedColors.includes(img.color.toLowerCase()),
+          );
+        }
+
+        return {
+          id: item.id,
+          name: item.name,
+          slug: item.slug,
+          description: item.description,
+          category: item.category,
+          categoryId: item.category_id,
+          brand: item.brand,
+          active: item.active,
+          createdAt: item.created_at,
+          updatedAt: item.updated_at,
+          variants: item.product_variants.map(mapPublicVariant),
+          images: filteredImages,
+        };
+      },
+    );
 
     // Post-processing JS sorting for price
-    if (sortBy === 'price-asc') {
+    if (sortBy === "price-asc") {
       results.sort((a, b) => {
-        const minA = Math.min(...a.variants.map(v => v.price));
-        const minB = Math.min(...b.variants.map(v => v.price));
+        const minA = Math.min(...a.variants.map((v) => v.price));
+        const minB = Math.min(...b.variants.map((v) => v.price));
         return minA - minB;
       });
-    } else if (sortBy === 'price-desc') {
+    } else if (sortBy === "price-desc") {
       results.sort((a, b) => {
-        const minA = Math.min(...a.variants.map(v => v.price));
-        const minB = Math.min(...b.variants.map(v => v.price));
+        const minA = Math.min(...a.variants.map((v) => v.price));
+        const minB = Math.min(...b.variants.map((v) => v.price));
         return minB - minA;
       });
     }
 
     return {
       products: results,
-      total: count || 0
+      total: count || 0,
     };
   }
 
@@ -206,18 +247,21 @@ export class SupabaseProductRepository implements IProductRepository {
   async getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
-      .select(`
+      .from("products")
+      .select(
+        `
         *,
-        product_variants (*),
+        product_variants!inner (*, inventory!inner(*)),
         product_images (*)
-      `)
-      .eq('slug', slug)
-      .eq('active', true)
+      `,
+      )
+      .eq("slug", slug)
+      .eq("active", true)
+      .gt("product_variants.inventory.stock", 0)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // Not found
+      if (error.code === "PGRST116") return null; // Not found
       throw new Error(error.message);
     }
 
@@ -239,83 +283,131 @@ export class SupabaseProductRepository implements IProductRepository {
     };
   }
 
-  async getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }> {
+  async getCatalogFilters(): Promise<{ categories: string[]; colors: string[]; sizes: string[] }> {
     const supabase = this.supabase;
 
-    // 1. Get unique categories
+    // 1. Get unique categories from active products with stock
     const { data: categoriesData } = await supabase
-      .from('products')
-      .select('category')
-      .not('category', 'is', null)
-      .eq('active', true);
-    
-    const categories = [...new Set(((categoriesData as { category: string | null }[]) || []).map((item: { category: string | null }) => item.category as string))].sort();
+      .from("products")
+      .select(
+        `
+        category,
+        product_variants!inner (
+          inventory!inner(stock)
+        )
+      `,
+      )
+      .eq("active", true)
+      .gt("product_variants.inventory.stock", 0);
 
-    // 2. Get unique colors and sizes from variants
+    const categories = [
+      ...new Set(
+        ((categoriesData as unknown as { category: string }[]) || []).map((item) => item.category),
+      ),
+    ]
+      .filter(Boolean)
+      .sort();
+
+    // 2. Get unique colors and sizes from variants with stock and active products
     const { data: variantsData } = await supabase
-      .from('product_variants')
-      .select('color, size');
-    
-    const colors = [...new Set(((variantsData as { color: string | null, size: string | null }[]) || [])
-      .map((item: { color: string | null }) => item.color)
-      .filter((c: string | null): c is string => !!c))]
-      .sort();
-    
-    const sizes = [...new Set(((variantsData as { color: string | null, size: string | null }[]) || [])
-      .map((item: { size: string | null }) => item.size)
-      .filter((s: string | null): s is string => !!s))]
-      .sort();
+      .from("product_variants")
+      .select(
+        `
+        color,
+        size,
+        inventory!inner(stock),
+        products!inner(active)
+      `,
+      )
+      .eq("products.active", true)
+      .gt("inventory.stock", 0);
+
+    const colors = [
+      ...new Set(
+        ((variantsData as unknown as { color: string }[]) || [])
+          .map((item) => item.color)
+          .filter(Boolean),
+      ),
+    ].sort();
+
+    const sizes = [
+      ...new Set(
+        ((variantsData as unknown as { size: string }[]) || [])
+          .map((item) => item.size)
+          .filter(Boolean),
+      ),
+    ].sort();
 
     return { categories, colors, sizes };
   }
 
-  async getAllCategories(): Promise<Category[]> {
+  async getAllCategories(onlyInUse?: boolean): Promise<Category[]> {
     const supabase = this.supabase;
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .order('name');
-    
+    let query = supabase.from("categories").select("*");
+
+    if (onlyInUse) {
+      const { data: inUseData } = await supabase
+        .from("products")
+        .select("category_id")
+        .not("category_id", "is", null);
+
+      const inUseIds = [...new Set((inUseData || []).map((p) => p.category_id))];
+      query = query.in("id", inUseIds);
+    }
+
+    const { data, error } = await query.order("name");
+
     if (error) throw new Error(error.message);
-    
-    return (data as DbCategory[]).map(c => ({
+
+    return (data as DbCategory[]).map((c) => ({
       id: c.id,
       name: c.name,
       slug: c.slug,
-      code: c.code
+      code: c.code,
     }));
   }
 
-  async getAllColors(): Promise<Color[]> {
+  async getAllColors(onlyInUse?: boolean): Promise<Color[]> {
     const supabase = this.supabase;
-    const { data, error } = await supabase
-      .from('colors')
-      .select('*')
-      .order('name');
-    
+    let query = supabase.from("colors").select("*");
+
+    if (onlyInUse) {
+      const { data: inUseData } = await supabase
+        .from("product_variants")
+        .select("color_id")
+        .not("color_id", "is", null);
+
+      const inUseIds = [...new Set((inUseData || []).map((p) => p.color_id))];
+      query = query.in("id", inUseIds);
+    }
+
+    const { data, error } = await query.order("name");
+
     if (error) throw new Error(error.message);
-    
-    return (data as DbColor[]).map(c => ({
+
+    return (data as DbColor[]).map((c) => ({
       id: c.id,
       name: c.name,
-      hexCode: c.hex_code
+      hexCode: c.hex_code,
     }));
   }
 
   async getProductBySlug(slug: string): Promise<ProductWithDetails | null> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
-      .select(`
+      .from("products")
+      .select(
+        `
         *,
         product_variants (*),
         product_images (*)
-      `)
-      .eq('slug', slug)
+      `,
+      )
+      .eq("slug", slug)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null;
+      if (error.code === "PGRST116") return null;
       throw new Error(error.message);
     }
 
@@ -339,17 +431,19 @@ export class SupabaseProductRepository implements IProductRepository {
   async getProductById(id: string): Promise<ProductWithDetails | null> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
-      .select(`
+      .from("products")
+      .select(
+        `
         *,
         product_variants (*),
         product_images (*)
-      `)
-      .eq('id', id)
+      `,
+      )
+      .eq("id", id)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null;
+      if (error.code === "PGRST116") return null;
       throw new Error(error.message);
     }
 
@@ -371,19 +465,23 @@ export class SupabaseProductRepository implements IProductRepository {
     };
   }
 
-  async createProduct(productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product> {
+  async createProduct(
+    productData: Omit<Product, "id" | "createdAt" | "updatedAt">,
+  ): Promise<Product> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
-      .insert([{
-        name: productData.name,
-        slug: productData.slug,
-        description: productData.description,
-        category: productData.category,
-        category_id: productData.categoryId,
-        brand: productData.brand,
-        active: productData.active,
-      }])
+      .from("products")
+      .insert([
+        {
+          name: productData.name,
+          slug: productData.slug,
+          description: productData.description,
+          category: productData.category,
+          category_id: productData.categoryId,
+          brand: productData.brand,
+          active: productData.active,
+        },
+      ])
       .select()
       .single();
 
@@ -403,11 +501,13 @@ export class SupabaseProductRepository implements IProductRepository {
     };
   }
 
-  async createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]> {
+  async createProductVariants(
+    variants: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">[],
+  ): Promise<ProductVariant[]> {
     if (variants.length === 0) return [];
     const supabase = this.supabase;
 
-    const dbVariants = variants.map(v => ({
+    const dbVariants = variants.map((v) => ({
       product_id: v.productId,
       sku: v.sku,
       price: v.price,
@@ -421,90 +521,86 @@ export class SupabaseProductRepository implements IProductRepository {
       cost_price_bs: v.costPriceBs,
     }));
 
-    const { data, error } = await supabase
-      .from('product_variants')
-      .insert(dbVariants)
-      .select();
+    const { data, error } = await supabase.from("product_variants").insert(dbVariants).select();
 
     if (error) throw new Error(error.message);
 
-    return (data as DbVariant[]).map(mapVariant);
+    return (data as DbVariantWithInventory[]).map(mapVariant);
   }
 
-  async createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]> {
+  async createProductImages(
+    images: Omit<ProductImage, "id" | "createdAt">[],
+  ): Promise<ProductImage[]> {
     if (images.length === 0) return [];
     const supabase = this.supabase;
 
-    const dbImages = images.map(img => ({
+    const dbImages = images.map((img) => ({
       product_id: img.productId,
       url: img.url,
       position: img.position,
       color: img.color,
-      color_id: img.colorId
+      color_id: img.colorId,
     }));
 
-    const { data, error } = await supabase
-      .from('product_images')
-      .insert(dbImages)
-      .select();
+    const { data, error } = await supabase.from("product_images").insert(dbImages).select();
 
     if (error) throw new Error(error.message);
 
     return (data as DbImage[]).map(mapImage);
   }
 
-  async syncProductImages(productId: string, images: Omit<ProductImage, 'id' | 'createdAt' | 'productId'>[]): Promise<ProductImage[]> {
+  async syncProductImages(
+    productId: string,
+    images: Omit<ProductImage, "id" | "createdAt" | "productId">[],
+  ): Promise<ProductImage[]> {
     const supabase = this.supabase;
-    
+
     // 1. Fetch current images to identify which ones to remove from storage
     const { data: currentImages, error: fetchError } = await supabase
-      .from('product_images')
-      .select('url')
-      .eq('product_id', productId);
+      .from("product_images")
+      .select("url")
+      .eq("product_id", productId);
 
     if (fetchError) throw new Error(fetchError.message);
 
     // 2. Identify images that are being removed
-    const newUrls = new Set(images.map(img => img.url));
+    const newUrls = new Set(images.map((img) => img.url));
     const urlsToDelete = (currentImages as { url: string }[])
-      .filter(img => !newUrls.has(img.url))
-      .map(img => img.url);
+      .filter((img) => !newUrls.has(img.url))
+      .map((img) => img.url);
 
     // 3. Delete from Storage
     if (urlsToDelete.length > 0) {
       const pathsToDelete = urlsToDelete
-        .map(url => this.getStoragePathFromUrl(url))
+        .map((url) => this.getStoragePathFromUrl(url))
         .filter((path): path is string => !!path);
 
       if (pathsToDelete.length > 0) {
-        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
         await supabase.storage.from(bucketName).remove(pathsToDelete);
       }
     }
 
     // 4. Update Database: Delete existing image assignments
     const { error: deleteError } = await supabase
-      .from('product_images')
+      .from("product_images")
       .delete()
-      .eq('product_id', productId);
+      .eq("product_id", productId);
 
     if (deleteError) throw new Error(deleteError.message);
 
     // 5. Insert new image assignments
     if (images.length === 0) return [];
 
-    const imagesToInsert = images.map(img => ({
+    const imagesToInsert = images.map((img) => ({
       product_id: productId,
       url: img.url,
       position: img.position,
       color: img.color,
-      color_id: img.colorId
+      color_id: img.colorId,
     }));
 
-    const { data, error } = await supabase
-      .from('product_images')
-      .insert(imagesToInsert)
-      .select();
+    const { data, error } = await supabase.from("product_images").insert(imagesToInsert).select();
 
     if (error) throw new Error(error.message);
     return (data as unknown as DbImage[]).map(mapImage);
@@ -513,7 +609,7 @@ export class SupabaseProductRepository implements IProductRepository {
   async updateProduct(id: string, productData: Partial<Product>): Promise<Product> {
     const supabase = this.supabase;
     const { data, error } = await supabase
-      .from('products')
+      .from("products")
       .update({
         ...(productData.name && { name: productData.name }),
         ...(productData.slug && { slug: productData.slug }),
@@ -524,7 +620,7 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(productData.active !== undefined && { active: productData.active }),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -545,17 +641,17 @@ export class SupabaseProductRepository implements IProductRepository {
 
   async updateVariant(
     id: string,
-    data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>
+    data: Partial<Omit<ProductVariant, "id" | "productId" | "createdAt" | "updatedAt">>,
   ): Promise<ProductVariant> {
     const supabase = this.supabase;
 
     // 1. Check if SKU is changing and if the new SKU is already taken
     if (data.sku) {
       const { data: existing, error: checkError } = await supabase
-        .from('product_variants')
-        .select('id')
-        .eq('sku', data.sku)
-        .neq('id', id)
+        .from("product_variants")
+        .select("id")
+        .eq("sku", data.sku)
+        .neq("id", id)
         .maybeSingle();
 
       if (checkError) throw new Error(checkError.message);
@@ -565,7 +661,7 @@ export class SupabaseProductRepository implements IProductRepository {
     }
 
     const { data: updated, error } = await supabase
-      .from('product_variants')
+      .from("product_variants")
       .update({
         ...(data.sku !== undefined && { sku: data.sku }),
         ...(data.price !== undefined && { price: data.price }),
@@ -579,12 +675,13 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(data.costPriceBs !== undefined && { cost_price_bs: data.costPriceBs }),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
     if (error) throw new Error(error.message);
-    return mapVariant(updated as DbVariant);
+
+    return mapVariant(updated as DbVariantWithInventory);
   }
 
   async deleteProduct(id: string): Promise<boolean> {
@@ -592,35 +689,32 @@ export class SupabaseProductRepository implements IProductRepository {
 
     // 1. Fetch images to delete from Storage
     const { data: images, error: fetchError } = await supabase
-      .from('product_images')
-      .select('url')
-      .eq('product_id', id);
+      .from("product_images")
+      .select("url")
+      .eq("product_id", id);
 
     if (!fetchError && images && images.length > 0) {
       const pathsToDelete = images
-        .map(img => this.getStoragePathFromUrl(img.url))
+        .map((img) => this.getStoragePathFromUrl(img.url))
         .filter((path): path is string => !!path);
 
       if (pathsToDelete.length > 0) {
-        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || 'product_images';
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
         await supabase.storage.from(bucketName).remove(pathsToDelete);
       }
     }
 
     // 2. Delete the product (DB should cascade to variants/images if configured, but let's be safe)
-    const { error } = await supabase
-      .from('products')
-      .delete()
-      .eq('id', id);
+    const { error } = await supabase.from("products").delete().eq("id", id);
 
     if (error) throw new Error(error.message);
     return true;
   }
 
   // --- Category CRUD ---
-  async createCategory(category: Omit<Category, 'id'>): Promise<Category> {
+  async createCategory(category: Omit<Category, "id">): Promise<Category> {
     const { data, error } = await this.supabase
-      .from('categories')
+      .from("categories")
       .insert([category])
       .select()
       .single();
@@ -631,9 +725,9 @@ export class SupabaseProductRepository implements IProductRepository {
 
   async updateCategory(id: string, category: Partial<Category>): Promise<Category> {
     const { data, error } = await this.supabase
-      .from('categories')
+      .from("categories")
       .update(category)
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -644,31 +738,32 @@ export class SupabaseProductRepository implements IProductRepository {
   async deleteCategory(id: string): Promise<void> {
     // Check for associated products
     const { count, error: countError } = await this.supabase
-      .from('products')
-      .select('*', { count: 'exact', head: true })
-      .eq('category_id', id);
+      .from("products")
+      .select("*", { count: "exact", head: true })
+      .eq("category_id", id);
 
     if (countError) throw new Error(countError.message);
     if (count && count > 0) {
-      throw new Error(`No se puede eliminar la categoría porque tiene ${count} producto(s) asociado(s).`);
+      throw new Error(
+        `No se puede eliminar la categoría porque tiene ${count} producto(s) asociado(s).`,
+      );
     }
 
-    const { error } = await this.supabase
-      .from('categories')
-      .delete()
-      .eq('id', id);
+    const { error } = await this.supabase.from("categories").delete().eq("id", id);
 
     if (error) throw new Error(error.message);
   }
 
   // --- Color CRUD ---
-  async createColor(color: Omit<Color, 'id'>): Promise<Color> {
+  async createColor(color: Omit<Color, "id">): Promise<Color> {
     const { data, error } = await this.supabase
-      .from('colors')
-      .insert([{
-        name: color.name,
-        hex_code: color.hexCode
-      }])
+      .from("colors")
+      .insert([
+        {
+          name: color.name,
+          hex_code: color.hexCode,
+        },
+      ])
       .select()
       .single();
 
@@ -676,18 +771,18 @@ export class SupabaseProductRepository implements IProductRepository {
     return {
       id: data.id,
       name: data.name,
-      hexCode: data.hex_code
+      hexCode: data.hex_code,
     };
   }
 
   async updateColor(id: string, color: Partial<Color>): Promise<Color> {
     const { data, error } = await this.supabase
-      .from('colors')
+      .from("colors")
       .update({
         ...(color.name && { name: color.name }),
-        ...(color.hexCode !== undefined && { hex_code: color.hexCode })
+        ...(color.hexCode !== undefined && { hex_code: color.hexCode }),
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -695,37 +790,38 @@ export class SupabaseProductRepository implements IProductRepository {
     return {
       id: data.id,
       name: data.name,
-      hexCode: data.hex_code
+      hexCode: data.hex_code,
     };
   }
 
   async deleteColor(id: string): Promise<void> {
     // 1. Check associated variants
     const { count: variantCount, error: vError } = await this.supabase
-      .from('product_variants')
-      .select('*', { count: 'exact', head: true })
-      .eq('color_id', id);
-    
+      .from("product_variants")
+      .select("*", { count: "exact", head: true })
+      .eq("color_id", id);
+
     if (vError) throw new Error(vError.message);
     if (variantCount && variantCount > 0) {
-      throw new Error(`No se puede eliminar el color porque está siendo usado en ${variantCount} variante(s).`);
+      throw new Error(
+        `No se puede eliminar el color porque está siendo usado en ${variantCount} variante(s).`,
+      );
     }
 
     // 2. Check associated images
     const { count: imageCount, error: iError } = await this.supabase
-      .from('product_images')
-      .select('*', { count: 'exact', head: true })
-      .eq('color_id', id);
+      .from("product_images")
+      .select("*", { count: "exact", head: true })
+      .eq("color_id", id);
 
     if (iError) throw new Error(iError.message);
     if (imageCount && imageCount > 0) {
-      throw new Error(`No se puede eliminar el color porque está siendo usado en ${imageCount} foto(s).`);
+      throw new Error(
+        `No se puede eliminar el color porque está siendo usado en ${imageCount} foto(s).`,
+      );
     }
 
-    const { error } = await this.supabase
-      .from('colors')
-      .delete()
-      .eq('id', id);
+    const { error } = await this.supabase.from("colors").delete().eq("id", id);
 
     if (error) throw new Error(error.message);
   }
