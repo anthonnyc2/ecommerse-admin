@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { GetCatalogProducts } from '@/core/use-cases/GetCatalogProducts';
 import { CatalogFilters, CatalogSortBy } from '@/core/domain/repositories/IProductRepository';
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest) {
 
     const sortBy = searchParams.get('sort') as CatalogSortBy | undefined;
 
-    const repository = new SupabaseProductRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseProductRepository(supabase);
     const useCase = new GetCatalogProducts(repository);
     
     const result = await useCase.execute(filters, sortBy);

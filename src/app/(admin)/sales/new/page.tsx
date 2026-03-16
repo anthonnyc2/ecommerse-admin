@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
@@ -9,9 +10,10 @@ export const metadata: Metadata = {
 import PosClient from './PosClient';
 
 export default async function NewSalePage() {
-  const saleRepo = new SupabaseSaleRepository();
-  const productRepo = new SupabaseProductRepository();
-  const inventoryRepo = new SupabaseInventoryRepository();
+  const supabase = await createClient();
+  const saleRepo = new SupabaseSaleRepository(supabase);
+  const productRepo = new SupabaseProductRepository(supabase);
+  const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
   const [customersData, products, stock] = await Promise.all([
     saleRepo.getAllCustomers().catch(() => []),

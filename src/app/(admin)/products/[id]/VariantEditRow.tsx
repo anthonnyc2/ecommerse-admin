@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useActionState } from "react";
 import { updateVariantAction } from "./actions";
 import { ProductVariant } from "@/core/domain/entities/Product";
@@ -114,8 +114,9 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
           <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
             Color
           </label>
-          <ColorSelect defaultValue={variant.color} disabled={true} />
+          <ColorSelect value={variant.colorId || variant.color} disabled={true} />
           <input type="hidden" name="color" value={variant.color || ""} />
+          <input type="hidden" name="colorId" value={variant.colorId || ""} />
         </div>
       </div>
 

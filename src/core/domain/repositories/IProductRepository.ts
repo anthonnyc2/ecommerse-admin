@@ -1,4 +1,4 @@
-import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductWithDetails } from "../entities/Product";
+import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductWithDetails, Category, Color } from "../entities/Product";
 
 export interface CatalogFilters {
   category?: string[];
@@ -17,6 +17,8 @@ export interface IProductRepository {
   getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }>;
   getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null>;
   getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }>;
+  getAllCategories(): Promise<Category[]>;
+  getAllColors(): Promise<Color[]>;
   getProductBySlug(slug: string): Promise<ProductWithDetails | null>;
   getProductById(id: string): Promise<ProductWithDetails | null>;
   createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product>;

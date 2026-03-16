@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { notFound } from "next/navigation";
 import VariantDetailClient from "./VariantDetailClient";
@@ -9,7 +10,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const repository = new SupabaseInventoryRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseInventoryRepository(supabase);
   const detail = await repository.getVariantDetail(id).catch(() => null);
 
   return {
@@ -23,7 +25,8 @@ interface Props {
 
 export default async function VariantDetailPage({ params }: Props) {
   const { id } = await params;
-  const repository = new SupabaseInventoryRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseInventoryRepository(supabase);
   const detail = await repository.getVariantDetail(id);
 
   if (!detail) {

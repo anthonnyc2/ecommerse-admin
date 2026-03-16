@@ -1,9 +1,23 @@
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  code: string | null;
+}
+
+export interface Color {
+  id: string;
+  name: string;
+  hexCode: string | null;
+}
+
 export interface Product {
   id: string; // UUID
   name: string;
   slug: string;
   description: string | null;
   category: string | null;
+  categoryId?: string | null;
   brand: string | null;
   active: boolean;
   createdAt?: string;
@@ -17,6 +31,7 @@ export interface ProductVariant {
   price: number;
   compareAtPrice: number | null; // If set and > price, the variant is on sale
   color: string | null;
+  colorId?: string | null;
   size: string | null;
   costEur: number;
   shippingEur: number;
@@ -32,6 +47,7 @@ export interface ProductImage {
   url: string;
   position: number;
   color: string | null;
+  colorId?: string | null;
   createdAt?: string;
 }
 

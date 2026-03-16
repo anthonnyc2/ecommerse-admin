@@ -4,10 +4,12 @@ import { useState } from "react";
 import { createClient } from "@/infrastructure/supabase/client";
 import Image from "next/image";
 import ColorSelect from "./ColorSelect";
+import { Color } from "@/core/domain/entities/Product";
 
 export interface ImageMetadata {
   url: string;
   color: string | null;
+  colorId: string | null;
   position: number;
 }
 
@@ -52,6 +54,7 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
       newImages.push({
         url: publicUrl,
         color: null,
+        colorId: null,
         position: newImages.length,
       });
     }
@@ -72,9 +75,13 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
     onChange(nextImages);
   };
 
-  const updateColor = (index: number, color: string | null) => {
+  const updateColor = (index: number, clr: Color | null) => {
     const nextImages = [...images];
-    nextImages[index] = { ...nextImages[index], color };
+    nextImages[index] = { 
+      ...nextImages[index], 
+      color: clr?.name.toUpperCase() || null,
+      colorId: clr?.id || null 
+    };
     setImages(nextImages);
     onChange(nextImages);
   };
@@ -105,8 +112,8 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
             <div className="space-y-1">
               <label className="text-[10px] uppercase font-black text-muted tracking-widest ml-1">Color</label>
               <ColorSelect 
-                value={img.color || ""} 
-                onChange={(color) => updateColor(index, color || null)}
+                value={img.colorId || img.color} 
+                onSelect={(clr) => updateColor(index, clr)}
                 size="sm"
               />
             </div>

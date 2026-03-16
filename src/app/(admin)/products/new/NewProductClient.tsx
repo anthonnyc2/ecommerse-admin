@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useActionState } from "react";
 import { createProductAction } from "./actions";
 import Link from "next/link";
+import { Category } from "@/core/domain/entities/Product";
 import ColorSelect from "@/components/ColorSelect";
 import CategorySelect from "@/components/CategorySelect";
 import SizeSelect from "@/components/SizeSelect";
@@ -16,7 +17,7 @@ export default function NewProductClient() {
     createProductAction,
     null as { error?: string } | null,
   );
-  
+
   const [productCode, setProductCode] = useState("");
   useEffect(() => {
     // Generate code on mount and defer setState to avoid "cascading renders" warning
@@ -25,6 +26,7 @@ export default function NewProductClient() {
     return () => cancelAnimationFrame(frameId);
   }, []);
   const [category, setCategory] = useState("");
+  const [categoryId, setCategoryId] = useState("");
   const [variants, setVariants] = useState([
     {
       id: 1,
@@ -32,6 +34,7 @@ export default function NewProductClient() {
       price: "",
       size: "",
       color: "",
+      colorId: "",
       costEur: "",
       shippingEur: "",
       exchangeRate: "",
@@ -40,13 +43,23 @@ export default function NewProductClient() {
   ]);
   const [images, setImages] = useState<ImageMetadata[]>([]);
 
-  const updateVariant = (id: number, field: string, value: string) => {
-    setVariants(
-      variants.map((v) => {
+  const updateVariant = (id: number, updates: Record<string, string>) => {
+    setVariants((prev) =>
+      prev.map((v) => {
         if (v.id === id) {
-          const updated = { ...v, [field]: value };
-          if (field === "color" || field === "size" || field === "category") {
-             updated.sku = formatSKU(category, productCode, updated.color, updated.size);
+          const updated = { ...v, ...updates };
+          // If any SKU-related field changed, re-format the SKU
+          if (
+            "color" in updates ||
+            "size" in updates ||
+            "category" in updates
+          ) {
+            updated.sku = formatSKU(
+              category,
+              productCode,
+              updated.color,
+              updated.size,
+            );
           }
           return updated;
         }
@@ -64,6 +77,7 @@ export default function NewProductClient() {
         price: "",
         size: "",
         color: "",
+        colorId: "",
         costEur: "",
         shippingEur: "",
         exchangeRate: "",
@@ -78,12 +92,17 @@ export default function NewProductClient() {
     }
   };
 
-  const handleCategoryChange = (val: string) => {
+  const handleCategoryChange = (cat: Category | null) => {
+    const val = cat?.name || "";
+    const id = cat?.id || "";
     setCategory(val);
-    setVariants(prev => prev.map(v => ({
-      ...v,
-      sku: formatSKU(val, productCode, v.color, v.size)
-    })));
+    setCategoryId(id);
+    setVariants((prev) =>
+      prev.map((v) => ({
+        ...v,
+        sku: formatSKU(val, productCode, v.color, v.size),
+      })),
+    );
   };
 
   return (
@@ -100,8 +119,7 @@ export default function NewProductClient() {
             Registro de Nuevo Producto
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Ingresa los detalles básicos para crear un nuevo producto en el
-            catálogo.
+            Ingresa los detalles básicos para crear un nuevo producto en el catálogo.
           </p>
         </div>
       </div>
@@ -151,11 +169,12 @@ export default function NewProductClient() {
               </label>
               <div className="mt-1">
                 <CategorySelect
-                  name="category"
-                  value={category}
-                  onChange={handleCategoryChange}
+                  value={categoryId || category}
+                  onSelect={handleCategoryChange}
                   required
                 />
+                <input type="hidden" name="category" value={category} />
+                <input type="hidden" name="categoryId" value={categoryId} />
               </div>
             </div>
 
@@ -205,10 +224,7 @@ export default function NewProductClient() {
                 />
               </div>
               <div className="ml-3 text-sm leading-6">
-                <label
-                  htmlFor="active"
-                  className="font-bold text-foreground"
-                >
+                <label htmlFor="active" className="font-bold text-foreground">
                   Producto Activo
                 </label>
                 <p className="text-muted text-[11px]">
@@ -244,11 +260,7 @@ export default function NewProductClient() {
                       onClick={() => removeVariant(variant.id)}
                       className="absolute top-2 right-2 text-neutral-400 hover:text-red-500"
                     >
-                      <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                      >
+                      <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                         <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
                       </svg>
                     </button>
@@ -262,7 +274,7 @@ export default function NewProductClient() {
                       type="text"
                       name="variant_sku"
                       value={variant.sku}
-                      onChange={(e) => updateVariant(variant.id, "sku", e.target.value)}
+                      onChange={(e) => updateVariant(variant.id, { sku: e.target.value })}
                       required
                       className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
                     />
@@ -275,7 +287,7 @@ export default function NewProductClient() {
                     <SizeSelect
                       name="variant_size"
                       value={variant.size}
-                      onChange={(val) => updateVariant(variant.id, "size", val)}
+                      onChange={(val) => updateVariant(variant.id, { size: val })}
                       required
                     />
                   </div>
@@ -284,12 +296,13 @@ export default function NewProductClient() {
                     <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                       Color *
                     </label>
-                    <ColorSelect 
-                      value={variant.color}
-                      onChange={(val) => updateVariant(variant.id, "color", val || "")}
+                    <ColorSelect
+                      value={variant.colorId || variant.color}
+                      onSelect={(clr) => updateVariant(variant.id, { color: clr?.name.toUpperCase() || "", colorId: clr?.id || "" })}
                       required
                     />
                     <input type="hidden" name="variant_color" value={variant.color} />
+                    <input type="hidden" name="variant_color_id" value={variant.colorId} />
                   </div>
                   <div className="sm:col-span-6">
                     <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
@@ -323,16 +336,30 @@ export default function NewProductClient() {
                   <div className="sm:col-span-12 mt-4 pt-6 border-t border-card-border/30">
                     <div className="flex items-center gap-2 mb-4">
                       <div className="bg-amber-100 dark:bg-amber-950/30 p-1 rounded-lg">
-                        <svg className="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" strokeLinecap="round" strokeLinejoin="round"/>
+                        <svg
+                          className="w-4 h-4 text-amber-600"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path
+                            d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
                         </svg>
                       </div>
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">Calculadora SHEIN (Euros)</h3>
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
+                        Calculadora SHEIN (Euros)
+                      </h3>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Costo SHEIN (€)</label>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                          Costo SHEIN (€)
+                        </label>
                         <input
                           type="number"
                           step="0.01"
@@ -344,15 +371,19 @@ export default function NewProductClient() {
                             const ship = Number(variant.shippingEur) || 0;
                             const rate = Number(variant.exchangeRate) || 0;
                             const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, "costEur", val);
-                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                            updateVariant(variant.id, {
+                              costEur: val,
+                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                            });
                           }}
                           placeholder="0.00"
                           className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Envío (€)</label>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                          Envío (€)
+                        </label>
                         <input
                           type="number"
                           step="0.01"
@@ -364,15 +395,19 @@ export default function NewProductClient() {
                             const ship = Number(val) || 0;
                             const rate = Number(variant.exchangeRate) || 0;
                             const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, "shippingEur", val);
-                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                            updateVariant(variant.id, {
+                              shippingEur: val,
+                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                            });
                           }}
                           placeholder="0.00"
                           className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">Cambio (Bs/€)</label>
+                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                          Cambio (Bs/€)
+                        </label>
                         <input
                           type="number"
                           step="0.01"
@@ -384,18 +419,21 @@ export default function NewProductClient() {
                             const ship = Number(variant.shippingEur) || 0;
                             const rate = Number(val) || 0;
                             const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, "exchangeRate", val);
-                            updateVariant(variant.id, "costPriceBs", totalBs ? totalBs.toFixed(2) : "");
+                            updateVariant(variant.id, {
+                              exchangeRate: val,
+                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                            });
                           }}
                           placeholder="7.50"
                           className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1">Costo Total (Bs)</label>
+                        <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1">
+                          Costo Total (Bs)
+                        </label>
                         <input
                           type="number"
-                          step="0.01"
                           name="variant_cost_price_bs"
                           value={variant.costPriceBs}
                           readOnly
@@ -413,9 +451,9 @@ export default function NewProductClient() {
             <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-6">
               Galería de Imágenes
             </h2>
-            
+
             <input type="hidden" name="images_json" value={JSON.stringify(images)} />
-            
+
             <ImageUpload onChange={setImages} />
           </div>
 
@@ -436,7 +474,9 @@ export default function NewProductClient() {
                   <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
                   <span>Guardando...</span>
                 </div>
-              ) : "Crear Producto"}
+              ) : (
+                "Crear Producto"
+              )}
             </button>
           </div>
         </form>

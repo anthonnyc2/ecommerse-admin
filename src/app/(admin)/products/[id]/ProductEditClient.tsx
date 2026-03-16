@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateProductAction } from "./actions";
 import Link from "next/link";
-import { ProductWithDetails } from "@/core/domain/entities/Product";
+import { ProductWithDetails, Category } from "@/core/domain/entities/Product";
 import VariantEditRow from "./VariantEditRow";
 import CategorySelect from "@/components/CategorySelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
@@ -20,7 +20,20 @@ export default function ProductEditClient({
     null as { error?: string } | null,
   );
   const [category, setCategory] = useState(product.category || "");
-  const [images, setImages] = useState<ImageMetadata[]>(product.images);
+  const [categoryId, setCategoryId] = useState(product.categoryId || "");
+  const [images, setImages] = useState<ImageMetadata[]>(
+    product.images.map(img => ({
+      url: img.url,
+      color: img.color,
+      colorId: img.colorId || null,
+      position: img.position
+    }))
+  );
+
+  const handleCategoryChange = (cat: Category | null) => {
+    setCategory(cat?.name || "");
+    setCategoryId(cat?.id || "");
+  };
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
@@ -90,11 +103,12 @@ export default function ProductEditClient({
               </label>
               <div className="mt-1">
                 <CategorySelect
-                  name="category"
-                  value={category}
-                  onChange={setCategory}
+                  value={categoryId || category}
+                  onSelect={handleCategoryChange}
                   required
                 />
+                <input type="hidden" name="category" value={category} />
+                <input type="hidden" name="categoryId" value={categoryId} />
               </div>
             </div>
 
@@ -170,7 +184,15 @@ export default function ProductEditClient({
               name="images_json"
               value={JSON.stringify(images)}
             />
-            <ImageUpload initialImages={product.images} onChange={setImages} />
+            <ImageUpload 
+              initialImages={product.images.map(img => ({
+                url: img.url,
+                color: img.color,
+                colorId: img.colorId || null,
+                position: img.position
+              }))} 
+              onChange={setImages} 
+            />
 
             <p className="mt-4 text-[11px] text-muted ml-1">
               {

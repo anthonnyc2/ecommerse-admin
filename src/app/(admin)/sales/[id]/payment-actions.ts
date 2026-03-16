@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { RegisterPayment } from "@/core/use-cases/RegisterPayment";
 import { revalidatePath } from "next/cache";
@@ -15,7 +16,8 @@ export async function addPaymentAction(prevState: { error?: string, success?: bo
   }
 
   try {
-    const repository = new SupabaseSaleRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
     const useCase = new RegisterPayment(repository);
     
     await useCase.execute({

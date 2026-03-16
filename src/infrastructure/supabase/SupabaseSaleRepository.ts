@@ -1,13 +1,14 @@
-import { createClient } from './server';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import { ISaleRepository } from '@/core/domain/repositories/ISaleRepository';
 import { Customer, Sale, SaleItem, SaleWithDetails } from '@/core/domain/entities/Sale';
 import { DbCustomer, DbPayment, DbSaleWithRelations } from './types';
 import { PaymentMethod } from '@/lib/sales-constants';
 
 export class SupabaseSaleRepository implements ISaleRepository {
+  constructor(private supabase: SupabaseClient) {}
   
   async getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     let query = supabase
       .from('sales')
       .select(`
@@ -33,7 +34,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('sales')
       .select(`
@@ -82,7 +83,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getSaleById(id: string): Promise<SaleWithDetails | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('sales')
       .select(`
@@ -137,7 +138,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
     items: Omit<SaleItem, "id" | "saleId" | "createdAt">[],
     initialPayments?: { method: string, amount: number, note?: string | null }[]
   ): Promise<SaleWithDetails> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     
     // 1. Create the Sale
     const { data: sale, error: saleError } = await supabase
@@ -214,7 +215,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getAllCustomers(): Promise<Customer[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('customers')
       .select('*')
@@ -233,7 +234,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getCustomerById(id: string): Promise<Customer | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('customers')
       .select('*')
@@ -257,7 +258,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async cancelSale(saleId: string): Promise<boolean> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { error } = await supabase.rpc('cancel_sale_and_return_inventory', {
       sale_uuid: saleId
     });
@@ -270,7 +271,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getPaymentsBySaleId(saleId: string) {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('payments')
       .select('*')
@@ -290,7 +291,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async registerPayment(payment: { saleId: string, amount: number, method: string, note?: string | null }) {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     // 1. Inserción del pago
     const { error: paymentError } = await supabase
       .from('payments')
@@ -330,7 +331,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async createCustomer(customer: Omit<Customer, "id" | "createdAt">): Promise<Customer> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('customers')
       .insert([{
@@ -360,7 +361,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async updateCustomer(id: string, customer: Partial<Omit<Customer, 'id' | 'createdAt'>>): Promise<Customer> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('customers')
       .update({

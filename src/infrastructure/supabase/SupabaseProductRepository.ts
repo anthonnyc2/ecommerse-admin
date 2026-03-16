@@ -1,7 +1,7 @@
-import { createClient } from './server';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import { CatalogFilters, CatalogSortBy, IProductRepository } from '@/core/domain/repositories/IProductRepository';
-import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductVariant, PublicProductWithDetails } from '@/core/domain/entities/Product';
-import { DbProductWithRelations, DbVariant, DbImage } from './types';
+import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductVariant, PublicProductWithDetails, Category, Color } from '@/core/domain/entities/Product';
+import { DbProductWithRelations, DbVariant, DbImage, DbCategory, DbColor } from './types';
 
 /** Shared helper: maps a DbVariant to the domain ProductVariant */
 function mapVariant(v: DbVariant): ProductVariant {
@@ -12,6 +12,7 @@ function mapVariant(v: DbVariant): ProductVariant {
     price: Number(v.price),
     compareAtPrice: v.compare_at_price ? Number(v.compare_at_price) : null,
     color: v.color,
+    colorId: v.color_id,
     size: v.size,
     costEur: Number(v.cost_eur || 0),
     shippingEur: Number(v.shipping_eur || 0),
@@ -31,6 +32,7 @@ function mapPublicVariant(v: DbVariant): PublicProductVariant {
     price: Number(v.price),
     compareAtPrice: v.compare_at_price ? Number(v.compare_at_price) : null,
     color: v.color,
+    colorId: v.color_id,
     size: v.size,
     createdAt: v.created_at,
     updatedAt: v.updated_at,
@@ -45,11 +47,13 @@ function mapImage(img: DbImage): ProductImage {
     url: img.url,
     position: img.position,
     color: img.color,
+    colorId: img.color_id,
     createdAt: img.created_at,
   };
 }
 
 export class SupabaseProductRepository implements IProductRepository {
+  constructor(private supabase: SupabaseClient) {}
 
   /** Helper to extract storage path from a public URL */
   private getStoragePathFromUrl(url: string): string | null {
@@ -69,7 +73,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async getAllProducts(): Promise<ProductWithDetails[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .select(`
@@ -87,6 +91,7 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: item.slug,
       description: item.description,
       category: item.category,
+      categoryId: item.category_id,
       brand: item.brand,
       active: item.active,
       createdAt: item.created_at,
@@ -97,7 +102,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const page = filters?.page || 1;
     const limit = filters?.limit || 12;
     const from = (page - 1) * limit;
@@ -166,6 +171,7 @@ export class SupabaseProductRepository implements IProductRepository {
         slug: item.slug,
         description: item.description,
         category: item.category,
+        categoryId: item.category_id,
         brand: item.brand,
         active: item.active,
         createdAt: item.created_at,
@@ -198,7 +204,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
   // Method to get a public product by its slug (sanitized data)
   async getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .select(`
@@ -223,6 +229,7 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: item.slug,
       description: item.description,
       category: item.category,
+      categoryId: item.category_id,
       brand: item.brand,
       active: item.active,
       createdAt: item.created_at,
@@ -233,7 +240,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     // 1. Get unique categories
     const { data: categoriesData } = await supabase
@@ -242,28 +249,61 @@ export class SupabaseProductRepository implements IProductRepository {
       .not('category', 'is', null)
       .eq('active', true);
     
-    const categories = [...new Set((categoriesData || []).map(item => item.category as string))].sort();
+    const categories = [...new Set(((categoriesData as { category: string | null }[]) || []).map((item: { category: string | null }) => item.category as string))].sort();
 
     // 2. Get unique colors and sizes from variants
     const { data: variantsData } = await supabase
       .from('product_variants')
       .select('color, size');
     
-    const colors = [...new Set((variantsData || [])
-      .map(item => item.color)
-      .filter((c): c is string => !!c))]
+    const colors = [...new Set(((variantsData as { color: string | null, size: string | null }[]) || [])
+      .map((item: { color: string | null }) => item.color)
+      .filter((c: string | null): c is string => !!c))]
       .sort();
     
-    const sizes = [...new Set((variantsData || [])
-      .map(item => item.size)
-      .filter((s): s is string => !!s))]
+    const sizes = [...new Set(((variantsData as { color: string | null, size: string | null }[]) || [])
+      .map((item: { size: string | null }) => item.size)
+      .filter((s: string | null): s is string => !!s))]
       .sort();
 
     return { categories, colors, sizes };
   }
 
+  async getAllCategories(): Promise<Category[]> {
+    const supabase = this.supabase;
+    const { data, error } = await supabase
+      .from('categories')
+      .select('*')
+      .order('name');
+    
+    if (error) throw new Error(error.message);
+    
+    return (data as DbCategory[]).map(c => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      code: c.code
+    }));
+  }
+
+  async getAllColors(): Promise<Color[]> {
+    const supabase = this.supabase;
+    const { data, error } = await supabase
+      .from('colors')
+      .select('*')
+      .order('name');
+    
+    if (error) throw new Error(error.message);
+    
+    return (data as DbColor[]).map(c => ({
+      id: c.id,
+      name: c.name,
+      hexCode: c.hex_code
+    }));
+  }
+
   async getProductBySlug(slug: string): Promise<ProductWithDetails | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .select(`
@@ -297,7 +337,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async getProductById(id: string): Promise<ProductWithDetails | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .select(`
@@ -321,6 +361,7 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: typedData.slug,
       description: typedData.description,
       category: typedData.category,
+      categoryId: typedData.category_id,
       brand: typedData.brand,
       active: typedData.active,
       createdAt: typedData.created_at,
@@ -331,7 +372,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async createProduct(productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .insert([{
@@ -339,6 +380,7 @@ export class SupabaseProductRepository implements IProductRepository {
         slug: productData.slug,
         description: productData.description,
         category: productData.category,
+        category_id: productData.categoryId,
         brand: productData.brand,
         active: productData.active,
       }])
@@ -353,6 +395,7 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: data.slug,
       description: data.description,
       category: data.category,
+      categoryId: data.category_id,
       brand: data.brand,
       active: data.active,
       createdAt: data.created_at,
@@ -362,7 +405,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
   async createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]> {
     if (variants.length === 0) return [];
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     const dbVariants = variants.map(v => ({
       product_id: v.productId,
@@ -370,6 +413,7 @@ export class SupabaseProductRepository implements IProductRepository {
       price: v.price,
       compare_at_price: v.compareAtPrice ?? null,
       color: v.color,
+      color_id: v.colorId,
       size: v.size,
       cost_eur: v.costEur,
       shipping_eur: v.shippingEur,
@@ -389,13 +433,14 @@ export class SupabaseProductRepository implements IProductRepository {
 
   async createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]> {
     if (images.length === 0) return [];
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     const dbImages = images.map(img => ({
       product_id: img.productId,
       url: img.url,
       position: img.position,
-      color: img.color
+      color: img.color,
+      color_id: img.colorId
     }));
 
     const { data, error } = await supabase
@@ -409,7 +454,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async syncProductImages(productId: string, images: Omit<ProductImage, 'id' | 'createdAt' | 'productId'>[]): Promise<ProductImage[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     
     // 1. Fetch current images to identify which ones to remove from storage
     const { data: currentImages, error: fetchError } = await supabase
@@ -452,7 +497,8 @@ export class SupabaseProductRepository implements IProductRepository {
       product_id: productId,
       url: img.url,
       position: img.position,
-      color: img.color
+      color: img.color,
+      color_id: img.colorId
     }));
 
     const { data, error } = await supabase
@@ -465,7 +511,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async updateProduct(id: string, productData: Partial<Product>): Promise<Product> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from('products')
       .update({
@@ -473,6 +519,7 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(productData.slug && { slug: productData.slug }),
         ...(productData.description !== undefined && { description: productData.description }),
         ...(productData.category !== undefined && { category: productData.category }),
+        ...(productData.categoryId !== undefined && { category_id: productData.categoryId }),
         ...(productData.brand !== undefined && { brand: productData.brand }),
         ...(productData.active !== undefined && { active: productData.active }),
         updated_at: new Date().toISOString(),
@@ -500,7 +547,7 @@ export class SupabaseProductRepository implements IProductRepository {
     id: string,
     data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>
   ): Promise<ProductVariant> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     // 1. Check if SKU is changing and if the new SKU is already taken
     if (data.sku) {
@@ -524,6 +571,7 @@ export class SupabaseProductRepository implements IProductRepository {
         ...(data.price !== undefined && { price: data.price }),
         ...(data.compareAtPrice !== undefined && { compare_at_price: data.compareAtPrice }),
         ...(data.color !== undefined && { color: data.color }),
+        ...(data.colorId !== undefined && { color_id: data.colorId }),
         ...(data.size !== undefined && { size: data.size }),
         ...(data.costEur !== undefined && { cost_eur: data.costEur }),
         ...(data.shippingEur !== undefined && { shipping_eur: data.shippingEur }),
@@ -540,7 +588,7 @@ export class SupabaseProductRepository implements IProductRepository {
   }
 
   async deleteProduct(id: string): Promise<boolean> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     // 1. Fetch images to delete from Storage
     const { data: images, error: fetchError } = await supabase

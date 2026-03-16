@@ -4,8 +4,26 @@ export interface DbProduct {
   slug: string;
   description: string | null;
   category: string | null;
+  category_id: string | null;
   brand: string | null;
   active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbCategory {
+  id: string;
+  name: string;
+  slug: string;
+  code: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DbColor {
+  id: string;
+  name: string;
+  hex_code: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -17,6 +35,7 @@ export interface DbVariant {
   price: number;
   compare_at_price: number | null;
   color: string | null;
+  color_id: string | null;
   size: string | null;
   cost_eur: number;
   shipping_eur: number;
@@ -32,6 +51,7 @@ export interface DbImage {
   url: string;
   position: number;
   color: string | null;
+  color_id: string | null;
   created_at: string;
 }
 

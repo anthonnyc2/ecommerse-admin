@@ -1,11 +1,12 @@
-import { createClient } from "@/infrastructure/supabase/server";
+import { type SupabaseClient } from '@supabase/supabase-js';
 import { IExpenseRepository } from "@/core/domain/repositories/IExpenseRepository";
 import { Expense } from "@/core/domain/entities/Expense";
 
 export class SupabaseExpenseRepository implements IExpenseRepository {
+  constructor(private supabase: SupabaseClient) {}
   
   async create(expense: Omit<Expense, "id" | "createdAt" | "updatedAt">): Promise<Expense> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("expenses")
       .insert({
@@ -24,7 +25,7 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
   }
 
   async findAll(): Promise<Expense[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("expenses")
       .select("*")
@@ -36,7 +37,7 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
   }
 
   async findByDateRange(startDate: Date, endDate: Date): Promise<Expense[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("expenses")
       .select("*")
@@ -50,8 +51,14 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
   }
 
   async update(id: string, expense: Partial<Omit<Expense, "id" | "createdAt" | "updatedAt">>): Promise<Expense> {
-    const supabase = await createClient();
-    const updateData: any = {};
+    const supabase = this.supabase;
+    const updateData: {
+      description?: string;
+      amount?: number;
+      category?: string;
+      date?: string;
+      note?: string | null;
+    } = {};
     if (expense.description) updateData.description = expense.description;
     if (expense.amount !== undefined) updateData.amount = expense.amount;
     if (expense.category) updateData.category = expense.category;
@@ -71,13 +78,13 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
   }
 
   async delete(id: string): Promise<void> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { error } = await supabase.from("expenses").delete().eq("id", id);
     if (error) throw new Error(error.message);
   }
 
   async getTotalAmount(startDate?: Date, endDate?: Date): Promise<number> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     let query = supabase.from("expenses").select("amount", { count: "exact" });
 
     if (startDate) {

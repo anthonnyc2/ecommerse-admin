@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
@@ -10,7 +11,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const saleRepo = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const saleRepo = new SupabaseSaleRepository(supabase);
   const sale = await saleRepo.getSaleById(id).catch(() => null);
 
   const displayId = sale ? sale.id.split("-")[0].toUpperCase() : "";
@@ -30,8 +32,9 @@ export default async function SaleReceiptPage({
 }) {
   const resolvedParams = await params;
 
-  const saleRepo = new SupabaseSaleRepository();
-  const productRepo = new SupabaseProductRepository();
+  const supabase = await createClient();
+  const saleRepo = new SupabaseSaleRepository(supabase);
+  const productRepo = new SupabaseProductRepository(supabase);
 
   const [sale, products, payments] = await Promise.all([
     saleRepo.getSaleById(resolvedParams.id).catch(() => null),

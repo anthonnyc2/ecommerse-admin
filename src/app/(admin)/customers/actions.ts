@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -20,7 +21,8 @@ export async function createCustomerAction(prevState: unknown, formData: FormDat
   }
 
   try {
-    const repository = new SupabaseSaleRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
     await repository.createCustomer({
       name: name.trim(),
       email: email || null,
@@ -49,7 +51,8 @@ export async function updateCustomerAction(prevState: unknown, formData: FormDat
   if (!phone?.trim()) return { error: 'El número de teléfono es obligatorio.' };
 
   try {
-    const repository = new SupabaseSaleRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
     await repository.updateCustomer(id, {
       name: name.trim(),
       email: email || null,

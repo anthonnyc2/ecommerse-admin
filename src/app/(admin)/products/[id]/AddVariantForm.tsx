@@ -5,7 +5,7 @@ import { addVariantAction } from "./actions";
 import ColorSelect from "@/components/ColorSelect";
 import SizeSelect from "@/components/SizeSelect";
 import { formatSKU, generateProductCode } from "@/lib/sku";
-import { ProductWithDetails } from "@/core/domain/entities/Product";
+import { ProductWithDetails, Color } from "@/core/domain/entities/Product";
 
 interface AddVariantFormProps {
   productId: string;
@@ -20,6 +20,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
   );
   const [sku, setSku] = useState("");
   const [color, setColor] = useState("");
+  const [colorId, setColorId] = useState("");
   const [size, setSize] = useState("");
   const [costs, setCosts] = useState({
     eur: 0,
@@ -56,8 +57,11 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
     setSku(formatSKU(product.category || "", productCode, color, newSize));
   };
 
-  const updateColor = (newColor: string) => {
+  const updateColor = (clr: Color | null) => {
+    const newColor = clr?.name.toUpperCase() || "";
+    const newId = clr?.id || "";
     setColor(newColor);
+    setColorId(newId);
     setSku(formatSKU(product.category || "", productCode, newColor, size));
   };
 
@@ -175,8 +179,9 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
           <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
             Color
           </label>
-          <ColorSelect value={color} onChange={(val) => updateColor(val || "")} required />
+          <ColorSelect value={colorId || color} onSelect={updateColor} required />
           <input type="hidden" name="color" value={color} />
+          <input type="hidden" name="colorId" value={colorId} />
         </div>
       </div>
 

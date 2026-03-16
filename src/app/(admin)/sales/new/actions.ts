@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { RegisterSale } from "@/core/use-cases/RegisterSale";
@@ -20,7 +21,8 @@ export async function fastCreateCustomerAction(
   if (!phone?.trim()) return { error: "El teléfono es obligatorio." };
 
   try {
-    const repository = new SupabaseSaleRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
     const customer = await repository.createCustomer({
       name: name.trim(),
       phone: phone.trim(),
@@ -88,8 +90,9 @@ export async function processSaleAction(
       throw new Error('El descuento no puede superar el subtotal de los productos.');
     }
 
-    const repository = new SupabaseSaleRepository();
-    const inventoryRepo = new SupabaseInventoryRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
+    const inventoryRepo = new SupabaseInventoryRepository(supabase);
     const useCase = new RegisterSale(repository, inventoryRepo);
 
     await useCase.execute(

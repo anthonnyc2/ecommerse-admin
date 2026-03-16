@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 import CustomersClient from "./CustomersClient";
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
 };
 
 export default async function CustomersPage() {
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
   const customers = await repository.getAllCustomers().catch(() => []);
 
   return (

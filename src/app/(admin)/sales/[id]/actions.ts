@@ -1,12 +1,14 @@
 'use server';
 
+import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { CancelSale } from '@/core/use-cases/CancelSale';
 import { revalidatePath } from 'next/cache';
 
 export async function cancelSaleAction(saleId: string) {
   try {
-    const repository = new SupabaseSaleRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
     const useCase = new CancelSale(repository);
 
     await useCase.execute(saleId);

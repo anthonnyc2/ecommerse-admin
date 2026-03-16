@@ -1,4 +1,4 @@
-import { createClient } from "./server";
+import { type SupabaseClient } from "@supabase/supabase-js";
 import { IInventoryRepository } from "@/core/domain/repositories/IInventoryRepository";
 import {
   Inventory,
@@ -8,8 +8,10 @@ import {
 import { DbInventoryWithRelations, DbMovement } from "./types";
 
 export class SupabaseInventoryRepository implements IInventoryRepository {
+  constructor(private supabase: SupabaseClient) {}
+
   async getStockByVariant(variantId: string): Promise<Inventory | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("inventory")
       .select("*")
@@ -38,7 +40,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       productData: { name: string } | null;
     })[]
   > {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("inventory")
       .select(
@@ -97,7 +99,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     type: MovementType,
     referenceId?: string,
   ): Promise<Inventory> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     // Obtenemos el stock actual
     const currentStockQuery = await supabase
@@ -148,7 +150,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
   }
 
   async getMovementsByVariant(variantId: string): Promise<InventoryMovement[]> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
     const { data, error } = await supabase
       .from("inventory_movements")
       .select("*")
@@ -170,7 +172,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
   async getVariantDetail(
     variantId: string,
   ): Promise<import("@/core/domain/entities/Inventory").VariantDetail | null> {
-    const supabase = await createClient();
+    const supabase = this.supabase;
 
     // 1. Get Stock, Variant and Product info in one go
     const { data, error } = await supabase

@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date";
@@ -23,7 +24,8 @@ export default async function SalesPage({
   const resolvedSearch = await searchParams;
   const statusFilter = resolvedSearch.status || "";
 
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
   const allSales = await repository.getAllSales().catch(() => []);
 
   // Apply status filter client-side to avoid adding a parameter to the repository

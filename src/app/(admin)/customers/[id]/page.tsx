@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { notFound } from 'next/navigation';
 import CustomerForm from '../CustomerForm';
@@ -10,7 +11,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
   const customer = await repository.getCustomerById(id).catch(() => null);
 
   return {
@@ -24,7 +26,8 @@ export default async function EditCustomerPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = await params;
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
   const customer = await repository.getCustomerById(resolvedParams.id).catch(() => null);
 
   if (!customer) notFound();

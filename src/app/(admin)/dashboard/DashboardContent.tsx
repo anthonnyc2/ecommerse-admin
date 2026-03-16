@@ -1,6 +1,7 @@
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { SupabaseExpenseRepository } from '@/infrastructure/supabase/SupabaseExpenseRepository';
+import { createClient } from '@/infrastructure/supabase/server';
 import { formatDate } from '@/lib/utils/date';
 
 export default async function DashboardContent({
@@ -23,9 +24,10 @@ export default async function DashboardContent({
   const end = searchParams.end || defaultEnd;
 
    // Inicializamos repositorios
-  const saleRepo = new SupabaseSaleRepository();
-  const productRepo = new SupabaseProductRepository();
-  const expenseRepo = new SupabaseExpenseRepository();
+  const supabase = await createClient();
+  const saleRepo = new SupabaseSaleRepository(supabase);
+  const productRepo = new SupabaseProductRepository(supabase);
+  const expenseRepo = new SupabaseExpenseRepository(supabase);
   
   // Obtenemos datos para el dashboard con filtros
   const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);

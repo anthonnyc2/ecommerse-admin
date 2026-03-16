@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from '@/infrastructure/supabase/server';
 import { UpdateStock } from '@/core/use-cases/UpdateStock';
 import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
 import { revalidatePath } from 'next/cache';
@@ -12,7 +13,8 @@ export async function restockAction(prevState: unknown, formData: FormData) {
     if (!variantId) throw new Error('Debes seleccionar una variante.');
     if (isNaN(quantity) || quantity <= 0) throw new Error('La cantidad debe ser un número mayor a 0.');
 
-    const repository = new SupabaseInventoryRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseInventoryRepository(supabase);
     const useCase = new UpdateStock(repository);
 
     await useCase.execute(variantId, quantity, 'RESTOCK');
@@ -34,7 +36,8 @@ export async function inventoryAdjustmentAction(prevState: unknown, formData: Fo
     if (!variantId) throw new Error('ID de variante falta.');
     if (isNaN(quantity) || quantity === 0) throw new Error('La cantidad debe ser un número distinto de 0.');
 
-    const repository = new SupabaseInventoryRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseInventoryRepository(supabase);
     const useCase = new UpdateStock(repository);
 
     await useCase.execute(variantId, quantity, type);

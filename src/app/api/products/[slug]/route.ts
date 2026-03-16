@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { GetPublicProductBySlug } from "@/core/use-cases/GetPublicProductBySlug";
 
@@ -6,7 +7,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { slug } = await params;
 
-    const repository = new SupabaseProductRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseProductRepository(supabase);
     const useCase = new GetPublicProductBySlug(repository);
     const product = await useCase.execute(slug);
 

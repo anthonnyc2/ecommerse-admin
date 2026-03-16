@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from '@/infrastructure/supabase/server';
 import { UpdateProduct } from '@/core/use-cases/UpdateProduct';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { revalidatePath } from 'next/cache';
@@ -11,6 +12,7 @@ export async function updateProductAction(prevState: unknown, formData: FormData
     const name = formData.get('name') as string;
     const description = formData.get('description') as string;
     const category = formData.get('category') as string;
+    const categoryId = formData.get('categoryId') as string;
     const brand = formData.get('brand') as string;
     const active = formData.get('active') === 'true';
 
@@ -20,20 +22,22 @@ export async function updateProductAction(prevState: unknown, formData: FormData
 
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 
-    const repository = new SupabaseProductRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseProductRepository(supabase);
     const useCase = new UpdateProduct(repository);
 
-    await useCase.execute(id, { name, slug, description: description || null, category: category || null, brand: brand || null, active });
+    await useCase.execute(id, { name, slug, description: description || null, category: category || null, categoryId: categoryId || null, brand: brand || null, active });
 
     // 2. Sync Images
     const imagesJson = formData.get('images_json') as string;
     if (imagesJson) {
       const images = JSON.parse(imagesJson);
       // Map to expected format (removing id/createdAt if present from existing images)
-      const imagesToSync = images.map((img: { url: string; position: number; color: string | null }) => ({
+      const imagesToSync = images.map((img: { url: string; position: number; color: string | null; colorId: string | null }) => ({
         url: img.url,
         position: img.position,
-        color: img.color
+        color: img.color,
+        colorId: img.colorId
       }));
       await repository.syncProductImages(id, imagesToSync);
     }
@@ -54,6 +58,7 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
     const priceStr = formData.get('price') as string;
     const compareAtPriceStr = formData.get('compareAtPrice') as string;
     const color = formData.get('color') as string;
+    const colorId = formData.get('colorId') as string;
     const size = formData.get('size') as string;
     const costEur = Number(formData.get('costEur') || 0);
     const shippingEur = Number(formData.get('shippingEur') || 0);
@@ -71,12 +76,14 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
       throw new Error('El precio original debe ser mayor al precio actual');
     }
 
-    const repository = new SupabaseProductRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseProductRepository(supabase);
     await repository.updateVariant(variantId, {
       sku,
       price,
       compareAtPrice,
       color: color || null,
+      colorId: colorId || null,
       size: size || null,
       costEur,
       shippingEur,
@@ -99,6 +106,7 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
     const priceStr = formData.get('price') as string;
     const compareAtPriceStr = formData.get('compareAtPrice') as string;
     const color = formData.get('color') as string;
+    const colorId = formData.get('colorId') as string;
     const size = formData.get('size') as string;
     const costEur = Number(formData.get('costEur') || 0);
     const shippingEur = Number(formData.get('shippingEur') || 0);
@@ -116,13 +124,15 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
       throw new Error('El precio original debe ser mayor al precio actual');
     }
 
-    const repository = new SupabaseProductRepository();
+    const supabase = await createClient();
+    const repository = new SupabaseProductRepository(supabase);
     await repository.createProductVariants([{
       productId,
       sku,
       price,
       compareAtPrice,
       color: color || null,
+      colorId: colorId || null,
       size: size || null,
       costEur,
       shippingEur,

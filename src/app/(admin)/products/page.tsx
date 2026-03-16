@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import Link from "next/link";
 import ProductsClient from "./ProductsClient";
@@ -11,8 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const repository = new SupabaseProductRepository();
-  const inventoryRepo = new SupabaseInventoryRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseProductRepository(supabase);
+  const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
   const [products, stock] = await Promise.all([
     repository.getAllProducts().catch(() => []),

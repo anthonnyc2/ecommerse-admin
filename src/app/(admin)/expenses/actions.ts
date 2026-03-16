@@ -8,7 +8,8 @@ import { UpdateExpense } from "@/core/use-cases/UpdateExpense";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 
 export async function createExpenseAction(formData: FormData) {
-  const repository = new SupabaseExpenseRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseExpenseRepository(supabase);
   const useCase = new RegisterExpense(repository);
   
   const description = formData.get("description") as string;
@@ -38,7 +39,8 @@ export async function createExpenseAction(formData: FormData) {
 }
 
 export async function updateExpenseAction(id: string, formData: FormData) {
-  const repository = new SupabaseExpenseRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseExpenseRepository(supabase);
   const useCase = new UpdateExpense(repository);
   
   const description = formData.get("description") as string;

@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import InventoryClient from "./InventoryClient";
@@ -10,8 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default async function InventoryPage() {
-  const inventoryRepo = new SupabaseInventoryRepository();
-  const productRepo = new SupabaseProductRepository();
+  const supabase = await createClient();
+  const inventoryRepo = new SupabaseInventoryRepository(supabase);
+  const productRepo = new SupabaseProductRepository(supabase);
 
   const [stockItems, allProducts] = await Promise.all([
     inventoryRepo.getAllStock().catch(() => []),

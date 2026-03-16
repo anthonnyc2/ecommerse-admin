@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { notFound } from "next/navigation";
 import CustomerDetailClient from "./CustomerDetailClient";
@@ -9,7 +10,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
   const customer = await repository.getCustomerById(id).catch(() => null);
 
   return {
@@ -27,7 +29,8 @@ export const dynamic = "force-dynamic";
 
 export default async function CustomerDetailPage({ params }: Props) {
   const { id } = await params;
-  const repository = new SupabaseSaleRepository();
+  const supabase = await createClient();
+  const repository = new SupabaseSaleRepository(supabase);
 
   const [customer, sales] = await Promise.all([
     repository.getCustomerById(id),
