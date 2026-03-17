@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -8,6 +8,7 @@ import {
   CheckIcon,
   XMarkIcon,
   ArchiveBoxIcon,
+  ArrowUpTrayIcon,
 } from "@heroicons/react/20/solid";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -17,7 +18,61 @@ import {
   createPurchaseOrderAction,
   receivePurchaseOrderAction,
   cancelPurchaseOrderAction,
+  importCsvAction,
+  CsvImportRow,
 } from "./actions";
+
+// ─── CSV helpers ────────────────────────────────────────────────────────────────
+const CSV_COLUMNS = ["product_name", "category", "brand", "color", "size", "sku", "price", "compare_at_price", "cost_eur", "quantity"] as const;
+const CSV_TEMPLATE = CSV_COLUMNS.join(",") + "\nConjunto Deportivo,Conjuntos,Nike,NEGRO,M,,150.00,,20.00,10\nVestido Floral,Vestidos,,ROSA,S,,380.00,420.00,35.00,5";
+
+function parseCsv(text: string): { rows: CsvImportRow[]; errors: string[] } {
+  const lines = text.trim().split("\n").filter(Boolean);
+  if (lines.length < 2) return { rows: [], errors: ["El CSV debe tener al menos una fila de datos."] };
+
+  const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  const errors: string[] = [];
+  const rows: CsvImportRow[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = lines[i].split(",").map((v) => v.trim());
+    const get = (col: string) => values[header.indexOf(col)] ?? "";
+
+    const productName = get("product_name");
+    const price = parseFloat(get("price"));
+    const costEur = parseFloat(get("cost_eur"));
+    const quantity = parseInt(get("quantity")) || 0;
+
+    if (!productName) { errors.push(`Fila ${i + 1}: falta product_name`); continue; }
+    if (isNaN(price)) { errors.push(`Fila ${i + 1}: price inválido`); continue; }
+    if (isNaN(costEur)) { errors.push(`Fila ${i + 1}: cost_eur inválido`); continue; }
+
+    rows.push({
+      productName,
+      category: get("category"),
+      brand: get("brand"),
+      color: get("color"),
+      size: get("size"),
+      sku: get("sku"),
+      price,
+      compareAtPrice: get("compare_at_price") ? parseFloat(get("compare_at_price")) : null,
+      costEur,
+      quantity,
+    });
+  }
+
+  return { rows, errors };
+}
+
+function downloadTemplate() {
+  const blob = new Blob([CSV_TEMPLATE], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "plantilla_importacion.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 // ─── ROI Bar ───────────────────────────────────────────────────────────────────
 function RoiBar({ percent }: { percent: number }) {
@@ -55,7 +110,7 @@ function OrderStatusBadge({ status }: { status: string }) {
   );
 }
 
-// ─── Order Item line in the "receive" modal ─────────────────────────────────────
+// ─── Interfaces ──────────────────────────────────────────────────────────────────
 interface ReceiveItem {
   itemId: string;
   variantLabel: string;
@@ -63,7 +118,6 @@ interface ReceiveItem {
   quantityReceived: number;
 }
 
-// ─── Cart item for new order ────────────────────────────────────────────────────
 interface OrderLine {
   variantId: string;
   label: string;
@@ -82,8 +136,9 @@ export default function CollectionDetailClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // New order modal state
+  // New order modal
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [orderLines, setOrderLines] = useState<OrderLine[]>([]);
   const [orderForm, setOrderForm] = useState({
@@ -94,32 +149,87 @@ export default function CollectionDetailClient({
     notes: "",
   });
 
-  // Receive modal state
+  // Receive modal
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [receiveItems, setReceiveItems] = useState<ReceiveItem[]>([]);
   const [receiveShipping, setReceiveShipping] = useState("");
 
-  // ── New Order Handlers ─────────────────────────────────────────────────────
+  // CSV Import modal (3 steps)
+  const [importStep, setImportStep] = useState<0 | 1 | 2 | 3>(0); // 0=closed
+  const [importConfig, setImportConfig] = useState({
+    supplier: "",
+    orderDate: new Date().toISOString().split("T")[0],
+    exchangeRate: "",
+    shippingEur: "",
+  });
+  const [csvText, setCsvText] = useState("");
+  const [parsedRows, setParsedRows] = useState<CsvImportRow[]>([]);
+  const [parseErrors, setParseErrors] = useState<string[]>([]);
+
+  const openImport = () => { setImportStep(1); };
+  const closeImport = () => { setImportStep(0); setCsvText(""); setParsedRows([]); setParseErrors([]); };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target?.result as string;
+      setCsvText(text);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleParseCsv = () => {
+    const { rows, errors } = parseCsv(csvText);
+    setParsedRows(rows);
+    setParseErrors(errors);
+    if (rows.length > 0) setImportStep(3);
+  };
+
+  const handleConfirmImport = () => {
+    const exchangeRate = parseFloat(importConfig.exchangeRate);
+    if (isNaN(exchangeRate) || exchangeRate <= 0) {
+      alert("La tasa de cambio es requerida.");
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await importCsvAction({
+        collectionId: collection.id,
+        supplier: importConfig.supplier,
+        orderDate: importConfig.orderDate,
+        exchangeRate,
+        shippingEur: importConfig.shippingEur ? parseFloat(importConfig.shippingEur) : null,
+        rows: parsedRows,
+      });
+
+      if (result?.success) {
+        closeImport();
+        router.refresh();
+      } else {
+        alert(result?.error || "Error al importar.");
+      }
+    });
+  };
+
+  // ── Order handlers ──────────────────────────────────────────────────────────
   const handleAddToOrder = (variant: Variant) => {
     setOrderLines((prev) => {
       if (prev.find((l) => l.variantId === variant.variantId)) return prev;
-      return [
-        ...prev,
-        {
-          variantId: variant.variantId,
-          label: `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
-          sku: variant.sku,
-          costEur: 0,
-          quantityOrdered: 1,
-        },
-      ];
+      return [...prev, {
+        variantId: variant.variantId,
+        label: `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
+        sku: variant.sku,
+        costEur: 0,
+        quantityOrdered: 1,
+      }];
     });
   };
 
   const updateLine = (variantId: string, field: "costEur" | "quantityOrdered", value: number) => {
-    setOrderLines((prev) =>
-      prev.map((l) => (l.variantId === variantId ? { ...l, [field]: value } : l))
-    );
+    setOrderLines((prev) => prev.map((l) => (l.variantId === variantId ? { ...l, [field]: value } : l)));
   };
 
   const removeLine = (variantId: string) => {
@@ -127,26 +237,14 @@ export default function CollectionDetailClient({
   };
 
   const handleSubmitOrder = () => {
-    if (orderLines.length === 0) {
-      alert("Debes agregar al menos un producto al pedido.");
-      return;
-    }
+    if (orderLines.length === 0) { alert("Debes agregar al menos un producto al pedido."); return; }
     const formData = new FormData();
     formData.set("supplier", orderForm.supplier);
     formData.set("orderDate", orderForm.orderDate);
     formData.set("exchangeRate", orderForm.exchangeRate);
     formData.set("shippingEur", orderForm.shippingEur);
     formData.set("notes", orderForm.notes);
-    formData.set(
-      "items",
-      JSON.stringify(
-        orderLines.map((l) => ({
-          variantId: l.variantId,
-          quantityOrdered: l.quantityOrdered,
-          costEur: l.costEur,
-        }))
-      )
-    );
+    formData.set("items", JSON.stringify(orderLines.map((l) => ({ variantId: l.variantId, quantityOrdered: l.quantityOrdered, costEur: l.costEur }))));
 
     startTransition(async () => {
       const result = await createPurchaseOrderAction(collection.id, formData);
@@ -161,24 +259,20 @@ export default function CollectionDetailClient({
     });
   };
 
-  // ── Receive Order Handlers ─────────────────────────────────────────────────
+  // ── Receive handlers ────────────────────────────────────────────────────────
   const openReceiveModal = (order: PurchaseOrderWithItems) => {
     setReceivingOrder(order);
     setReceiveShipping(order.shippingEur?.toString() ?? "");
-    setReceiveItems(
-      order.items.map((item) => ({
-        itemId: item.id,
-        variantLabel: `${item.productName ?? ""} ${item.variantColor ? `(${item.variantColor})` : ""} ${item.variantSize ? `[${item.variantSize}]` : ""}`.trim(),
-        quantityOrdered: item.quantityOrdered,
-        quantityReceived: item.quantityOrdered, // default: all received
-      }))
-    );
+    setReceiveItems(order.items.map((item) => ({
+      itemId: item.id,
+      variantLabel: `${item.productName ?? ""} ${item.variantColor ? `(${item.variantColor})` : ""} ${item.variantSize ? `[${item.variantSize}]` : ""}`.trim(),
+      quantityOrdered: item.quantityOrdered,
+      quantityReceived: item.quantityOrdered,
+    })));
   };
 
   const updateReceiveQty = (itemId: string, qty: number) => {
-    setReceiveItems((prev) =>
-      prev.map((ri) => (ri.itemId === itemId ? { ...ri, quantityReceived: qty } : ri))
-    );
+    setReceiveItems((prev) => prev.map((ri) => (ri.itemId === itemId ? { ...ri, quantityReceived: qty } : ri)));
   };
 
   const handleSubmitReceive = () => {
@@ -189,12 +283,8 @@ export default function CollectionDetailClient({
 
     startTransition(async () => {
       const result = await receivePurchaseOrderAction(receivingOrder.id, collection.id, formData);
-      if (result?.success) {
-        setReceivingOrder(null);
-        router.refresh();
-      } else {
-        alert(result?.error || "Error al recibir el pedido.");
-      }
+      if (result?.success) { setReceivingOrder(null); router.refresh(); }
+      else alert(result?.error || "Error al recibir el pedido.");
     });
   };
 
@@ -209,13 +299,7 @@ export default function CollectionDetailClient({
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <Breadcrumbs
-        items={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Colecciones", href: "/collections" },
-          { label: collection.name },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Colecciones", href: "/collections" }, { label: collection.name }]} />
 
       {/* Header */}
       <div className="bg-card border border-card-border rounded-2xl p-6 shadow-sm space-y-4">
@@ -236,14 +320,24 @@ export default function CollectionDetailClient({
             </div>
             {collection.season && <p className="text-sm text-muted ml-8">{collection.season}</p>}
           </div>
+
           {collection.status === "OPEN" && (
-            <button
-              onClick={() => setIsOrderModalOpen(true)}
-              className="shrink-0 inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
-            >
-              <PlusIcon className="h-5 w-5" />
-              Nuevo Pedido
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={openImport}
+                className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card px-4 py-2.5 text-sm font-black uppercase tracking-widest text-foreground shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all active:scale-95"
+              >
+                <ArrowUpTrayIcon className="h-4 w-4" />
+                Importar CSV
+              </button>
+              <button
+                onClick={() => setIsOrderModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+              >
+                <PlusIcon className="h-5 w-5" />
+                Nuevo Pedido
+              </button>
+            </div>
           )}
         </div>
 
@@ -251,33 +345,23 @@ export default function CollectionDetailClient({
         <div className="grid grid-cols-3 gap-4">
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">Invertido</p>
-            <p className="text-xl font-black text-foreground">
-              Bs. {collection.totalInvestedBs.toFixed(2)}
-            </p>
+            <p className="text-xl font-black text-foreground">Bs. {collection.totalInvestedBs.toFixed(2)}</p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">Recuperado</p>
-            <p className="text-xl font-black text-green-600 dark:text-green-400">
-              Bs. {collection.totalRecoveredBs.toFixed(2)}
-            </p>
+            <p className="text-xl font-black text-green-600 dark:text-green-400">Bs. {collection.totalRecoveredBs.toFixed(2)}</p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">ROI</p>
             <p className={`text-xl font-black ${
-              collection.roiPercent >= 100
-                ? "text-green-600 dark:text-green-400"
-                : collection.roiPercent >= 60
-                ? "text-amber-600 dark:text-amber-400"
+              collection.roiPercent >= 100 ? "text-green-600 dark:text-green-400"
+                : collection.roiPercent >= 60 ? "text-amber-600 dark:text-amber-400"
                 : "text-red-600 dark:text-red-400"
-            }`}>
-              {collection.roiPercent.toFixed(1)}%
-            </p>
+            }`}>{collection.roiPercent.toFixed(1)}%</p>
           </div>
         </div>
         <RoiBar percent={collection.roiPercent} />
-        <p className="text-xs text-muted text-right">
-          Bs. {(collection.totalInvestedBs - collection.totalRecoveredBs).toFixed(2)} restante por recuperar
-        </p>
+        <p className="text-xs text-muted text-right">Bs. {(collection.totalInvestedBs - collection.totalRecoveredBs).toFixed(2)} restante por recuperar</p>
       </div>
 
       {/* Purchase Orders List */}
@@ -293,12 +377,15 @@ export default function CollectionDetailClient({
             <ArchiveBoxIcon className="mx-auto h-10 w-10 text-muted opacity-30 mb-3" />
             <p className="text-sm text-muted">No hay pedidos en esta colección.</p>
             {collection.status === "OPEN" && (
-              <button
-                onClick={() => setIsOrderModalOpen(true)}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity"
-              >
-                Crear el primer pedido →
-              </button>
+              <div className="mt-4 flex items-center justify-center gap-4">
+                <button onClick={() => setIsOrderModalOpen(true)} className="text-sm font-bold text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity">
+                  Crear el primer pedido →
+                </button>
+                <span className="text-muted">o</span>
+                <button onClick={openImport} className="text-sm font-bold text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity">
+                  Importar CSV →
+                </button>
+              </div>
             )}
           </div>
         ) : (
@@ -309,61 +396,40 @@ export default function CollectionDetailClient({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-2">
                       <OrderStatusBadge status={order.status} />
-                      <span className="text-sm font-bold text-foreground">
-                        {order.supplier ?? "Proveedor sin nombre"}
-                      </span>
+                      <span className="text-sm font-bold text-foreground">{order.supplier ?? "Proveedor sin nombre"}</span>
                       <span className="text-xs text-muted">{order.orderDate}</span>
                     </div>
-
-                    {/* Items summary */}
                     <div className="flex flex-wrap gap-2 mb-3">
                       {order.items.map((item) => (
-                        <span
-                          key={item.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-card-border px-2.5 py-1 text-[11px] font-bold text-foreground"
-                        >
+                        <span key={item.id} className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-card-border px-2.5 py-1 text-[11px] font-bold text-foreground">
                           {item.productName}
                           {item.variantColor && <span className="text-muted">({item.variantColor})</span>}
                           {item.variantSize && <span className="text-muted">[{item.variantSize}]</span>}
                           <span className="text-muted">×{item.quantityOrdered}</span>
                           {order.status !== "PENDING" && (
-                            <span className={`${item.quantityReceived < item.quantityOrdered ? "text-amber-600" : "text-green-600"}`}>
+                            <span className={item.quantityReceived < item.quantityOrdered ? "text-amber-600" : "text-green-600"}>
                               ✓{item.quantityReceived}
                             </span>
                           )}
                         </span>
                       ))}
                     </div>
-
                     <div className="flex flex-wrap gap-4 text-xs text-muted">
                       <span>Tasa: {order.exchangeRate}</span>
-                      {order.shippingEur != null && (
-                        <span>Envío: €{order.shippingEur.toFixed(2)}</span>
-                      )}
-                      {order.receivedDate && (
-                        <span>Recibido: {order.receivedDate}</span>
-                      )}
+                      {order.shippingEur != null && <span>Envío: €{order.shippingEur.toFixed(2)}</span>}
+                      {order.receivedDate && <span>Recibido: {order.receivedDate}</span>}
                     </div>
                   </div>
-
-                  {/* Actions */}
                   <div className="flex items-center gap-2 shrink-0">
                     {order.status === "PENDING" && (
                       <>
-                        <button
-                          onClick={() => openReceiveModal(order)}
-                          disabled={isPending}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/50 text-green-700 dark:text-green-400 text-[11px] font-black uppercase tracking-widest hover:bg-green-100 dark:hover:bg-green-950/50 transition-all"
-                        >
+                        <button onClick={() => openReceiveModal(order)} disabled={isPending}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/50 text-green-700 dark:text-green-400 text-[11px] font-black uppercase tracking-widest hover:bg-green-100 transition-all">
                           <CheckIcon className="h-4 w-4" />
                           Recibir
                         </button>
-                        <button
-                          onClick={() => handleCancelOrder(order.id)}
-                          disabled={isPending}
-                          className="p-2 rounded-xl border border-card-border text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
-                          title="Cancelar pedido"
-                        >
+                        <button onClick={() => handleCancelOrder(order.id)} disabled={isPending}
+                          className="p-2 rounded-xl border border-card-border text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all" title="Cancelar pedido">
                           <XMarkIcon className="h-5 w-5" />
                         </button>
                       </>
@@ -387,77 +453,37 @@ export default function CollectionDetailClient({
                 <div className="w-10 h-10 bg-neutral-100 dark:bg-neutral-800 rounded-xl flex items-center justify-center">
                   <ArchiveBoxIcon className="w-5 h-5 text-foreground" />
                 </div>
-                <h3 className="text-xl font-black tracking-tight text-foreground uppercase">
-                  Nuevo Pedido de Compra
-                </h3>
+                <h3 className="text-xl font-black tracking-tight text-foreground uppercase">Nuevo Pedido de Compra</h3>
               </div>
               <button onClick={() => { setIsOrderModalOpen(false); setOrderLines([]); }} className="text-muted hover:text-foreground transition-colors">
                 <XMarkIcon className="h-6 w-6" />
               </button>
             </div>
-
             <div className="space-y-5">
-              {/* Order metadata */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Proveedor</label>
-                  <input
-                    type="text"
-                    value={orderForm.supplier}
-                    onChange={(e) => setOrderForm((f) => ({ ...f, supplier: e.target.value }))}
-                    placeholder="Ej: AliExpress, Proveedor Turquía..."
-                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                  />
+                  <input type="text" value={orderForm.supplier} onChange={(e) => setOrderForm((f) => ({ ...f, supplier: e.target.value }))} placeholder="Ej: AliExpress..." className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Fecha de Pedido *</label>
-                  <input
-                    type="date"
-                    required
-                    value={orderForm.orderDate}
-                    onChange={(e) => setOrderForm((f) => ({ ...f, orderDate: e.target.value }))}
-                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                  />
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Fecha *</label>
+                  <input type="date" required value={orderForm.orderDate} onChange={(e) => setOrderForm((f) => ({ ...f, orderDate: e.target.value }))} className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Tasa de Cambio (EUR→Bs.) *</label>
-                  <input
-                    type="number"
-                    required
-                    step="0.01"
-                    min="0"
-                    value={orderForm.exchangeRate}
-                    onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))}
-                    placeholder="Ej: 42.50"
-                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                  />
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Tasa EUR→Bs. *</label>
+                  <input type="number" required step="0.01" min="0" value={orderForm.exchangeRate} onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))} placeholder="42.50" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Envío Estimado (EUR) <span className="normal-case text-muted font-normal">— opcional</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={orderForm.shippingEur}
-                    onChange={(e) => setOrderForm((f) => ({ ...f, shippingEur: e.target.value }))}
-                    placeholder="0.00"
-                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                  />
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Envío estimado (EUR)</label>
+                  <input type="number" step="0.01" min="0" value={orderForm.shippingEur} onChange={(e) => setOrderForm((f) => ({ ...f, shippingEur: e.target.value }))} placeholder="0.00" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                 </div>
               </div>
-
-              {/* Product search */}
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Buscar y Agregar Productos</label>
                 <ProductSearch variants={allVariants} onSelect={handleAddToOrder} />
               </div>
-
-              {/* Order lines table */}
               {orderLines.length > 0 && (
                 <div className="border border-card-border rounded-xl overflow-hidden">
                   <table className="w-full text-sm">
@@ -472,69 +498,23 @@ export default function CollectionDetailClient({
                     <tbody className="divide-y divide-card-border/50">
                       {orderLines.map((line) => (
                         <tr key={line.variantId}>
-                          <td className="py-2.5 px-4">
-                            <div className="font-bold text-foreground text-xs">{line.label}</div>
-                            <div className="font-mono text-[10px] text-muted opacity-50">{line.sku}</div>
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <input
-                              type="number"
-                              min="1"
-                              value={line.quantityOrdered}
-                              onChange={(e) => updateLine(line.variantId, "quantityOrdered", parseInt(e.target.value) || 1)}
-                              className="w-full rounded-lg border border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-2 text-center text-sm font-bold text-foreground focus:ring-2 focus:ring-foreground"
-                            />
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={line.costEur || ""}
-                              onChange={(e) => updateLine(line.variantId, "costEur", parseFloat(e.target.value) || 0)}
-                              placeholder="0.00"
-                              className="w-full rounded-lg border border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-2 text-center text-sm font-bold text-foreground focus:ring-2 focus:ring-foreground"
-                            />
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <button onClick={() => removeLine(line.variantId)} className="text-red-500 hover:text-red-700 p-1 transition-colors">
-                              <XMarkIcon className="h-4 w-4" />
-                            </button>
-                          </td>
+                          <td className="py-2.5 px-4"><div className="font-bold text-foreground text-xs">{line.label}</div><div className="font-mono text-[10px] text-muted opacity-50">{line.sku}</div></td>
+                          <td className="py-2.5 px-4"><input type="number" min="1" value={line.quantityOrdered} onChange={(e) => updateLine(line.variantId, "quantityOrdered", parseInt(e.target.value) || 1)} className="w-full rounded-lg border border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-2 text-center text-sm font-bold focus:ring-2 focus:ring-foreground" /></td>
+                          <td className="py-2.5 px-4"><input type="number" min="0" step="0.01" value={line.costEur || ""} onChange={(e) => updateLine(line.variantId, "costEur", parseFloat(e.target.value) || 0)} placeholder="0.00" className="w-full rounded-lg border border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-2 text-center text-sm font-bold focus:ring-2 focus:ring-foreground" /></td>
+                          <td className="py-2.5 px-4"><button onClick={() => removeLine(line.variantId)} className="text-red-500 hover:text-red-700 p-1"><XMarkIcon className="h-4 w-4" /></button></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               )}
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Notas (Opcional)</label>
-                <textarea
-                  rows={2}
-                  value={orderForm.notes}
-                  onChange={(e) => setOrderForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Comentarios del pedido..."
-                  className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
+                <textarea rows={2} value={orderForm.notes} onChange={(e) => setOrderForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Comentarios..." className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
               </div>
-
               <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => { setIsOrderModalOpen(false); setOrderLines([]); }}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSubmitOrder}
-                  disabled={isPending || orderLines.length === 0}
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95"
-                >
-                  {isPending ? "Guardando..." : "Registrar Pedido"}
-                </button>
+                <button type="button" onClick={() => { setIsOrderModalOpen(false); setOrderLines([]); }} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>
+                <button type="button" onClick={handleSubmitOrder} disabled={isPending || orderLines.length === 0} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95">{isPending ? "Guardando..." : "Registrar Pedido"}</button>
               </div>
             </div>
           </div>
@@ -554,70 +534,187 @@ export default function CollectionDetailClient({
                 </div>
                 <h3 className="text-xl font-black tracking-tight text-foreground uppercase">Confirmar Recepción</h3>
               </div>
-              <button onClick={() => setReceivingOrder(null)} className="text-muted hover:text-foreground transition-colors">
-                <XMarkIcon className="h-6 w-6" />
-              </button>
+              <button onClick={() => setReceivingOrder(null)} className="text-muted hover:text-foreground transition-colors"><XMarkIcon className="h-6 w-6" /></button>
             </div>
-
-            <p className="text-xs text-muted mb-5">
-              Ingresa cuántas unidades <strong>llegaron realmente</strong> de cada ítem. El stock se actualizará automáticamente.
-            </p>
-
+            <p className="text-xs text-muted mb-5">Ingresa cuántas unidades <strong>llegaron realmente</strong> de cada ítem. El stock se actualizará automáticamente.</p>
             <div className="space-y-3 mb-5">
               {receiveItems.map((ri) => (
                 <div key={ri.itemId} className="flex items-center gap-4 p-3 rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900/50">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-foreground truncate">{ri.variantLabel}</p>
-                    <p className="text-xs text-muted">Pedido: {ri.quantityOrdered} uds.</p>
-                  </div>
+                  <div className="flex-1 min-w-0"><p className="text-sm font-bold text-foreground truncate">{ri.variantLabel}</p><p className="text-xs text-muted">Pedido: {ri.quantityOrdered} uds.</p></div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[10px] font-bold uppercase text-muted">Recibido:</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max={ri.quantityOrdered}
-                      value={ri.quantityReceived}
-                      onChange={(e) => updateReceiveQty(ri.itemId, parseInt(e.target.value) || 0)}
-                      className="w-16 rounded-lg border border-card-border bg-card py-1.5 px-2 text-center text-sm font-black text-foreground focus:ring-2 focus:ring-foreground"
-                    />
+                    <input type="number" min="0" max={ri.quantityOrdered} value={ri.quantityReceived} onChange={(e) => updateReceiveQty(ri.itemId, parseInt(e.target.value) || 0)} className="w-16 rounded-lg border border-card-border bg-card py-1.5 px-2 text-center text-sm font-black text-foreground focus:ring-2 focus:ring-foreground" />
                   </div>
                 </div>
               ))}
             </div>
-
             <div className="mb-6">
-              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                Costo de Envío Real (EUR) *
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={receiveShipping}
-                onChange={(e) => setReceiveShipping(e.target.value)}
-                placeholder="0.00"
-                className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
-              />
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Costo de Envío Real (EUR) *</label>
+              <input type="number" step="0.01" min="0" value={receiveShipping} onChange={(e) => setReceiveShipping(e.target.value)} placeholder="0.00" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
               <p className="text-[10px] text-muted mt-1 ml-1">Se distribuirá proporcionalmente entre los productos.</p>
             </div>
-
             <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setReceivingOrder(null)}
-                className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmitReceive}
-                disabled={isPending}
-                className="flex-1 px-4 py-3 rounded-xl bg-green-600 dark:bg-green-500 text-white text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
-              >
-                {isPending ? "Procesando..." : "Confirmar Recepción"}
-              </button>
+              <button type="button" onClick={() => setReceivingOrder(null)} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>
+              <button type="button" onClick={handleSubmitReceive} disabled={isPending} className="flex-1 px-4 py-3 rounded-xl bg-green-600 dark:bg-green-500 text-white text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95">{isPending ? "Procesando..." : "Confirmar Recepción"}</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════
+          MODAL: IMPORTAR CSV (3 pasos)
+      ═══════════════════════════════════════════════ */}
+      {importStep > 0 && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-8 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300 overflow-y-auto">
+          <div className="bg-card w-full max-w-2xl rounded-3xl border border-card-border shadow-2xl p-8 animate-in slide-in-from-bottom-4 duration-300">
+
+            {/* Modal header */}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-neutral-100 dark:bg-neutral-800 rounded-xl flex items-center justify-center">
+                  <ArrowUpTrayIcon className="w-5 h-5 text-foreground" />
+                </div>
+                <h3 className="text-xl font-black tracking-tight text-foreground uppercase">Importar CSV</h3>
+              </div>
+              <button onClick={closeImport} className="text-muted hover:text-foreground transition-colors"><XMarkIcon className="h-6 w-6" /></button>
+            </div>
+
+            {/* Step indicators */}
+            <div className="flex items-center gap-2 mb-8">
+              {[1, 2, 3].map((s) => (
+                <div key={s} className="flex items-center">
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black border-2 transition-colors ${
+                    importStep >= s ? "bg-foreground border-foreground text-background" : "border-card-border text-muted"
+                  }`}>{s}</div>
+                  {s < 3 && <div className={`w-12 h-0.5 mx-1 transition-colors ${importStep > s ? "bg-foreground" : "bg-card-border"}`} />}
+                </div>
+              ))}
+              <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-muted">
+                {importStep === 1 ? "Configurar lote" : importStep === 2 ? "Subir CSV" : "Confirmar"}
+              </span>
+            </div>
+
+            {/* ── PASO 1: Configuración ─────────────────────── */}
+            {importStep === 1 && (
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Proveedor</label>
+                    <input type="text" value={importConfig.supplier} onChange={(e) => setImportConfig((c) => ({ ...c, supplier: e.target.value }))} placeholder="Ej: AliExpress..." className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Fecha del Pedido</label>
+                    <input type="date" value={importConfig.orderDate} onChange={(e) => setImportConfig((c) => ({ ...c, orderDate: e.target.value }))} className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Tasa EUR→Bs. *</label>
+                    <input type="number" step="0.01" min="0" value={importConfig.exchangeRate} onChange={(e) => setImportConfig((c) => ({ ...c, exchangeRate: e.target.value }))} placeholder="42.50" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
+                    <p className="text-[10px] text-muted mt-1 ml-1">Se aplicará a todas las filas del CSV.</p>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Envío Estimado (EUR)</label>
+                    <input type="number" step="0.01" min="0" value={importConfig.shippingEur} onChange={(e) => setImportConfig((c) => ({ ...c, shippingEur: e.target.value }))} placeholder="0.00" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
+                  </div>
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button onClick={closeImport} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>
+                  <button onClick={() => { if (!importConfig.exchangeRate) { alert("La tasa de cambio es requerida."); return; } setImportStep(2); }} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 transition-all active:scale-95">Siguiente →</button>
+                </div>
+              </div>
+            )}
+
+            {/* ── PASO 2: Subir CSV ─────────────────────────── */}
+            {importStep === 2 && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-muted">Sube un archivo <code className="bg-neutral-100 dark:bg-neutral-800 px-1 rounded">.csv</code> o pega el contenido directamente.</p>
+                  <button onClick={downloadTemplate} className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-foreground border border-card-border rounded-lg px-3 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">
+                    ↓ Descargar Plantilla
+                  </button>
+                </div>
+
+                {/* Dropzone */}
+                <div
+                  className="border-2 border-dashed border-card-border rounded-2xl p-8 text-center cursor-pointer hover:border-foreground transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <ArrowUpTrayIcon className="mx-auto h-8 w-8 text-muted opacity-40 mb-2" />
+                  <p className="text-sm text-muted font-medium">Haz click para seleccionar archivo</p>
+                  <p className="text-xs text-muted opacity-60 mt-1">Solo archivos .csv</p>
+                  <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleFileUpload} />
+                </div>
+
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-card-border" /></div>
+                  <div className="relative flex justify-center"><span className="bg-card px-3 text-xs text-muted font-bold">o pega el CSV aquí</span></div>
+                </div>
+
+                <textarea
+                  rows={6}
+                  value={csvText}
+                  onChange={(e) => setCsvText(e.target.value)}
+                  placeholder={`product_name,category,brand,color,size,sku,price,compare_at_price,cost_eur,quantity\nConjunto Deportivo,Conjuntos,Nike,NEGRO,M,,150.00,,20.00,10`}
+                  className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-xs font-mono text-foreground focus:ring-2 focus:ring-foreground transition-all"
+                />
+
+                {parseErrors.length > 0 && (
+                  <div className="rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 p-4 space-y-1">
+                    {parseErrors.map((e, i) => <p key={i} className="text-xs font-bold text-red-700 dark:text-red-400">{e}</p>)}
+                  </div>
+                )}
+
+                <div className="flex gap-3 pt-2">
+                  <button onClick={() => setImportStep(1)} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">← Atrás</button>
+                  <button onClick={handleParseCsv} disabled={!csvText.trim()} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95">Previsualizar →</button>
+                </div>
+              </div>
+            )}
+
+            {/* ── PASO 3: Preview + Confirmar ───────────────── */}
+            {importStep === 3 && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-foreground">{parsedRows.length} variante(s) listas para importar</p>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted">Tasa: {importConfig.exchangeRate} Bs./€</span>
+                </div>
+
+                <div className="border border-card-border rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-neutral-50 dark:bg-neutral-900/50 sticky top-0">
+                      <tr className="text-[10px] font-black uppercase tracking-widest text-muted divide-x divide-card-border/30">
+                        <th className="py-2.5 px-3 text-left">Producto</th>
+                        <th className="py-2.5 px-3 text-left">Color/Talla</th>
+                        <th className="py-2.5 px-3 text-right">Precio Bs.</th>
+                        <th className="py-2.5 px-3 text-right">Costo €</th>
+                        <th className="py-2.5 px-3 text-right">Costo Bs.*</th>
+                        <th className="py-2.5 px-3 text-center">Cant.</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-card-border/50">
+                      {parsedRows.map((row, i) => (
+                        <tr key={i} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/20">
+                          <td className="py-2 px-3 font-bold text-foreground">{row.productName}</td>
+                          <td className="py-2 px-3 text-muted">{[row.color, row.size].filter(Boolean).join(" / ")}</td>
+                          <td className="py-2 px-3 text-right font-bold text-foreground">{row.price.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right text-muted">{row.costEur.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right text-muted">{(row.costEur * parseFloat(importConfig.exchangeRate || "0")).toFixed(2)}</td>
+                          <td className="py-2 px-3 text-center font-black text-foreground">{row.quantity}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="text-[10px] text-muted">* Costo Bs. estimado (sin envío). El costo real se ajusta al marcar el pedido como recibido.</p>
+
+                <div className="flex gap-3 pt-2">
+                  <button onClick={() => setImportStep(2)} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">← Atrás</button>
+                  <button onClick={handleConfirmImport} disabled={isPending} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95">{isPending ? "Importando..." : "Confirmar Importación"}</button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
