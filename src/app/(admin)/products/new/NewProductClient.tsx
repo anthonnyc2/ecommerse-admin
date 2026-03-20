@@ -27,6 +27,7 @@ export default function NewProductClient() {
   }, []);
   const [category, setCategory] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [categoryCode, setCategoryCode] = useState("");
   const [variants, setVariants] = useState([
     {
       id: 1,
@@ -55,7 +56,7 @@ export default function NewProductClient() {
             "category" in updates
           ) {
             updated.sku = formatSKU(
-              category,
+              categoryCode || category.substring(0, 3).toUpperCase(),
               productCode,
               updated.color,
               updated.size,
@@ -95,12 +96,14 @@ export default function NewProductClient() {
   const handleCategoryChange = (cat: Category | null) => {
     const val = cat?.name || "";
     const id = cat?.id || "";
+    const code = cat?.code || val.substring(0, 3).toUpperCase();
     setCategory(val);
     setCategoryId(id);
+    setCategoryCode(code);
     setVariants((prev) =>
       prev.map((v) => ({
         ...v,
-        sku: formatSKU(val, productCode, v.color, v.size),
+        sku: formatSKU(code, productCode, v.color, v.size),
       })),
     );
   };

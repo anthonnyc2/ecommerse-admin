@@ -18,6 +18,7 @@ export interface Product {
   description: string | null;
   category: string | null;
   categoryId?: string | null;
+  categoryCode?: string | null;
   brand: string | null;
   active: boolean;
   createdAt?: string;

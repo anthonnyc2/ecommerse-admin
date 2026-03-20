@@ -1,4 +1,11 @@
-import { PRODUCT_SIZES } from "@/lib/catalog-constants";
+export const PRODUCT_SIZES = [
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+  "UNICA"
+];
 
 interface SizeSelectProps {
   name?: string;

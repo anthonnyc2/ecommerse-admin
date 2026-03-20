@@ -123,6 +123,7 @@ export interface DbVariantWithInventory extends DbVariant {
 export interface DbProductWithRelations extends DbProduct {
   product_variants: DbVariantWithInventory[];
   product_images: DbImage[];
+  categories?: { code: string | null } | null;
 }
 
 export interface DbVariantWithProduct extends DbVariant {

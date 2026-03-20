@@ -54,7 +54,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
   const updateSize = (newSize: string) => {
     setSize(newSize);
-    setSku(formatSKU(product.category || "", productCode, color, newSize));
+    setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, color, newSize));
   };
 
   const updateColor = (clr: Color | null) => {
@@ -62,13 +62,13 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
     const newId = clr?.id || "";
     setColor(newColor);
     setColorId(newId);
-    setSku(formatSKU(product.category || "", productCode, newColor, size));
+    setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, newColor, size));
   };
 
   // Initial SKU generation - we only run this once when the form is opened
   useEffect(() => {
-    if (!sku && product.category && isOpen) {
-      setSku(formatSKU(product.category, productCode, color, size));
+    if (!sku && (product.categoryCode || product.category) && isOpen) {
+      setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, color, size));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);

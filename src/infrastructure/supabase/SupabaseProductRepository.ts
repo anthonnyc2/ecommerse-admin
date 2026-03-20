@@ -106,6 +106,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .select(
         `
         *,
+        categories (code),
         product_variants (*, inventory(*)),
         product_images (*)
       `,
@@ -121,6 +122,7 @@ export class SupabaseProductRepository implements IProductRepository {
       description: item.description,
       category: item.category,
       categoryId: item.category_id,
+      categoryCode: item.categories?.code,
       brand: item.brand,
       active: item.active,
       createdAt: item.created_at,
@@ -146,6 +148,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .select(
         `
         *,
+        categories!inner (code),
         product_variants!inner (
           *,
           inventory!inner(*)
@@ -212,6 +215,7 @@ export class SupabaseProductRepository implements IProductRepository {
           description: item.description,
           category: item.category,
           categoryId: item.category_id,
+          categoryCode: item.categories?.code,
           brand: item.brand,
           active: item.active,
           createdAt: item.created_at,
@@ -251,6 +255,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .select(
         `
         *,
+        categories!inner (code),
         product_variants!inner (*, inventory!inner(*)),
         product_images (*)
       `,
@@ -274,6 +279,7 @@ export class SupabaseProductRepository implements IProductRepository {
       description: item.description,
       category: item.category,
       categoryId: item.category_id,
+      categoryCode: item.categories?.code,
       brand: item.brand,
       active: item.active,
       createdAt: item.created_at,
@@ -399,6 +405,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .select(
         `
         *,
+        categories (code),
         product_variants (*),
         product_images (*)
       `,
@@ -419,6 +426,8 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: typedData.slug,
       description: typedData.description,
       category: typedData.category,
+      categoryId: typedData.category_id,
+      categoryCode: typedData.categories?.code,
       brand: typedData.brand,
       active: typedData.active,
       createdAt: typedData.created_at,
@@ -435,6 +444,7 @@ export class SupabaseProductRepository implements IProductRepository {
       .select(
         `
         *,
+        categories (code),
         product_variants (*),
         product_images (*)
       `,
@@ -456,6 +466,7 @@ export class SupabaseProductRepository implements IProductRepository {
       description: typedData.description,
       category: typedData.category,
       categoryId: typedData.category_id,
+      categoryCode: typedData.categories?.code,
       brand: typedData.brand,
       active: typedData.active,
       createdAt: typedData.created_at,

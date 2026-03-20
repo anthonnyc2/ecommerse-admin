@@ -2,7 +2,7 @@
  * Utility functions for SKU generation
  */
 
-import { CATEGORY_CODES } from "./catalog-constants";
+
 
 /**
  * Generates a random 4-character product code (Alphanumeric uppercase)
@@ -20,12 +20,12 @@ export function generateProductCode(): string {
  * Formats a semantic SKU: [CAT][CODE]-[COLOR]-[SIZE]
  */
 export function formatSKU(
-  categoryName: string,
+  categoryCode: string,
   productCode: string,
   color: string,
   size: string
 ): string {
-  const cat = CATEGORY_CODES[categoryName] || categoryName.substring(0, 3).toUpperCase();
+  const cat = categoryCode.toUpperCase();
   const cleanColor = color.trim().toUpperCase().replace(/\s+/g, "");
   const cleanSize = size.trim().toUpperCase().replace(/\s+/g, "");
 
