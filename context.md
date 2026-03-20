@@ -20,15 +20,22 @@ El esquema en PostgreSQL incluye las tablas:
 - `products`, `product_variants`, `product_images` (Manejo del catálogo)
 - `inventory`, `inventory_movements` (Control de stock)
 - `customers`, `sales`, `sale_items` (Ventas e ingresos)
+- `expenses` (Gastos operativos / OPEX)
+- `collections`, `purchase_orders`, `purchase_order_items` (Gestión de inversión y pedidos)
+
+### Vistas Especiales
+- **`collection_roi`**: Calcula el total invertido vs total recuperado y el porcentaje de ROI por colección.
 
 ### Columnas Especiales
 - `sales.status`: `'COMPLETED'` (default) | `'CANCELLED'`
 - `sales.payment_status`: `'PAID'` | `'PARTIAL'` | `'PENDING'` (Manejo de ventas a crédito/abonos)
 - `customers.phone`: Campo **ÚNICO y OBLIGATORIO** para identificación de clientes.
 - `customers.note`: Campo de texto libre para notas internas de referencia
+- `purchase_orders.status`: `'PENDING'` | `'PARTIAL'` | `'RECEIVED'` | `'CANCELLED'`
 
 ### Triggers & Funciones Activos
 - **`process_sale_inventory`** (Trigger en `sale_items`): Al insertar un ítem de venta, descuenta el stock en `inventory` y registra un movimiento tipo `SALE` en `inventory_movements`.
+- **`receive_purchase_order_trigger`**: Al marcar un pedido como `RECEIVED`, incrementa el stock en `inventory`, calcula el `cost_price_bs` basado en la tasa de cambio y registra movimientos tipo `PURCHASE`.
 - **`cancel_sale_and_return_inventory(sale_uuid UUID)`** (Función RPC): Marca una venta como `CANCELLED`, devuelve el stock a `inventory` y registra movimientos tipo `RETURN` en `inventory_movements`.
 
 ## Módulos Implementados
@@ -38,34 +45,46 @@ El esquema en PostgreSQL incluye las tablas:
 
 ### 2. Dashboard (`/dashboard`)
 - Muestra métricas de **ventas COMPLETADAS** únicamente (ingresos, órdenes, productos, clientes).
+- **Filtros Temporales**: Permite filtrar métricas por rangos de fecha predefinidos o personalizados.
 - Lista de las últimas 5 ventas completadas.
 
 ### 3. Productos (`/products`)
 - Listado de productos con estado activo/inactivo.
 - **Crear** (`/products/new`): Formulario con nombre, categoría (select), precio, variantes dinámicas (talla, color, SKU, precio) e imágenes.
-- **Editar** (`/products/[id]`): Formulario pre-llenado con los datos del producto.
+- **Editar** (`/products/[id]`): Formulario para modificar datos generales y **añadir nuevas variantes** a productos existentes.
 
 ### 4. Inventario (`/inventory`)
 - Listado del stock por variante (solo productos **activos**).
-- Modal de **Restock**: Permite ingresar unidades adicionales a una variante.
+- **Detalle de Variante** (`/inventory/[id]`): Vista detallada con historial de movimientos y acciones específicas.
+- Modal de **Restock**: Permite ingresar unidades adicionales a una variante de forma manual.
 
 ### 5. Ventas & POS (`/sales`)
 - Listado con columna de **Estado** (badge verde/rojo) y **Tabs de filtro** (Todas / Completadas / Canceladas).
 - **Nueva Venta** (`/sales/new`): POS interactivo con selector de productos/variantes, carrito y asignación de cliente. Valida stock en frontend y backend.
 - **Recibo de Venta** (`/sales/[id]`): Vista detallada del recibo con datos del cliente e ítems.
   - **Historial de Pagos**: Muestra una lista de los abonos realizados a la venta.
-  - **Registrar Pago**: Formulario para abonar a una venta con saldo pendiente, permitiendo elegir monto y método de pago.
+  - **Registrar Pago**: Formulario para abonar a una venta con saldo pendiente.
   - Botón **"Cancelar Venta"**: Invoca la función RPC de Supabase, devuelve inventario y marca la venta como cancelada.
 
 ### 6. Clientes (`/customers`)
 - Listado con nombre, email, teléfono y nota interna.
 - **Crear** (`/customers/new`): Formulario con validación de teléfono obligatorio y único.
 - **Editar** (`/customers/[id]`): Formulario pre-llenado.
-- **Sin opción de eliminar** para preservar el historial de ventas.
 
-### 7. API de Catálogo
-- `GET /api/products`: Listado de productos activos para el catálogo web Astro.
+### 7. Gastos Operativos (`/expenses`)
+- Gestión de **OPEX**: Registro de gastos de Marketing, Insumos, Alquiler, Transporte, etc.
+- Permite crear, editar y eliminar registros de gastos con fecha, categoría y notas.
+
+### 8. Colecciones e Inversión (Lógica Implementada)
+- Gestión de pedidos a proveedores con manejo de **moneda extranjera (EUR)** y tasa de cambio.
+- Cálculo automático de costos en Bolívares al recibir mercancía.
+- Seguimiento de ROI por colección para medir rentabilidad real.
+
+### 9. API de Catálogo & Metadata
+- `GET /api/products`: Listado de productos activos para el catálogo web.
 - `GET /api/products/[slug]`: Detalle de un producto por slug.
+- `GET /api/products/filters`: Metadata de categorías, colores y tallas para filtros dinámicos.
+- `GET /api/categories` & `GET /api/colors`: Endpoints auxiliares para la gestión de productos.
 
 ## Reglas de Negocio Clave
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
@@ -73,4 +92,4 @@ El esquema en PostgreSQL incluye las tablas:
 - El stock jamás queda negativo: se valida en frontend (POS) y en backend (Use Case `RegisterSale`).
 - Las ventas a crédito se controlan mediante `amount_paid` y `payment_status`.
 - El teléfono del cliente es el identificador principal para prevenir duplicados.
-- La opción de eliminar clientes no está disponible en la UI para preservar integridad referencial.
+- Un pedido recibido (`RECEIVED`) es el que dispara la actualización masiva de costos e inventario de entrada.

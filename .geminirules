@@ -28,9 +28,10 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
 - **Code Clarity**: Write clean, readable code with expressive variable and function names. Prioritize readability and maintainability over overly clever or hyper-concise code.
 - **Meaningful Comments**: Always include block comments for complex functions, especially heavy logic in Use Cases or data mappings in Repositories. Explain the "why" and not just the "what".
 - **Error Handling**: Any external or DB flow must be wrapped in try/catch. Handle errors explicitly so that the web client receives a clear, understandable response (e.g., HTTP 500 with a useful message, or proper server-side logging).
+- **Context Maintenance**: Every time a new module is added or a functional change is made to the project, the `CONTEXT.md` file MUST be updated. This ensures the project's high-level documentation always reflects the current state of its features and architecture.
 
 ## 6. General Agentic Rules
-- **Context First**: If in doubt about the DB schema, refer to `context.md` or the `types.ts` file before making blind assumptions.
+- **Context First**: If in doubt about the DB schema, refer to `CONTEXT.md` or the `types.ts` file before making blind assumptions.
 - **Small Commits / Tool Calls**: Make changes step-by-step to avoid breaking existing functionality, especially when touching core Repositories.
 - **Code Formatting**: Strictly follow the rules in `.prettierrc`:
   - Use double quotes (`"`) for strings.
