@@ -36,25 +36,14 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
 
-  // Si no está auth y trata de ir al admin, llévalo al login
-  if (
-    !user &&
-    (path.startsWith("/dashboard") ||
-      path.startsWith("/products") ||
-      path.startsWith("/inventory") ||
-      path.startsWith("/sales"))
-  ) {
+  // Si no hay usuario y trata de ir a CUALQUIER ruta que no sea /login, redirigir al login
+  if (!user && path !== "/login") {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Si está auth y trata de ir al login o root, llévalo al dashboard
+  // Si está auth y trata de ir al login o a la raíz, llévalo al dashboard
   if (user && (path === "/login" || path === "/")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
-  // Si nadie está logueado y va a root, va a login
-  if (!user && path === "/") {
-    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   return response;
