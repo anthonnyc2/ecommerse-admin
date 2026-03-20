@@ -77,6 +77,9 @@ export default function CustomerForm({
                 name="name"
                 required
                 defaultValue={defaultValues?.name || ""}
+                onChange={(e) => {
+                  e.target.value = e.target.value.replace(/[^a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]/g, '');
+                }}
                 placeholder="Ej. María González"
                 className={inputClass}
               />

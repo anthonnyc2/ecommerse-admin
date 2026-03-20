@@ -50,11 +50,7 @@ export default function NewProductClient() {
         if (v.id === id) {
           const updated = { ...v, ...updates };
           // If any SKU-related field changed, re-format the SKU
-          if (
-            "color" in updates ||
-            "size" in updates ||
-            "category" in updates
-          ) {
+          if ("color" in updates || "size" in updates || "category" in updates) {
             updated.sku = formatSKU(
               categoryCode || category.substring(0, 3).toUpperCase(),
               productCode,
@@ -109,7 +105,7 @@ export default function NewProductClient() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-6 max-w-4xl mx-auto">
       <Breadcrumbs
         items={[
           { label: "Listado de Productos", href: "/products" },
@@ -274,6 +270,7 @@ export default function NewProductClient() {
                       SKU *
                     </label>
                     <input
+                      readOnly
                       type="text"
                       name="variant_sku"
                       value={variant.sku}
@@ -301,7 +298,12 @@ export default function NewProductClient() {
                     </label>
                     <ColorSelect
                       value={variant.colorId || variant.color}
-                      onSelect={(clr) => updateVariant(variant.id, { color: clr?.name.toUpperCase() || "", colorId: clr?.id || "" })}
+                      onSelect={(clr) =>
+                        updateVariant(variant.id, {
+                          color: clr?.name.toUpperCase() || "",
+                          colorId: clr?.id || "",
+                        })
+                      }
                       required
                     />
                     <input type="hidden" name="variant_color" value={variant.color} />
@@ -354,14 +356,14 @@ export default function NewProductClient() {
                         </svg>
                       </div>
                       <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
-                        Calculadora SHEIN (Euros)
+                        Calculadora Tasa de Cambio (Euros)
                       </h3>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
                       <div>
                         <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
-                          Costo SHEIN (€)
+                          Costo en proveedor(€)
                         </label>
                         <input
                           type="number"
