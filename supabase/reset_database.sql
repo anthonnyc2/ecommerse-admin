@@ -27,7 +27,29 @@ UPDATE public.inventory SET stock = 0;
 */
 
 -- ----------------------------------------------------------
--- OPCIÓN B: RESET TOTAL (Empezar desde Cero)
+-- OPCIÓN B: RESET MÓDULO DE COMPRAS (Colecciones, Pedidos y Stock)
+-- Borra solo las compras, recepciones y el historial de stock.
+-- No afecta ventas, clientes ni los productos base.
+-- ----------------------------------------------------------
+/*
+-- 1. Borrar historial de movimientos de inventario
+DELETE FROM public.inventory_movements;
+
+-- 2. Borrar detalle de compras (ítems de los pedidos)
+DELETE FROM public.purchase_order_items;
+
+-- 3. Borrar órdenes de compras
+DELETE FROM public.purchase_orders;
+
+-- 4. Borrar colecciones
+DELETE FROM public.collections;
+
+-- 5. Borrar los registros de stock actual
+DELETE FROM public.inventory;
+*/
+
+-- ----------------------------------------------------------
+-- OPCIÓN C: RESET TOTAL (Empezar desde Cero)
 -- Borra absolutamente todo el contenido de las tablas.
 -- ----------------------------------------------------------
 
@@ -43,19 +65,28 @@ DELETE FROM public.sales;
 -- 4. Movimientos de Inventario
 DELETE FROM public.inventory_movements;
 
--- 5. Stock Actual
+-- 5. Detalle de Compras (Items)
+DELETE FROM public.purchase_order_items;
+
+-- 6. Órdenes de Compra
+DELETE FROM public.purchase_orders;
+
+-- 7. Colecciones
+DELETE FROM public.collections;
+
+-- 8. Stock Actual
 DELETE FROM public.inventory;
 
--- 6. Imágenes de Productos
+-- 9. Imágenes de Productos
 DELETE FROM public.product_images;
 
--- 7. Variantes de Productos
+-- 10. Variantes de Productos
 DELETE FROM public.product_variants;
 
--- 8. Productos
+-- 11. Productos
 DELETE FROM public.products;
 
--- 9. Clientes
+-- 12. Clientes
 DELETE FROM public.customers;
 
 -- REINICIAR SECUENCIAS (Opcional, si usas IDs autoincrementales)

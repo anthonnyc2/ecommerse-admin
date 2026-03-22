@@ -3,6 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 import CustomersClient from "./CustomersClient";
+import CustomerCsvImportWrapper from "./CustomerCsvImportWrapper";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export default async function CustomersPage() {
             Gestiona tu cartera de clientes y su información de contacto.
           </p>
         </div>
-        <div className="mt-6 sm:mt-0">
+        <div className="mt-6 sm:mt-0 flex items-center justify-end gap-3">
+          <CustomerCsvImportWrapper />
           <Link
             href="/customers/new"
             className="inline-flex items-center justify-center rounded-2xl bg-black dark:bg-neutral-800 px-6 py-3 text-sm font-bold text-white shadow-xl hover:bg-neutral-800 transition-all hover:scale-[1.02] active:scale-[0.98]"

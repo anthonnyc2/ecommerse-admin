@@ -9,6 +9,7 @@ import {
   XMarkIcon,
   ArchiveBoxIcon,
   ArrowUpTrayIcon,
+  PencilSquareIcon,
 } from "@heroicons/react/20/solid";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -18,6 +19,7 @@ import {
   createPurchaseOrderAction,
   receivePurchaseOrderAction,
   cancelPurchaseOrderAction,
+  updatePurchaseOrderAction,
   importCsvAction,
   CsvImportRow,
 } from "./actions";
@@ -149,6 +151,9 @@ export default function CollectionDetailClient({
     notes: "",
   });
 
+  // Edit order
+  const [editingOrder, setEditingOrder] = useState<PurchaseOrderWithItems | null>(null);
+
   // Receive modal
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [receiveItems, setReceiveItems] = useState<ReceiveItem[]>([]);
@@ -236,8 +241,43 @@ export default function CollectionDetailClient({
     setOrderLines((prev) => prev.filter((l) => l.variantId !== variantId));
   };
 
+  const openEditOrder = (order: PurchaseOrderWithItems) => {
+    setEditingOrder(order);
+    setOrderForm({
+      supplier: order.supplier ?? "",
+      orderDate: order.orderDate,
+      exchangeRate: order.exchangeRate.toString(),
+      shippingEur: order.shippingEur?.toString() ?? "",
+      notes: order.notes ?? "",
+    });
+    setOrderLines(order.items.map(item => ({
+      variantId: item.variantId,
+      label: `${item.productName ?? ""} ${item.variantColor ? `(${item.variantColor})` : ""} ${item.variantSize ? `[${item.variantSize}]` : ""}`.trim(),
+      sku: item.variantSku ?? "",
+      costEur: item.costEur,
+      quantityOrdered: item.quantityOrdered,
+    })));
+    setIsOrderModalOpen(true);
+  };
+
   const handleSubmitOrder = () => {
-    if (orderLines.length === 0) { alert("Debes agregar al menos un producto al pedido."); return; }
+    if (orderLines.length === 0) { 
+      alert("Debes agregar al menos un producto al pedido."); 
+      return; 
+    }
+
+    const exRate = parseFloat(orderForm.exchangeRate);
+    if (isNaN(exRate) || exRate <= 0) {
+      alert("La tasa de cambio es obligatoria y debe ser mayor a 0.");
+      return;
+    }
+
+    const invalidLines = orderLines.filter(l => l.costEur <= 0);
+    if (invalidLines.length > 0) {
+      alert("Todos los productos deben tener un costo en euros mayor a 0.");
+      return;
+    }
+
     const formData = new FormData();
     formData.set("supplier", orderForm.supplier);
     formData.set("orderDate", orderForm.orderDate);
@@ -247,14 +287,18 @@ export default function CollectionDetailClient({
     formData.set("items", JSON.stringify(orderLines.map((l) => ({ variantId: l.variantId, quantityOrdered: l.quantityOrdered, costEur: l.costEur }))));
 
     startTransition(async () => {
-      const result = await createPurchaseOrderAction(collection.id, formData);
+      const result = editingOrder 
+        ? await updatePurchaseOrderAction(editingOrder.id, collection.id, formData)
+        : await createPurchaseOrderAction(collection.id, formData);
+
       if (result?.success) {
         setIsOrderModalOpen(false);
+        setEditingOrder(null);
         setOrderLines([]);
         setOrderForm({ supplier: "", orderDate: new Date().toISOString().split("T")[0], exchangeRate: "", shippingEur: "", notes: "" });
         router.refresh();
       } else {
-        alert(result?.error || "Error al crear el pedido.");
+        alert(result?.error || "Error al procesar el pedido.");
       }
     });
   };
@@ -331,7 +375,12 @@ export default function CollectionDetailClient({
                 Importar CSV
               </button>
               <button
-                onClick={() => setIsOrderModalOpen(true)}
+                onClick={() => {
+                  setEditingOrder(null);
+                  setOrderForm({ supplier: "", orderDate: new Date().toISOString().split("T")[0], exchangeRate: "", shippingEur: "", notes: "" });
+                  setOrderLines([]);
+                  setIsOrderModalOpen(true);
+                }}
                 className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
               >
                 <PlusIcon className="h-5 w-5" />
@@ -390,7 +439,14 @@ export default function CollectionDetailClient({
           </div>
         ) : (
           <div className="divide-y divide-card-border/50">
-            {collection.orders.map((order) => (
+            {collection.orders.map((order) => {
+              const subtotalEur = order.items.reduce((sum, item) => sum + (item.quantityOrdered * item.costEur), 0);
+              const totalEur = subtotalEur + (order.shippingEur || 0);
+              const totalInvertidoBs = order.status === "PENDING" || order.status === "CANCELLED"
+                ? totalEur * order.exchangeRate
+                : order.items.reduce((sum, item) => sum + (item.quantityReceived * item.costPriceBs), 0);
+
+              return (
               <div key={order.id} className="p-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
@@ -414,15 +470,22 @@ export default function CollectionDetailClient({
                         </span>
                       ))}
                     </div>
-                    <div className="flex flex-wrap gap-4 text-xs text-muted">
+                    <div className="flex flex-wrap gap-4 text-xs text-muted mt-2 border-t border-card-border/50 pt-2">
                       <span>Tasa: {order.exchangeRate}</span>
                       {order.shippingEur != null && <span>Envío: €{order.shippingEur.toFixed(2)}</span>}
+                      <span>Subtotal: €{subtotalEur.toFixed(2)}</span>
+                      <span className="font-bold text-foreground">Total: €{totalEur.toFixed(2)}</span>
+                      <span className="font-bold text-foreground">Total Invertido: Bs. {totalInvertidoBs.toFixed(2)}</span>
                       {order.receivedDate && <span>Recibido: {order.receivedDate}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {order.status === "PENDING" && (
                       <>
+                        <button onClick={() => openEditOrder(order)} disabled={isPending}
+                          className="p-2 rounded-xl border border-card-border text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all" title="Editar pedido">
+                          <PencilSquareIcon className="h-5 w-5" />
+                        </button>
                         <button onClick={() => openReceiveModal(order)} disabled={isPending}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/50 text-green-700 dark:text-green-400 text-[11px] font-black uppercase tracking-widest hover:bg-green-100 transition-all">
                           <CheckIcon className="h-4 w-4" />
@@ -437,7 +500,7 @@ export default function CollectionDetailClient({
                   </div>
                 </div>
               </div>
-            ))}
+            )})}
           </div>
         )}
       </div>
@@ -451,11 +514,13 @@ export default function CollectionDetailClient({
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-neutral-100 dark:bg-neutral-800 rounded-xl flex items-center justify-center">
-                  <ArchiveBoxIcon className="w-5 h-5 text-foreground" />
+                  {editingOrder ? <PencilSquareIcon className="w-5 h-5 text-foreground" /> : <ArchiveBoxIcon className="w-5 h-5 text-foreground" />}
                 </div>
-                <h3 className="text-xl font-black tracking-tight text-foreground uppercase">Nuevo Pedido de Compra</h3>
+                <h3 className="text-xl font-black tracking-tight text-foreground uppercase">
+                  {editingOrder ? "Editar Pedido" : "Nuevo Pedido de Compra"}
+                </h3>
               </div>
-              <button onClick={() => { setIsOrderModalOpen(false); setOrderLines([]); }} className="text-muted hover:text-foreground transition-colors">
+              <button onClick={() => { setIsOrderModalOpen(false); setEditingOrder(null); setOrderLines([]); }} className="text-muted hover:text-foreground transition-colors">
                 <XMarkIcon className="h-6 w-6" />
               </button>
             </div>
@@ -513,8 +578,10 @@ export default function CollectionDetailClient({
                 <textarea rows={2} value={orderForm.notes} onChange={(e) => setOrderForm((f) => ({ ...f, notes: e.target.value }))} placeholder="Comentarios..." className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
               </div>
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => { setIsOrderModalOpen(false); setOrderLines([]); }} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>
-                <button type="button" onClick={handleSubmitOrder} disabled={isPending || orderLines.length === 0} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95">{isPending ? "Guardando..." : "Registrar Pedido"}</button>
+                <button type="button" onClick={() => { setIsOrderModalOpen(false); setEditingOrder(null); setOrderLines([]); }} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>
+                <button type="button" onClick={handleSubmitOrder} disabled={isPending || orderLines.length === 0} className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95">
+                  {isPending ? "Procesando..." : editingOrder ? "Guardar Cambios" : "Registrar Pedido"}
+                </button>
               </div>
             </div>
           </div>

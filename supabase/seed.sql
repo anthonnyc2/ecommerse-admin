@@ -16,7 +16,7 @@ INSERT INTO public.categories (id, name, slug, code) VALUES
     ('A1000000-0000-0000-0000-000000000003', 'Conjuntos',  'conjuntos',  'CONJ'),
     ('A1000000-0000-0000-0000-000000000004', 'Pantalones', 'pantalones', 'PAN'),
     ('A1000000-0000-0000-0000-000000000005', 'Faldas',     'faldas',     'FAL')
-ON CONFLICT (name) DO NOTHING;
+ON CONFLICT (name) DO UPDATE SET id = EXCLUDED.id, slug = EXCLUDED.slug, code = EXCLUDED.code;
 
 
 -- 2. Colores
@@ -47,7 +47,7 @@ INSERT INTO public.colors (id, name, hex_code) VALUES
     ('B1000000-0000-0000-0000-000000000024', 'MENTA',    '#6EE7B7'),
     ('B1000000-0000-0000-0000-000000000025', 'LAVANDA',  '#DDD6FE'),
     ('B1000000-0000-0000-0000-000000000026', 'PRINT',    NULL)
-ON CONFLICT (name) DO NOTHING;
+ON CONFLICT (name) DO UPDATE SET id = EXCLUDED.id, hex_code = EXCLUDED.hex_code;
 
 
 -- 3. Productos de prueba (con category_id)
@@ -79,7 +79,7 @@ INSERT INTO public.product_variants (id, product_id, sku, price, compare_at_pric
         '21000000-0000-0000-0000-000000000001',
         '11000000-0000-0000-0000-000000000001',
         'CONJ-PREM-NEGRO-M',
-        150.00, 180.00, 20.00, 5.50, 42.50, 1083.75,
+        250.00, 350.00, 12.00, 5.50, 10, 175.00,
         'NEGRO', 'B1000000-0000-0000-0000-000000000001',
         'M'
     ),
@@ -87,7 +87,7 @@ INSERT INTO public.product_variants (id, product_id, sku, price, compare_at_pric
         '21000000-0000-0000-0000-000000000002',
         '11000000-0000-0000-0000-000000000001',
         'CONJ-PREM-AZUL-L',
-        150.00, NULL, 20.00, 5.50, 42.50, 1083.75,
+        250.00, NULL, 12.00, 5.50, 10, 175.00,
         'AZUL', 'B1000000-0000-0000-0000-000000000004',
         'L'
     ),
@@ -95,7 +95,7 @@ INSERT INTO public.product_variants (id, product_id, sku, price, compare_at_pric
         '21000000-0000-0000-0000-000000000003',
         '11000000-0000-0000-0000-000000000002',
         'VEST-GALA-ROJO-S',
-        450.00, 500.00, 50.00, 10.00, 42.50, 2550.00,
+        450.00, 500.00, 15.00, 10.00, 12, 300.00,
         'ROJO', 'B1000000-0000-0000-0000-000000000003',
         'S'
     )

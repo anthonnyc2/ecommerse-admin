@@ -36,4 +36,9 @@ export interface ICollectionRepository {
    * Cancela una orden PENDING. No afecta inventario.
    */
   cancelPurchaseOrder(orderId: string): Promise<boolean>;
+
+  /**
+   * Actualiza una orden PENDING y sus líneas.
+   */
+  updatePurchaseOrder(orderId: string, data: CreatePurchaseOrderInput): Promise<PurchaseOrderWithItems>;
 }

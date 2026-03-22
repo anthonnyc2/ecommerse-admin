@@ -5,6 +5,13 @@ import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRe
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+export type ParsedCustomer = {
+  name: string;
+  email: string | null;
+  phone: string;
+  note: string | null;
+};
+
 /** Creates a new customer from the submitted form data. */
 export async function createCustomerAction(prevState: unknown, formData: FormData) {
   const name = formData.get('name') as string;
@@ -67,3 +74,39 @@ export async function updateCustomerAction(prevState: unknown, formData: FormDat
   revalidatePath('/customers');
   redirect('/customers');
 }
+
+/** Bulk imports customers from an array of parsed CSV data */
+export async function importCustomersCsvAction(customers: ParsedCustomer[]) {
+  if (!customers || customers.length === 0) {
+    return { error: 'No se enviaron datos válidos para importar.' };
+  }
+
+  try {
+    const supabase = await createClient();
+    
+    // We do a bulk upsert ignoring duplicates via 'phone' constraint if possible, 
+    // or just insert. Supabase JS 'upsert' with 'onConflict' and 'ignoreDuplicates':
+    const { error } = await supabase
+      .from('customers')
+      .upsert(
+        customers.map(c => ({
+          name: c.name,
+          phone: c.phone,
+          email: c.email || null,
+          note: c.note || null
+        })),
+        { onConflict: 'phone', ignoreDuplicates: true }
+      );
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    revalidatePath('/customers');
+    return { success: true };
+  } catch (error: unknown) {
+    const err = error as Error;
+    return { error: err.message || 'Ocurrió un error al importar los clientes.' };
+  }
+}
+

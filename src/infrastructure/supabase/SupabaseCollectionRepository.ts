@@ -393,4 +393,53 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     if (error) throw new Error(error.message);
     return true;
   }
+
+  async updatePurchaseOrder(
+    orderId: string,
+    data: CreatePurchaseOrderInput
+  ): Promise<PurchaseOrderWithItems> {
+    // 1. Update the purchase order header
+    const { error: orderError } = await this.supabase
+      .from("purchase_orders")
+      .update({
+        supplier: data.supplier ?? null,
+        order_date: data.orderDate,
+        shipping_eur: data.shippingEur ?? null,
+        exchange_rate: data.exchangeRate,
+        notes: data.notes ?? null,
+      })
+      .eq("id", orderId)
+      .eq("status", "PENDING"); // Critical: Only update if still PENDING
+
+    if (orderError) throw new Error(orderError.message);
+
+    // 2. Delete existing items
+    const { error: deleteError } = await this.supabase
+      .from("purchase_order_items")
+      .delete()
+      .eq("purchase_order_id", orderId);
+
+    if (deleteError) throw new Error("Error al limpiar los items anteriores: " + deleteError.message);
+
+    // 3. Insert new items
+    const itemsToInsert = data.items.map((item) => ({
+      purchase_order_id: orderId,
+      variant_id: item.variantId,
+      quantity_ordered: item.quantityOrdered,
+      quantity_received: 0,
+      cost_eur: item.costEur,
+      cost_price_bs: 0,
+    }));
+
+    const { error: itemsError } = await this.supabase
+      .from("purchase_order_items")
+      .insert(itemsToInsert);
+
+    if (itemsError) throw new Error("Error al actualizar los productos del pedido: " + itemsError.message);
+
+    // 4. Return updated order
+    const result = await this.getPurchaseOrderById(orderId);
+    if (!result) throw new Error("Pedido actualizado pero no se pudo recuperar.");
+    return result;
+  }
 }
