@@ -5,9 +5,18 @@ import { revalidatePath } from "next/cache";
 import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { ProductVariant } from "@/core/domain/entities/Product";
+import { generateProductCode, formatSKU } from "@/lib/sku";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
   return new SupabaseCollectionRepository(supabase);
+}
+
+function stripAccents(str: string) {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function normalize(str: string) {
+  return stripAccents(str.toLowerCase()).trim();
 }
 
 export async function createPurchaseOrderAction(collectionId: string, formData: FormData) {
@@ -148,13 +157,13 @@ export async function importCsvAction(payload: CsvImportPayload) {
       productRepo.getAllColors(),
     ]);
 
-    const categoryMap = new Map(categories.map((c) => [c.name.toLowerCase(), c]));
-    const colorMap = new Map(colors.map((c) => [c.name.toLowerCase(), c]));
+    const categoryMap = new Map(categories.map((c) => [normalize(c.name), c]));
+    const colorMap = new Map(colors.map((c) => [normalize(c.name), c]));
 
     // 2. Group rows by product name (case-insensitive) to reuse products
     const productGroups = new Map<string, CsvImportRow[]>();
     for (const row of rows) {
-      const key = row.productName.trim().toLowerCase();
+      const key = normalize(row.productName);
       if (!productGroups.has(key)) productGroups.set(key, []);
       productGroups.get(key)!.push(row);
     }
@@ -162,7 +171,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
     // 3. Load existing products to avoid duplicates
     const existingProducts = await productRepo.getAllProducts();
     const existingProductMap = new Map(
-      existingProducts.map((p) => [p.name.trim().toLowerCase(), p])
+      existingProducts.map((p) => [normalize(p.name), p])
     );
 
     // 4. Create/find products and build variant list
@@ -170,9 +179,12 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
     for (const [productKey, productRows] of productGroups) {
       const firstRow = productRows[0];
-      const categoryEntry = categoryMap.get(firstRow.category.trim().toLowerCase());
-      const categoryName = categoryEntry?.name ?? firstRow.category;
+      const categoryEntry = categoryMap.get(normalize(firstRow.category));
+      const categoryName = categoryEntry?.name ?? stripAccents(firstRow.category).toUpperCase();
       const categoryId = categoryEntry?.id ?? null;
+      const catCode = categoryEntry?.code ?? stripAccents(categoryName).slice(0, 3).toUpperCase();
+      
+      const productCode = generateProductCode();
 
       let productId: string;
       if (existingProductMap.has(productKey)) {
@@ -201,21 +213,25 @@ export async function importCsvAction(payload: CsvImportPayload) {
         existingProductMap.set(productKey, { ...newProduct, variants: [], images: [] });
       }
 
-      // 5. Create variants for this product
+      // 5. Process variants for this product
       const existingVariants = existingProductMap.get(productKey)?.variants || [];
-      const newVariantsToCreate: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">[] = [];
-      const newVariantsQuantities: number[] = [];
+      
+      // We'll group rows that belong to the same variant (Color + Size)
+      const variantsToCreateMap = new Map<string, {
+        variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">;
+        rows: CsvImportRow[];
+      }>();
 
       for (const row of productRows) {
-        const colorEntry = colorMap.get(row.color.trim().toLowerCase());
-        const colorName = colorEntry?.name ?? row.color.trim().toUpperCase();
-        const colorId = colorEntry?.id ?? null;
+        const colorEntry = colorMap.get(normalize(row.color));
+        const colorName = colorEntry?.name ?? stripAccents(row.color.trim()).toUpperCase();
         const size = row.size?.trim() || null;
+        const variantKey = `${normalize(colorName)}|${normalize(size || "")}`;
 
-        // Try to find a match by Color and Size within the existing variants
+        // A. Try to find in DB
         const existing = existingVariants.find(v => 
-          (v.color?.trim().toLowerCase() === colorName.toLowerCase()) && 
-          ((v.size?.trim().toLowerCase() || null) === (size?.toLowerCase() || null))
+          (normalize(v.color || "") === normalize(colorName)) && 
+          ((normalize(v.size || "")) === normalize(size || ""))
         );
 
         if (existing) {
@@ -225,55 +241,53 @@ export async function importCsvAction(payload: CsvImportPayload) {
             costEur: row.costEur,
           });
         } else {
-          // No direct match, check if it was already added in this same batch creation to avoid internal dupes
-          const alreadyPendingIndex = newVariantsToCreate.findIndex(v => 
-            v.color?.toLowerCase() === colorName.toLowerCase() && 
-            (v.size?.toLowerCase() || null) === (size?.toLowerCase() || null)
-          );
+          // B. Not in DB, check if already in our creation batch
+          if (variantsToCreateMap.has(variantKey)) {
+            variantsToCreateMap.get(variantKey)!.rows.push(row);
+          } else {
+            // Use standard SKU formatting identical to manual registration
+            const sku =
+              row.sku.trim() ||
+              formatSKU(catCode, productCode, colorName, size || "");
 
-          if (alreadyPendingIndex !== -1) {
-            // This is a dupe *within* the CSV itself.
-            // We can't get the ID yet because it's not created, but we can't create it twice either.
-            // Simplified: if it's a dupe in the CSV, for now we let it create if SKU generation is different, 
-            // but the Date.now() in SKU is per-loop, so they might still be unique.
-            // Actually, we should probably group quantities if they are the same variant in the same CSV.
-            // But let's keep it focused on the "imported twice" bug first.
+            const costPriceBs = row.costEur * exchangeRate;
+
+            variantsToCreateMap.set(variantKey, {
+              variant: {
+                productId,
+                sku,
+                price: row.price,
+                compareAtPrice: row.compareAtPrice,
+                color: colorName,
+                colorId: colorEntry?.id ?? null,
+                size: size,
+                costEur: row.costEur,
+                shippingEur: 0,
+                exchangeRate,
+                costPriceBs,
+              },
+              rows: [row]
+            });
           }
-
-          const catCode = categoryEntry?.code ?? categoryName.slice(0, 3).toUpperCase();
-          const sku =
-            row.sku.trim() ||
-            [catCode, colorName.replace(/\s+/g, ""), row.size || "UNICO", Date.now().toString(36).toUpperCase()]
-              .filter(Boolean)
-              .join("-");
-
-          const costPriceBs = row.costEur * exchangeRate;
-
-          newVariantsToCreate.push({
-            productId,
-            sku,
-            price: row.price,
-            compareAtPrice: row.compareAtPrice,
-            color: colorName,
-            colorId,
-            size: row.size || null,
-            costEur: row.costEur,
-            shippingEur: 0,
-            exchangeRate,
-            costPriceBs,
-          });
-          newVariantsQuantities.push(row.quantity);
         }
       }
 
-      if (newVariantsToCreate.length > 0) {
-        const createdVariants = await productRepo.createProductVariants(newVariantsToCreate);
+      // 6. Create all pending variants in one go
+      if (variantsToCreateMap.size > 0) {
+        const batch = Array.from(variantsToCreateMap.values());
+        const createdVariants = await productRepo.createProductVariants(batch.map(b => b.variant));
+        
         for (let i = 0; i < createdVariants.length; i++) {
-          orderItems.push({
-            variantId: createdVariants[i].id,
-            quantityOrdered: newVariantsQuantities[i],
-            costEur: newVariantsToCreate[i].costEur,
-          });
+          const cv = createdVariants[i];
+          const originalRows = batch[i].rows;
+          // Add all rows that correspond to this new variant
+          for (const r of originalRows) {
+            orderItems.push({
+              variantId: cv.id,
+              quantityOrdered: r.quantity,
+              costEur: r.costEur,
+            });
+          }
         }
       }
     }

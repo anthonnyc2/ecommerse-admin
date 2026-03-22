@@ -29,25 +29,39 @@ const CSV_COLUMNS = ["product_name", "category", "brand", "color", "size", "sku"
 const CSV_TEMPLATE = CSV_COLUMNS.join(",") + "\nConjunto Deportivo,Conjuntos,Nike,NEGRO,M,,150.00,,20.00,10\nVestido Floral,Vestidos,,ROSA,S,,380.00,420.00,35.00,5";
 
 function parseCsv(text: string): { rows: CsvImportRow[]; errors: string[] } {
-  const lines = text.trim().split("\n").filter(Boolean);
+  const lines = text.trim().split(/\r?\n/).filter(Boolean);
   if (lines.length < 2) return { rows: [], errors: ["El CSV debe tener al menos una fila de datos."] };
 
-  const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
+  // 1. Detección automática de delimitador (, o ;)
+  const firstLine = lines[0];
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  const semicolonCount = (firstLine.match(/;/g) || []).length;
+  const delimiter = semicolonCount > commaCount ? ";" : ",";
+
+  const header = firstLine.split(delimiter).map((h) => h.trim().toLowerCase());
   const errors: string[] = [];
   const rows: CsvImportRow[] = [];
 
+  // Función para procesar números con coma decimal o puntos
+  const parseNumeric = (val: string) => {
+    if (!val) return NaN;
+    // Reemplaza coma por punto y quita caracteres no numéricos (excepto punto/menos)
+    const clean = val.replace(/[^0-9,.-]/g, "").replace(",", ".");
+    return parseFloat(clean);
+  };
+
   for (let i = 1; i < lines.length; i++) {
-    const values = lines[i].split(",").map((v) => v.trim());
+    const values = lines[i].split(delimiter).map((v) => v.trim());
     const get = (col: string) => values[header.indexOf(col)] ?? "";
 
     const productName = get("product_name");
-    const price = parseFloat(get("price"));
-    const costEur = parseFloat(get("cost_eur"));
-    const quantity = parseInt(get("quantity")) || 0;
+    const price = parseNumeric(get("price"));
+    const costEur = parseNumeric(get("cost_eur"));
+    const quantity = parseInt(get("quantity").replace(/[^0-9]/g, "")) || 0;
 
     if (!productName) { errors.push(`Fila ${i + 1}: falta product_name`); continue; }
-    if (isNaN(price)) { errors.push(`Fila ${i + 1}: price inválido`); continue; }
-    if (isNaN(costEur)) { errors.push(`Fila ${i + 1}: cost_eur inválido`); continue; }
+    if (isNaN(price)) { errors.push(`Fila ${i + 1}: precio inválido ("${get("price")}")`); continue; }
+    if (isNaN(costEur)) { errors.push(`Fila ${i + 1}: costo EUR inválido ("${get("cost_eur")}")`); continue; }
 
     rows.push({
       productName,
@@ -57,7 +71,7 @@ function parseCsv(text: string): { rows: CsvImportRow[]; errors: string[] } {
       size: get("size"),
       sku: get("sku"),
       price,
-      compareAtPrice: get("compare_at_price") ? parseFloat(get("compare_at_price")) : null,
+      compareAtPrice: get("compare_at_price") ? parseNumeric(get("compare_at_price")) : null,
       costEur,
       quantity,
     });
