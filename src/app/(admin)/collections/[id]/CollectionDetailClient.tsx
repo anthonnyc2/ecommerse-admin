@@ -578,7 +578,7 @@ export default function CollectionDetailClient({
                 <ProductSearch variants={allVariants} onSelect={handleAddToOrder} />
               </div>
               {orderLines.length > 0 && (
-                <div className="border border-card-border rounded-xl overflow-hidden">
+                <div className="border border-card-border rounded-xl overflow-hidden max-h-[35vh] overflow-y-auto custom-scrollbar">
                   <table className="w-full text-sm">
                     <thead className="bg-neutral-50 dark:bg-neutral-900/50">
                       <tr className="text-[10px] font-black uppercase tracking-widest text-muted">
@@ -632,7 +632,7 @@ export default function CollectionDetailClient({
               <button onClick={() => setReceivingOrder(null)} className="text-muted hover:text-foreground transition-colors"><XMarkIcon className="h-6 w-6" /></button>
             </div>
             <p className="text-xs text-muted mb-5">Ingresa cuántas unidades <strong>llegaron realmente</strong> de cada ítem. El stock se actualizará automáticamente.</p>
-            <div className="space-y-3 mb-5">
+            <div className="space-y-3 mb-5 max-h-[50vh] overflow-y-auto custom-scrollbar pr-2">
               {receiveItems.map((ri) => (
                 <div key={ri.itemId} className="flex items-center gap-4 p-3 rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900/50">
                   <div className="flex-1 min-w-0"><p className="text-sm font-bold text-foreground truncate">{ri.variantLabel}</p><p className="text-xs text-muted">Pedido: {ri.quantityOrdered} uds.</p></div>
@@ -775,7 +775,7 @@ export default function CollectionDetailClient({
                   <span className="text-[10px] font-black uppercase tracking-widest text-muted">Tasa: {importConfig.exchangeRate} Bs./€</span>
                 </div>
 
-                <div className="border border-card-border rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                <div className="border border-card-border rounded-xl overflow-hidden max-h-[40vh] overflow-y-auto custom-scrollbar">
                   <table className="w-full text-xs">
                     <thead className="bg-neutral-50 dark:bg-neutral-900/50 sticky top-0">
                       <tr className="text-[10px] font-black uppercase tracking-widest text-muted divide-x divide-card-border/30">
