@@ -225,6 +225,9 @@ export default function CollectionDetailClient({
       });
 
       if (result?.success) {
+        if (result.warnings && result.warnings.length > 0) {
+          alert(`Importación completada con avisos.\n\nLos siguientes colores no estaban registrados en el sistema y se usaron como texto literal:\n- ${result.warnings.join("\n- ")}\n\n(Puedes agregarlos manualmente en la configuración de colores si deseas que aparezcan en los filtros oficiales).`);
+        }
         closeImport();
         router.refresh();
       } else {

@@ -176,6 +176,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
     // 4. Create/find products and build variant list
     const orderItems: { variantId: string; quantityOrdered: number; costEur: number }[] = [];
+    const missingColors = new Set<string>();
 
     for (const [productKey, productRows] of productGroups) {
       const firstRow = productRows[0];
@@ -224,6 +225,9 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
       for (const row of productRows) {
         const colorEntry = colorMap.get(normalize(row.color));
+        if (!colorEntry) {
+          missingColors.add(stripAccents(row.color.trim()).toUpperCase());
+        }
         const colorName = colorEntry?.name ?? stripAccents(row.color.trim()).toUpperCase();
         const size = row.size?.trim() || null;
         const variantKey = `${normalize(colorName)}|${normalize(size || "")}`;
@@ -302,10 +306,14 @@ export async function importCsvAction(payload: CsvImportPayload) {
       notes: "Importado desde CSV",
       items: orderItems,
     });
+
+    const missingColorsList = Array.from(missingColors);
+    revalidatePath(`/collections/${collectionId}`);
+    return { 
+      success: true, 
+      warnings: missingColorsList.length > 0 ? missingColorsList : undefined 
+    };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido al importar." };
   }
-
-  revalidatePath(`/collections/${collectionId}`);
-  return { success: true };
 }
