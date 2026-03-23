@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { RestockForm } from "./RestockForm";
 import { Variant as ProductVariantSearch } from "@/components/ProductSearch";
+import InventoryFilters, { InventoryFilterState } from "./InventoryFilters";
 
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
-import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, ChevronLeftIcon } from "@heroicons/react/24/outline";
 import { formatDate } from "@/lib/utils/date";
 
 type StockItem = Inventory & {
@@ -30,6 +31,46 @@ export default function InventoryClient({
   availableVariants,
 }: InventoryClientProps) {
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
+  const [filters, setFilters] = useState<InventoryFilterState>({
+    search: "",
+    stockStatus: "all",
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const handleSetFilters: typeof setFilters = (newVal) => {
+    setFilters(newVal);
+    setCurrentPage(1);
+  };
+
+  const filteredStock = useMemo(() => {
+    let result = [...initialStock];
+
+    // Search filter
+    if (filters.search) {
+      const query = filters.search.toLowerCase();
+      result = result.filter(
+        (item) =>
+          item.productData?.name.toLowerCase().includes(query) ||
+          item.variantData?.sku.toLowerCase().includes(query),
+      );
+    }
+
+    // Stock status filter
+    if (filters.stockStatus === "in-stock") {
+      result = result.filter((item) => item.stock > 0);
+    } else if (filters.stockStatus === "out-of-stock") {
+      result = result.filter((item) => item.stock === 0);
+    }
+
+    return result;
+  }, [initialStock, filters]);
+
+  const totalPages = Math.ceil(filteredStock.length / itemsPerPage);
+  const paginatedStock = filteredStock.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage,
+  );
 
   return (
     <div className="space-y-6">
@@ -53,6 +94,8 @@ export default function InventoryClient({
           </button>
         </div>
       </div>
+
+      <InventoryFilters filters={filters} setFilters={handleSetFilters} />
 
       <div className="mt-8 flow-root">
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
@@ -91,7 +134,7 @@ export default function InventoryClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
-                  {initialStock.map((item) => (
+                  {paginatedStock.map((item) => (
                     <tr
                       key={item.variantId}
                       className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group"
@@ -146,20 +189,112 @@ export default function InventoryClient({
                     </tr>
                   ))}
 
-                  {initialStock.length === 0 && (
+                  {paginatedStock.length === 0 && (
                     <tr>
                       <td
                         colSpan={5}
                         className="py-8 text-center text-sm text-neutral-500"
                       >
-                        No hay inventario registrado. Crea productos y sus
-                        variantes primero.
+                        {filters.search || filters.stockStatus !== "all"
+                          ? "No se encontraron resultados con los filtros aplicados."
+                          : "No hay inventario registrado. Crea productos y sus variantes primero."}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border border-t-0 border-card-border bg-card mt-2 px-4 py-3 sm:px-6 sm:rounded-b-2xl">
+                <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-end">
+                  <div className="mr-8">
+                    <p className="text-sm text-muted">
+                      Mostrando{" "}
+                      <span className="font-black text-foreground">
+                        {(currentPage - 1) * itemsPerPage + 1}
+                      </span>{" "}
+                      a{" "}
+                      <span className="font-black text-foreground">
+                        {Math.min(currentPage * itemsPerPage, filteredStock.length)}
+                      </span>{" "}
+                      de{" "}
+                      <span className="font-black text-foreground">{filteredStock.length}</span>{" "}
+                      resultados
+                    </p>
+                  </div>
+                  <div>
+                    <nav
+                      className="isolate inline-flex -space-x-px rounded-xl shadow-sm"
+                      aria-label="Pagination"
+                    >
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="relative inline-flex items-center rounded-l-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-30"
+                      >
+                        <span className="sr-only">Anterior</span>
+                        <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+                      </button>
+
+                      {[...Array(totalPages)].map((_, i) => {
+                        if (
+                          i === 0 ||
+                          i === totalPages - 1 ||
+                          (i >= currentPage - 2 && i <= currentPage)
+                        ) {
+                          return (
+                            <button
+                              key={i + 1}
+                              onClick={() => setCurrentPage(i + 1)}
+                              className={`relative inline-flex items-center px-4 py-2 text-sm font-bold ring-1 ring-inset ring-card-border transition-colors ${
+                                currentPage === i + 1
+                                  ? "z-10 bg-foreground text-background"
+                                  : "text-muted hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                              }`}
+                            >
+                              {i + 1}
+                            </button>
+                          );
+                        }
+
+                        if (i === 1 && currentPage > 3) {
+                          return (
+                            <span
+                              key="ellipsis-1"
+                              className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-muted ring-1 ring-inset ring-card-border"
+                            >
+                              ...
+                            </span>
+                          );
+                        }
+                        if (i === totalPages - 2 && currentPage < totalPages - 2) {
+                          return (
+                            <span
+                              key="ellipsis-2"
+                              className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-muted ring-1 ring-inset ring-card-border"
+                            >
+                              ...
+                            </span>
+                          );
+                        }
+
+                        return null;
+                      })}
+
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        className="relative inline-flex items-center rounded-r-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-30"
+                      >
+                        <span className="sr-only">Siguiente</span>
+                        <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </nav>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
