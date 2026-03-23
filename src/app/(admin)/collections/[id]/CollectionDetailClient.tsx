@@ -610,6 +610,17 @@ export default function CollectionDetailClient({
                         </span>
                         <span className="text-xs text-muted">{order.orderDate}</span>
                       </div>
+                      <div className="flex items-center gap-4 mb-3 text-xs font-medium text-muted uppercase tracking-wider">
+                        <span className="flex items-center gap-1.5">
+                          <ArchiveBoxIcon className="h-3.5 w-3.5 opacity-50" />
+                          {order.items.reduce((sum, item) => sum + item.quantityOrdered, 0)} piezas en total
+                        </span>
+                        {order.status !== 'PENDING' && (
+                          <span className="text-green-600 dark:text-green-400">
+                            ✓ {order.items.reduce((sum, item) => sum + item.quantityReceived, 0)} recibidas
+                          </span>
+                        )}
+                      </div>
                       {order.notes && (
                         <p
                           className="text-[11px] text-muted italic bg-neutral-50 dark:bg-neutral-900/50 p-2 rounded-lg border border-card-border/50 mb-3 line-clamp-2"
