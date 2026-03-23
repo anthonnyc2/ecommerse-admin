@@ -161,7 +161,79 @@ export async function importCsvAction(payload: CsvImportPayload) {
     const categoryMap = new Map(categories.map((c) => [normalize(c.name), c]));
     const colorMap = new Map(colors.map((c) => [normalize(c.name), c]));
 
-    // 2. Group rows by product name (case-insensitive) to reuse products
+    // 2. Pre-validation and ID resolution
+    const validationErrors: string[] = [];
+    const internalDuplicates = new Map<string, number>();
+    const productBrandMap = new Map<string, string>(); // productName -> brand
+
+    // Pre-requisite: Fetch all existing products to check for SKU conflicts
+    const allExistingProducts = await productRepo.getAllProducts();
+    const existingProductMap = new Map(allExistingProducts.map((p) => [normalize(p.name), p]));
+    const skuToProductMap = new Map<string, string>(); // normalizedSku -> productName
+    for (const p of allExistingProducts) {
+      for (const v of p.variants) {
+        if (v.sku) skuToProductMap.set(normalize(v.sku), p.name);
+      }
+    }
+
+    // --- Validation Loop ---
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNum = i + 2; // +1 zero-indexed, +1 header row
+
+      // A. Quality Checks
+      if (row.productName.trim().length < 3) {
+        validationErrors.push(`Fila ${rowNum}: El nombre "${row.productName}" es demasiado corto.`);
+      }
+      if (row.quantity <= 0) validationErrors.push(`Fila ${rowNum}: La cantidad debe ser mayor a 0.`);
+      if (row.price <= 0) validationErrors.push(`Fila ${rowNum}: El precio debe ser mayor a 0.`);
+      if (row.costEur <= 0) validationErrors.push(`Fila ${rowNum}: El costo debe ser mayor a 0.`);
+
+      // B. Internal Duplicates (Product + Color + Size)
+      const variantKey = `${normalize(row.productName)}|${normalize(row.color)}|${normalize(row.size)}`;
+      if (internalDuplicates.has(variantKey)) {
+        validationErrors.push(
+          `Fila ${rowNum}: Fila duplicada. La variante "${row.productName} (${row.color}) [${row.size}]" ya está en la fila ${internalDuplicates.get(variantKey)}.`
+        );
+      } else {
+        internalDuplicates.set(variantKey, rowNum);
+      }
+
+      // C. Brand Consistency
+      const productKey = normalize(row.productName);
+      if (productBrandMap.has(productKey) && productBrandMap.get(productKey) !== (row.brand || "")) {
+        validationErrors.push(
+          `Fila ${rowNum}: Marca inconsistente para el producto "${row.productName}". Se esperaba "${productBrandMap.get(productKey)}".`
+        );
+      } else {
+        productBrandMap.set(productKey, row.brand || "");
+      }
+
+      // D. Existence Checks
+      if (!categoryMap.has(normalize(row.category))) {
+        validationErrors.push(`Fila ${rowNum}: La categoría "${row.category}" no existe en el sistema.`);
+      }
+      if (!colorMap.has(normalize(row.color))) {
+        validationErrors.push(`Fila ${rowNum}: El color "${row.color}" no existe en el sistema.`);
+      }
+
+      // E. SKU Conflicts (Against DB)
+      if (row.sku) {
+        const normSku = normalize(row.sku);
+        const ownerName = skuToProductMap.get(normSku);
+        if (ownerName && normalize(ownerName) !== productKey) {
+          validationErrors.push(
+            `Fila ${rowNum}: El SKU "${row.sku}" ya está en uso por otro producto: "${ownerName}".`
+          );
+        }
+      }
+    }
+
+    if (validationErrors.length > 0) {
+      return { success: false, validationErrors };
+    }
+
+    // 3. Group rows by product name for processing
     const productGroups = new Map<string, CsvImportRow[]>();
     for (const row of rows) {
       const key = normalize(row.productName);
@@ -169,25 +241,18 @@ export async function importCsvAction(payload: CsvImportPayload) {
       productGroups.get(key)!.push(row);
     }
 
-    // 3. Load existing products to avoid duplicates
-    const existingProducts = await productRepo.getAllProducts();
-    const existingProductMap = new Map(
-      existingProducts.map((p) => [normalize(p.name), p])
-    );
-
     // 4. Create/find products and build variant list
     const orderItems: { variantId: string; quantityOrdered: number; costEur: number }[] = [];
-    const missingColors = new Set<string>();
 
     for (const [productKey, productRows] of productGroups) {
       const firstRow = productRows[0];
-      const categoryEntry = categoryMap.get(normalize(firstRow.category));
-      const categoryName = categoryEntry?.name ?? stripAccents(firstRow.category).toUpperCase();
-      const categoryId = categoryEntry?.id ?? null;
-      const catCode = categoryEntry?.code ?? stripAccents(categoryName).slice(0, 3).toUpperCase();
+      const categoryEntry = categoryMap.get(normalize(firstRow.category))!; // Guaranteed to exist by validation
+      const categoryName = categoryEntry.name;
+      const categoryId = categoryEntry.id;
+      const catCode = categoryEntry.code || stripAccents(categoryName).slice(0, 3).toUpperCase();
       
       const productCode = generateProductCode();
-
+      
       let productId: string;
       if (existingProductMap.has(productKey)) {
         productId = existingProductMap.get(productKey)!.id;
@@ -217,19 +282,14 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
       // 5. Process variants for this product
       const existingVariants = existingProductMap.get(productKey)?.variants || [];
-      
-      // We'll group rows that belong to the same variant (Color + Size)
       const variantsToCreateMap = new Map<string, {
         variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">;
         rows: CsvImportRow[];
       }>();
 
       for (const row of productRows) {
-        const colorEntry = colorMap.get(normalize(row.color));
-        if (!colorEntry) {
-          missingColors.add(stripAccents(row.color.trim()).toUpperCase());
-        }
-        const colorName = colorEntry?.name ?? stripAccents(row.color.trim()).toUpperCase();
+        const colorEntry = colorMap.get(normalize(row.color))!; // Guaranteed to exist
+        const colorName = colorEntry.name;
         const size = row.size?.trim() || null;
         const variantKey = `${normalize(colorName)}|${normalize(size || "")}`;
 
@@ -308,11 +368,9 @@ export async function importCsvAction(payload: CsvImportPayload) {
       items: orderItems,
     });
 
-    const missingColorsList = Array.from(missingColors);
     revalidatePath(`/collections/${collectionId}`);
     return { 
       success: true, 
-      warnings: missingColorsList.length > 0 ? missingColorsList : undefined 
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido al importar." };
