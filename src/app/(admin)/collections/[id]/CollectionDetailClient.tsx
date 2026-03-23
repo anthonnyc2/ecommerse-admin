@@ -180,6 +180,7 @@ export default function CollectionDetailClient({
     orderDate: new Date().toISOString().split("T")[0],
     exchangeRate: "",
     shippingEur: "",
+    notes: "",
   });
   const [csvText, setCsvText] = useState("");
   const [parsedRows, setParsedRows] = useState<CsvImportRow[]>([]);
@@ -232,6 +233,7 @@ export default function CollectionDetailClient({
         orderDate: importConfig.orderDate,
         exchangeRate,
         shippingEur: importConfig.shippingEur ? parseFloat(importConfig.shippingEur) : null,
+        notes: importConfig.notes,
         rows: parsedRows,
       });
 
@@ -483,6 +485,11 @@ export default function CollectionDetailClient({
                       <span className="text-sm font-bold text-foreground">{order.supplier ?? "Proveedor sin nombre"}</span>
                       <span className="text-xs text-muted">{order.orderDate}</span>
                     </div>
+                    {order.notes && (
+                      <p className="text-[11px] text-muted italic bg-neutral-50 dark:bg-neutral-900/50 p-2 rounded-lg border border-card-border/50 mb-3 line-clamp-2" title={order.notes}>
+                        &quot;{order.notes}&quot;
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-2 mb-3">
                       {order.items.map((item) => (
                         <span key={item.id} className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 border border-card-border px-2.5 py-1 text-[11px] font-bold text-foreground">
@@ -712,6 +719,10 @@ export default function CollectionDetailClient({
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Envío Estimado (EUR)</label>
                     <input type="number" step="0.01" min="0" value={importConfig.shippingEur} onChange={(e) => setImportConfig((c) => ({ ...c, shippingEur: e.target.value }))} placeholder="0.00" className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                   </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Notas (Opcional)</label>
+                  <textarea rows={2} value={importConfig.notes} onChange={(e) => setImportConfig((c) => ({ ...c, notes: e.target.value }))} placeholder="Comentarios sobre este lote..." className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all" />
                 </div>
                 <div className="flex gap-3 pt-2">
                   <button onClick={closeImport} className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all">Cancelar</button>

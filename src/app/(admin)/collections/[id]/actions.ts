@@ -136,6 +136,7 @@ export interface CsvImportPayload {
   orderDate: string;
   exchangeRate: number;
   shippingEur: number | null;
+  notes: string | null;
   rows: CsvImportRow[];
 }
 
@@ -144,7 +145,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
   const productRepo = new SupabaseProductRepository(supabase);
   const collectionRepo = getRepo(supabase);
 
-  const { collectionId, supplier, orderDate, exchangeRate, shippingEur, rows } = payload;
+  const { collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, rows } = payload;
 
   if (!rows || rows.length === 0) {
     return { error: "El archivo CSV está vacío." };
@@ -303,7 +304,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
       orderDate,
       exchangeRate,
       shippingEur: shippingEur ?? null,
-      notes: "Importado desde CSV",
+      notes: notes || "Importado desde CSV",
       items: orderItems,
     });
 
