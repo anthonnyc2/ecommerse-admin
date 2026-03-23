@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { Customer, SaleWithDetails } from "@/core/domain/entities/Sale";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
 
 interface CustomerDetailClientProps {
   customer: Customer;
@@ -38,7 +39,7 @@ export default function CustomerDetailClient({
   const stats = [
     {
       name: "Total Gastado",
-      value: `$${totalSpent.toLocaleString()}`,
+      value: formatCurrency(totalSpent),
       icon: CurrencyDollarIcon,
       color: "text-green-600 dark:text-green-400",
       bg: "bg-green-50 dark:bg-green-950/30",
@@ -52,14 +53,14 @@ export default function CustomerDetailClient({
     },
     {
       name: "Compra Promedio",
-      value: `$${averageTicket.toLocaleString()}`,
+      value: formatCurrency(averageTicket),
       icon: TicketIcon,
       color: "text-purple-600 dark:text-purple-400",
       bg: "bg-purple-50 dark:bg-purple-950/30",
     },
     {
       name: "Saldo Pendiente",
-      value: `$${outstandingBalance.toLocaleString()}`,
+      value: formatCurrency(outstandingBalance),
       icon: ClockIcon,
       color:
         outstandingBalance > 0
@@ -234,7 +235,7 @@ export default function CustomerDetailClient({
                         items
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm text-foreground font-black">
-                        ${sale.total.toLocaleString()}
+                        {formatCurrency(sale.total)}
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm">
                         {sale.paymentStatus === "PAID" ? (
