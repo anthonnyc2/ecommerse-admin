@@ -191,12 +191,23 @@ export default function CollectionDetailClient({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const text = ev.target?.result as string;
-      setCsvText(text);
+      const arrayBuffer = ev.target?.result as ArrayBuffer;
+      // Intentar decodificar como UTF-8 de forma estricta
+      try {
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        const text = decoder.decode(arrayBuffer);
+        setCsvText(text);
+      } catch {
+        // Si falla, probar con Windows-1252 (estándar de Excel en español/latinoamérica)
+        const fallbackDecoder = new TextDecoder("windows-1252");
+        const text = fallbackDecoder.decode(arrayBuffer);
+        setCsvText(text);
+      }
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
     e.target.value = "";
   };
 
