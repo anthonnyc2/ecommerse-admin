@@ -73,14 +73,25 @@ select {
   background-repeat: no-repeat;
   background-position: right 10px center;
   padding-right: 36px;
-  background-color: transparent;
-  color: inherit;
+  background-color: var(--card);
+  color: var(--foreground);
+  color-scheme: inherit;
+}
+
+select option {
+  background-color: var(--card);
+  color: var(--foreground);
 }
 
 @media (prefers-color-scheme: dark) {
   select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    color-scheme: dark;
   }
+}
+
+:where(.dark) select {
+  color-scheme: dark;
 }
 
 /* Hide number input spinners/arrows */
