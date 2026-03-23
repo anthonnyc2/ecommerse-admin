@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import ProductFilters, { FilterState } from './ProductFilters';
 import { ProductWithDetails } from '@/core/domain/entities/Product';
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
-import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
+import { MagnifyingGlassIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 
 interface ProductsClientProps {
   products: ProductWithDetails[];
@@ -14,14 +15,42 @@ interface ProductsClientProps {
 }
 
 export default function ProductsClient({ products: initialProducts, stock }: ProductsClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+
   const [filters, setFilters] = useState<FilterState>({
-    search: '',
-    category: '',
-    color: '',
-    status: 'all',
-    stock: 'all',
-    sortBy: 'recent',
+    search: searchParams.get('q') || '',
+    category: searchParams.get('category') || '',
+    color: searchParams.get('color') || '',
+    status: (searchParams.get('status') as FilterState['status']) || 'all',
+    stock: (searchParams.get('stock') as FilterState['stock']) || 'all',
+    sortBy: (searchParams.get('sort') as FilterState['sortBy']) || 'recent',
   });
+  const [currentPage, setCurrentPage] = useState(Number(searchParams.get('page')) || 1);
+  const itemsPerPage = 10;
+
+  // Sync state to URL
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set('q', filters.search);
+    if (filters.category) params.set('category', filters.category);
+    if (filters.color) params.set('color', filters.color);
+    if (filters.status !== 'all') params.set('status', filters.status);
+    if (filters.stock !== 'all') params.set('stock', filters.stock);
+    if (filters.sortBy !== 'recent') params.set('sort', filters.sortBy);
+    if (currentPage > 1) params.set('page', currentPage.toString());
+
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
+    
+    router.replace(url, { scroll: false });
+  }, [filters, currentPage, pathname, router]);
+
+  const handleSetFilters = (newVal: FilterState) => {
+    setFilters(newVal);
+    setCurrentPage(1);
+  };
 
   // Extract unique categories and colors for filters
   const categories = useMemo(() => {
@@ -101,11 +130,17 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
     return result;
   }, [initialProducts, filters, stock]);
 
+  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+  const paginatedProducts = filteredProducts.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage,
+  );
+
   return (
     <div className="space-y-2">
       <ProductFilters 
         filters={filters} 
-        setFilters={setFilters} 
+        setFilters={handleSetFilters} 
         categories={categories} 
         colors={colors} 
       />
@@ -113,9 +148,9 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
       <div className="mt-8 flow-root">
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
           <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg border border-card-border bg-card">
+            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-2xl border border-card-border bg-card">
               <table className="min-w-full divide-y divide-card-border">
-                <thead className="bg-neutral-100/50 dark:bg-neutral-900/80 text-muted uppercase text-[10px] font-bold tracking-wider">
+                <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-muted uppercase text-[10px] font-bold tracking-wider">
                   <tr>
                     <th scope="col" className="py-4 pl-4 pr-3 text-left sm:pl-6">
                       Producto
@@ -135,7 +170,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
-                  {filteredProducts.map((product) => (
+                  {paginatedProducts.map((product) => (
                     <tr key={product.id} className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group">
                       <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                         <div className="flex items-center gap-4">
@@ -247,6 +282,97 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                 </tbody>
               </table>
             </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border border-t-0 border-card-border bg-card mt-2 px-4 py-3 sm:px-6 sm:rounded-b-2xl shadow-sm">
+                <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-end">
+                  <div className="mr-6">
+                    <p className="text-sm text-muted uppercase tracking-tighter font-medium">
+                      Mostrando{" "}
+                      <span className="font-black text-foreground">
+                        {(currentPage - 1) * itemsPerPage + 1}
+                      </span>{" "}
+                      a{" "}
+                      <span className="font-black text-foreground">
+                        {Math.min(currentPage * itemsPerPage, filteredProducts.length)}
+                      </span>{" "}
+                      de{" "}
+                      <span className="font-black text-foreground">{filteredProducts.length}</span>{" "}
+                      productos
+                    </p>
+                  </div>
+                  <div>
+                    <nav
+                      className="isolate inline-flex -space-x-px rounded-xl shadow-sm"
+                      aria-label="Pagination"
+                    >
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage === 1}
+                        className="relative inline-flex items-center rounded-l-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
+                      >
+                        <span className="sr-only">Anterior</span>
+                        <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+                      </button>
+
+                      {[...Array(totalPages)].map((_, i) => {
+                        if (
+                          i === 0 ||
+                          i === totalPages - 1 ||
+                          (i >= currentPage - 2 && i <= currentPage)
+                        ) {
+                          return (
+                            <button
+                              key={i + 1}
+                              onClick={() => setCurrentPage(i + 1)}
+                              className={`relative inline-flex items-center px-4 py-2 text-sm font-bold ring-1 ring-inset ring-card-border focus:z-20 transition-colors ${
+                                currentPage === i + 1
+                                  ? "z-10 bg-foreground text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                                  : "text-muted hover:bg-neutral-50 dark:hover:bg-neutral-800"
+                              }`}
+                            >
+                              {i + 1}
+                            </button>
+                          );
+                        }
+
+                        if (i === 1 && currentPage > 3) {
+                          return (
+                            <span
+                              key="ellipsis-1"
+                              className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-muted ring-1 ring-inset ring-card-border"
+                            >
+                              ...
+                            </span>
+                          );
+                        }
+                        if (i === totalPages - 2 && currentPage < totalPages - 2) {
+                          return (
+                            <span
+                              key="ellipsis-2"
+                              className="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-muted ring-1 ring-inset ring-card-border"
+                            >
+                              ...
+                            </span>
+                          );
+                        }
+
+                        return null;
+                      })}
+
+                      <button
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage === totalPages}
+                        className="relative inline-flex items-center rounded-r-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
+                      >
+                        <span className="sr-only">Siguiente</span>
+                        <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </nav>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
