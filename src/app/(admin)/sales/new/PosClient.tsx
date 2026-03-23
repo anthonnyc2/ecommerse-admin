@@ -421,9 +421,10 @@ export default function PosClient({
                             type="number"
                             min="0"
                             step="0.01"
-                            value={p.amount}
-                            onChange={(e) => updatePaymentAmount(index, parseFloat(e.target.value) || 0)}
+                            value={p.amount === 0 ? "" : p.amount}
+                            onChange={(e) => updatePaymentAmount(index, e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)}
                             className="w-full rounded-lg border-card-border bg-card py-1.5 pl-8 pr-3 text-right text-sm font-black text-foreground focus:ring-2 focus:ring-foreground"
+                            placeholder="0.00"
                           />
                         </div>
                         <button 
@@ -584,9 +585,9 @@ export default function PosClient({
                       id="discount"
                       name="discount"
                       min="0"
-                      value={discount || ""}
+                      value={discount === 0 ? "" : discount}
                       onChange={(e) =>
-                        setDiscount(parseFloat(e.target.value) || 0)
+                        setDiscount(e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
                       }
                       className={`w-28 rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-3 text-right shadow-sm focus:ring-2 sm:text-sm font-bold transition-all ${
                         discount > subtotal
@@ -612,9 +613,9 @@ export default function PosClient({
                     id="shipping"
                     name="shipping"
                     min="0"
-                    value={shipping || ""}
+                    value={shipping === 0 ? "" : shipping}
                     onChange={(e) =>
-                      setShipping(parseFloat(e.target.value) || 0)
+                      setShipping(e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
                     }
                     className="w-28 rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-3 text-right text-foreground focus:ring-2 focus:ring-foreground sm:text-sm font-bold transition-all"
                     placeholder="0.00"

@@ -38,10 +38,22 @@ export default function RegisterPaymentForm({ saleId, maxAmount }: Props) {
             name="amount"
             min="1"
             max={maxAmount}
-            value={amount}
-            onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
-            className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black text-center transition-all"
+            value={amount || ""}
+            onChange={(e) => {
+              setAmount(parseFloat(e.target.value) || 0);
+            }}
+            className={`block w-full rounded-xl border py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 sm:text-sm font-black text-center transition-all ${
+              amount > maxAmount
+                ? "border-red-500 ring-2 ring-red-500 focus:ring-red-500 bg-red-50 dark:bg-red-950/20 text-red-900 dark:text-red-400"
+                : "border-card-border bg-card focus:ring-foreground"
+            }`}
+            placeholder="0.00"
           />
+          {amount > maxAmount && (
+            <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400 font-bold text-center animate-in fade-in slide-in-from-top-1">
+              ⚠️ El monto no puede exceder el saldo de Bs. {maxAmount.toFixed(2)}
+            </p>
+          )}
         </div>
 
         <div>
@@ -78,13 +90,11 @@ export default function RegisterPaymentForm({ saleId, maxAmount }: Props) {
           />
         </div>
 
-        {state?.error && (
-          <p className="text-xs text-red-600 font-medium">{state.error}</p>
-        )}
+        {state?.error && <p className="text-xs text-red-600 font-medium">{state.error}</p>}
 
         <button
           type="submit"
-          disabled={isPending || amount <= 0}
+          disabled={isPending || amount <= 0 || amount > maxAmount}
           className="w-full flex justify-center items-center rounded-xl bg-foreground text-background px-4 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
         >
           {isPending ? (
