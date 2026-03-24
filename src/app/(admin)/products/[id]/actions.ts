@@ -5,6 +5,7 @@ import { UpdateProduct } from '@/core/use-cases/UpdateProduct';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { revalidateCatalog } from '@/lib/revalidate';
 
 export async function updateProductAction(prevState: unknown, formData: FormData) {
   try {
@@ -47,6 +48,7 @@ export async function updateProductAction(prevState: unknown, formData: FormData
   }
 
   revalidatePath('/products');
+  revalidateCatalog();
   redirect('/products');
 }
 
@@ -92,6 +94,7 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
     });
 
     revalidatePath(`/products/${productId}`);
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     const err = error as Error;
@@ -141,6 +144,7 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
     }]);
 
     revalidatePath(`/products/${productId}`);
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     const err = error as Error;

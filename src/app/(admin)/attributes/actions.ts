@@ -3,6 +3,7 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { revalidatePath } from "next/cache";
+import { revalidateCatalog } from "@/lib/revalidate";
 
 function getFriendlyErrorMessage(error: unknown): string {
   const err = error as Error;
@@ -41,6 +42,7 @@ export async function createCategoryAction(prevState: unknown, formData: FormDat
     await repository.createCategory({ name, slug, code: code || null });
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };
@@ -67,6 +69,7 @@ export async function updateCategoryAction(prevState: unknown, formData: FormDat
     await repository.updateCategory(id, { name, slug, code: code || null });
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };
@@ -80,6 +83,7 @@ export async function deleteCategoryAction(id: string) {
     await repository.deleteCategory(id);
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };
@@ -103,6 +107,7 @@ export async function createColorAction(prevState: unknown, formData: FormData) 
     await repository.createColor({ name, hexCode: hexCode || null });
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };
@@ -122,6 +127,7 @@ export async function updateColorAction(prevState: unknown, formData: FormData) 
     await repository.updateColor(id, { name, hexCode: hexCode || null });
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };
@@ -135,6 +141,7 @@ export async function deleteColorAction(id: string) {
     await repository.deleteColor(id);
 
     revalidatePath("/attributes");
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     return { error: getFriendlyErrorMessage(error) };

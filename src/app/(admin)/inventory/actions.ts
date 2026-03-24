@@ -4,6 +4,7 @@ import { createClient } from '@/infrastructure/supabase/server';
 import { UpdateStock } from '@/core/use-cases/UpdateStock';
 import { SupabaseInventoryRepository } from '@/infrastructure/supabase/SupabaseInventoryRepository';
 import { revalidatePath } from 'next/cache';
+import { revalidateCatalog } from '@/lib/revalidate';
 
 export async function restockAction(prevState: unknown, formData: FormData) {
   try {
@@ -20,6 +21,7 @@ export async function restockAction(prevState: unknown, formData: FormData) {
     await useCase.execute(variantId, quantity, 'RESTOCK');
 
     revalidatePath('/inventory');
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     const err = error as Error;
@@ -44,6 +46,7 @@ export async function inventoryAdjustmentAction(prevState: unknown, formData: Fo
 
     revalidatePath('/inventory');
     revalidatePath(`/inventory/${variantId}`);
+    revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
     const err = error as Error;

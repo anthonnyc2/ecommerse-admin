@@ -5,6 +5,7 @@ import { CreateProduct } from '@/core/use-cases/CreateProduct';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { revalidateCatalog } from '@/lib/revalidate';
 
 export async function createProductAction(prevState: unknown, formData: FormData) {
   try {
@@ -72,5 +73,6 @@ export async function createProductAction(prevState: unknown, formData: FormData
   }
 
   revalidatePath('/products');
+  revalidateCatalog();
   redirect('/products');
 }
