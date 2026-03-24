@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { GetCatalogFilters } from '@/core/use-cases/GetCatalogFilters';
+import { API_CACHE_REVALIDATE } from '@/core/config';
+
+export const revalidate = API_CACHE_REVALIDATE;
 
 export async function GET() {
   try {

@@ -95,8 +95,11 @@ El esquema en PostgreSQL incluye las tablas:
     - Se ha restringido el acceso a la API mediante Middleware para permitir únicamente solicitudes desde dominios autorizados:
         - `https://rb-admin-panel.vercel.app` (Admin)
         - `https://raquelboutique.vercel.app` (Frontend)
-        - `localhost` (Desarrollo)
     - Cualquier solicitud externa (ej. Postman sin headers correctos u otros sitios) recibe un error **403 Forbidden**.
+- **Caché de API (ISR Nativa)**:
+    - Los endpoints de catálogo (`/api/products`, `/api/products/[slug]`, `/api/products/filters`) utilizan la directiva `export const revalidate`.
+    - El tiempo de revalidación se centraliza en **`src/core/config.ts`** mediante la constante `API_CACHE_REVALIDATE`.
+    - Esto garantiza un rendimiento óptimo y una gestión sencilla desde un único archivo de configuración.
 
 ## Reglas de Negocio Clave
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
