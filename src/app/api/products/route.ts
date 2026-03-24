@@ -3,9 +3,7 @@ import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
 import { GetCatalogProducts } from '@/core/use-cases/GetCatalogProducts';
 import { CatalogFilters, CatalogSortBy } from '@/core/domain/repositories/IProductRepository';
-import { API_CACHE_REVALIDATE } from '@/core/config';
-
-export const revalidate = API_CACHE_REVALIDATE;
+export const revalidate = 86400;
 
 export async function GET(request: NextRequest) {
   try {

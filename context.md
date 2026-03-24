@@ -97,9 +97,9 @@ El esquema en PostgreSQL incluye las tablas:
         - `https://raquelboutique.vercel.app` (Frontend)
     - Cualquier solicitud externa (ej. Postman sin headers correctos u otros sitios) recibe un error **403 Forbidden**.
 - **Caché de API (ISR Nativa)**:
-    - Los endpoints de catálogo (`/api/products`, `/api/products/[slug]`, `/api/products/filters`) utilizan la directiva `export const revalidate`.
-    - El tiempo de revalidación se centraliza en **`src/core/config.ts`** mediante la constante `API_CACHE_REVALIDATE`.
-    - Esto garantiza un rendimiento óptimo y una gestión sencilla desde un único archivo de configuración.
+    - Los endpoints de catálogo (`/api/products`, `/api/products/[slug]`, `/api/products/filters`) utilizan la directiva `export const revalidate = 86400` (24 horas).
+    - Se utilizan valores literales para garantizar la compatibilidad con el análisis estático de Next.js durante el build.
+    - La revalidación bajo demanda está integrada en las Server Actions de productos e inventario.
 
 ## Reglas de Negocio Clave
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
