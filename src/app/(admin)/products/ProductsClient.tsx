@@ -171,7 +171,11 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
                   {paginatedProducts.map((product) => (
-                    <tr key={product.id} className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group">
+                    <tr 
+                      key={product.id} 
+                      onClick={() => router.push(`/products/${product.id}/detail`)}
+                      className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group cursor-pointer"
+                    >
                       <td className="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                         <div className="flex items-center gap-4">
                           <div className="h-12 w-12 flex-shrink-0 animate-in zoom-in-90 duration-300">
@@ -240,14 +244,29 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                         )}
                       </td>
                       <td className="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                        <Link
-                          href={`/products/${product.id}`}
-                          className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
-                        >
-                          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        </Link>
+                        <div className="flex items-center justify-end gap-1">
+                          <Link
+                            href={`/products/${product.id}/detail`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
+                            title="Ver Detalles"
+                          >
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                          </Link>
+                          <Link
+                            href={`/products/${product.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
+                            title="Editar"
+                          >
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}
