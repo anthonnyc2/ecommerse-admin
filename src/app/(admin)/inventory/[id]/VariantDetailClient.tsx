@@ -14,6 +14,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
 
 interface Props {
   detail: VariantDetail;
@@ -128,7 +129,7 @@ export default function VariantDetailClient({ detail }: Props) {
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase">Precio</p>
-                    <p className="text-sm font-bold text-foreground">Bs. {detail.variantData.price.toFixed(2)}</p>
+                    <p className="text-sm font-bold text-foreground">{formatCurrency(detail.variantData.price)}</p>
                   </div>
                 </div>
               </div>

@@ -3,6 +3,7 @@ import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabasePro
 import { SupabaseExpenseRepository } from '@/infrastructure/supabase/SupabaseExpenseRepository';
 import { createClient } from '@/infrastructure/supabase/server';
 import { formatDate } from '@/lib/utils/date';
+import { formatCurrency } from '@/lib/utils/currency';
 
 export default async function DashboardContent({
   searchParams,
@@ -80,7 +81,7 @@ export default async function DashboardContent({
       <div className="flex justify-end">
         <div className="px-4 py-2 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border">
           <p className="text-[10px] font-bold uppercase text-muted tracking-wider">Total Facturado</p>
-          <p className="text-sm font-black text-foreground">Bs. {totalBilled.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</p>
+          <p className="text-sm font-black text-foreground">{formatCurrency(totalBilled)}</p>
         </div>
       </div>
 
@@ -88,7 +89,7 @@ export default async function DashboardContent({
         {/* Card Ingresos Recaudados */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Ingresos (Recaudados)</dt>
-          <dd className="mt-2 text-3xl font-black text-foreground">Bs. {totalCollected.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-foreground">{formatCurrency(totalCollected)}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity dark:opacity-[0.05]">
             <svg className="w-24 h-24 text-foreground" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.97 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.61-2.4 1.53 0 .8.63 1.4 2.1 1.74 2.39.52 4.75 1.28 4.75 4.18 0 2.05-1.49 3.11-3.13 3.51z"/></svg>
           </div>
@@ -97,7 +98,7 @@ export default async function DashboardContent({
         {/* Card Ingresos Netos (Sin Envío) */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Ingresos Netos (Sin Envío)</dt>
-          <dd className="mt-2 text-3xl font-black text-emerald-600 dark:text-emerald-400">Bs. {totalCollectedNet.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-emerald-600 dark:text-emerald-400">{formatCurrency(totalCollectedNet)}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity dark:opacity-[0.05]">
             <svg className="w-24 h-24 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
           </div>
@@ -111,13 +112,13 @@ export default async function DashboardContent({
               {marginPercentage.toFixed(1)}% Margen
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">Bs. {totalProfitBruta.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">{formatCurrency(totalProfitBruta)}</dd>
         </div>
 
         {/* Card Gastos (OPEX) */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Gastos (OPEX)</dt>
-          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">Bs. {totalExpenses.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalExpenses)}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-red-600 dark:text-red-400">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
           </div>
@@ -131,7 +132,7 @@ export default async function DashboardContent({
               {netMarginPercentage.toFixed(1)}% Real
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">Bs. {netUtility.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">{formatCurrency(netUtility)}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-green-600 dark:text-green-400">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
           </div>
@@ -140,7 +141,7 @@ export default async function DashboardContent({
         {/* Card Cuentas por Cobrar */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Por Cobrar (Crédito)</dt>
-          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">Bs. {totalReceivable.toLocaleString('es-BO', { minimumFractionDigits: 2 })}</dd>
+          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalReceivable)}</dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity text-red-900 dark:text-red-400 dark:opacity-[0.1]">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
           </div>
@@ -173,9 +174,9 @@ export default async function DashboardContent({
                   <p className="text-sm text-muted">{formatDate(sale.createdAt)} • {sale.items.length} ítems</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-foreground">Bs. {Number(sale.total).toFixed(2)}</p>
+                  <p className="font-bold text-foreground">{formatCurrency(Number(sale.total))}</p>
                   {Number(sale.total) - Number(sale.amountPaid) > 0 && (
-                    <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase">Saldo: Bs. {(Number(sale.total) - Number(sale.amountPaid)).toFixed(2)}</span>
+                    <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase">Saldo: {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}</span>
                   )}
                 </div>
               </li>

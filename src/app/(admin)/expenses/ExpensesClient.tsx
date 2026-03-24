@@ -6,6 +6,7 @@ import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from ".
 import { useRouter } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
 
 interface Expense {
   id: string;
@@ -77,7 +78,7 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
         <div className="mt-4 sm:ml-16 sm:mt-0 flex gap-3">
           <div className="flex flex-col items-end mr-6 pr-6 border-r border-card-border/50">
             <span className="text-[10px] font-black uppercase tracking-widest text-muted">Total Gastos</span>
-            <span className="text-xl font-black text-red-600 dark:text-red-400">Bs. {totalExpenses.toFixed(2)}</span>
+            <span className="text-xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalExpenses)}</span>
           </div>
           <button
             onClick={handleAddNew}
@@ -124,7 +125,7 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-black text-red-600 dark:text-red-400">
-                    Bs. {Number(expense.amount).toFixed(2)}
+                    {formatCurrency(Number(expense.amount))}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
                     <div className="flex justify-end gap-2 pr-4">

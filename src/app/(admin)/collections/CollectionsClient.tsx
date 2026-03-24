@@ -12,6 +12,7 @@ import {
   updateCollectionStatusAction,
   deleteCollectionAction,
 } from "./actions";
+import { formatCurrency } from "@/lib/utils/currency";
 
 function RoiBar({ percent }: { percent: number }) {
   const clamped = Math.min(percent, 100);
@@ -121,13 +122,13 @@ export default function CollectionsClient({
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">Invertido</p>
                       <p className="text-sm font-black text-foreground">
-                        Bs. {col.totalInvestedBs.toFixed(2)}
+                        {formatCurrency(col.totalInvestedBs)}
                       </p>
                     </div>
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">Recuperado</p>
                       <p className="text-sm font-black text-green-600 dark:text-green-400">
-                        Bs. {col.totalRecoveredBs.toFixed(2)}
+                        {formatCurrency(col.totalRecoveredBs)}
                       </p>
                     </div>
                     <div>

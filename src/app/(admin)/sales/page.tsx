@@ -3,6 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -168,7 +169,7 @@ export default async function SalesPage({
                         items
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-sm font-black text-foreground">
-                        Bs. {Number(sale.total).toFixed(2)}
+                        {formatCurrency(Number(sale.total))}
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-sm">
                         <div className="flex flex-col gap-1">
@@ -188,10 +189,8 @@ export default async function SalesPage({
 
                           {sale.paymentStatus !== "PAID" && (
                             <span className="text-[10px] font-bold text-red-600 px-1">
-                              Faltan: Bs.{" "}
-                              {(
-                                Number(sale.total) - Number(sale.amountPaid)
-                              ).toFixed(2)}
+                              Faltan:{" "}
+                              {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}
                             </span>
                           )}
                         </div>

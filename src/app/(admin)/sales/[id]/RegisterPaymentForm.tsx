@@ -3,6 +3,7 @@
 import { useActionState, useState, useEffect } from "react";
 import { addPaymentAction } from "./payment-actions";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/sales-constants";
+import { formatCurrency } from "@/lib/utils/currency";
 
 interface Props {
   saleId: string;
@@ -51,7 +52,7 @@ export default function RegisterPaymentForm({ saleId, maxAmount }: Props) {
           />
           {amount > maxAmount && (
             <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400 font-bold text-center animate-in fade-in slide-in-from-top-1">
-              ⚠️ El monto no puede exceder el saldo de Bs. {maxAmount.toFixed(2)}
+              ⚠️ El monto no puede exceder el saldo de {formatCurrency(maxAmount)}
             </p>
           )}
         </div>

@@ -5,6 +5,7 @@ import { processSaleAction } from "./actions";
 import Link from "next/link";
 import Image from "next/image";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
+import { formatCurrency } from "@/lib/utils/currency";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductSearch, {
   Variant as ProductVariantSearch,
@@ -238,8 +239,8 @@ export default function PosClient({
                           {item.name}
                         </span>
                         <span className="text-xs text-muted">
-                          SKU: {item.sku} | Unitario: Bs.{" "}
-                          {item.price.toFixed(2)}
+                          SKU: {item.sku} | Unitario:{" "}
+                          {formatCurrency(item.price)}
                         </span>
                       </div>
                     </div>
@@ -266,7 +267,7 @@ export default function PosClient({
                       </div>
 
                       <div className="w-20 text-right font-bold text-foreground">
-                        Bs. {(item.price * item.quantity).toFixed(2)}
+                        {formatCurrency(item.price * item.quantity)}
                       </div>
 
                       <button
@@ -444,13 +445,13 @@ export default function PosClient({
                         ? "text-green-600 dark:text-green-400" 
                         : isCredit ? "text-foreground" : "text-red-600 dark:text-red-400"
                       }`}>
-                        Bs. {totalPaid.toFixed(2)}
+                        {formatCurrency(totalPaid)}
                       </span>
                     </div>
                     
                     {!isCredit && Math.abs(totalPaid - total) > 0.01 && (
                       <p className="text-[10px] text-red-500 font-bold text-center">
-                        ⚠️ El total debe ser Bs. {total.toFixed(2)} para ventas al contado.
+                        ⚠️ El total debe ser {formatCurrency(total)} para ventas al contado.
                       </p>
                     )}
                   </div>
@@ -509,7 +510,7 @@ export default function PosClient({
                     <p className="mt-2 text-[10px] text-muted text-center tracking-tight">
                       Saldo restante:{" "}
                       <span className="font-bold text-red-600 dark:text-red-400">
-                        Bs. {(total - totalPaid).toFixed(2)}
+                        {formatCurrency(total - totalPaid)}
                       </span>
                     </p>
                     <p className="mt-1 text-[9px] text-center text-muted italic">
@@ -571,7 +572,7 @@ export default function PosClient({
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted font-medium">Subtotal</span>
                   <span className="font-bold text-foreground">
-                    Bs. {subtotal.toFixed(2)}
+                    {formatCurrency(subtotal)}
                   </span>
                 </div>
 
@@ -627,7 +628,7 @@ export default function PosClient({
                     Total
                   </span>
                   <span className="text-2xl font-black text-foreground">
-                    Bs. {total.toFixed(2)}
+                    {formatCurrency(total)}
                   </span>
                 </div>
               </div>

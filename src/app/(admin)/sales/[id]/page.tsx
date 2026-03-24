@@ -4,6 +4,7 @@ import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRe
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
 
 export async function generateMetadata({
   params,
@@ -232,7 +233,7 @@ export default async function SaleReceiptPage({
                       Pagado
                     </p>
                     <p className="text-sm font-black text-green-600 dark:text-green-400">
-                      Bs. {Number(sale.amountPaid).toFixed(2)}
+                      {formatCurrency(Number(sale.amountPaid))}
                     </p>
                   </div>
                   <div
@@ -244,10 +245,7 @@ export default async function SaleReceiptPage({
                     <p
                       className={`text-sm font-black ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}
                     >
-                      Bs.{" "}
-                      {(Number(sale.total) - Number(sale.amountPaid)).toFixed(
-                        2,
-                      )}
+                      {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}
                     </p>
                   </div>
                 </div>
@@ -276,7 +274,7 @@ export default async function SaleReceiptPage({
                       >
                         <div>
                           <p className="font-bold text-foreground">
-                            Bs. {Number(p.amount).toFixed(2)}
+                            {formatCurrency(Number(p.amount))}
                           </p>
                           <p className="text-[10px] text-muted uppercase tracking-tighter">
                             {formatDate(p.date)}
@@ -334,10 +332,10 @@ export default async function SaleReceiptPage({
                     </p>
                   </td>
                   <td className="px-6 py-4 text-right align-top text-muted">
-                    Bs. {Number(item.price).toFixed(2)}
+                    {formatCurrency(Number(item.price))}
                   </td>
                   <td className="px-6 py-4 text-right align-top font-black text-foreground">
-                    Bs. {(item.quantity * item.price).toFixed(2)}
+                    {formatCurrency(item.quantity * item.price)}
                   </td>
                 </tr>
               );
@@ -352,10 +350,7 @@ export default async function SaleReceiptPage({
             <div className="flex justify-between text-sm">
               <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Subtotal</span>
               <span className="font-black text-foreground">
-                Bs.{" "}
-                {sale.items
-                  .reduce((acc, item) => acc + item.quantity * item.price, 0)
-                  .toFixed(2)}
+                {formatCurrency(sale.items.reduce((acc, item) => acc + item.quantity * item.price, 0))}
               </span>
             </div>
 
@@ -363,7 +358,7 @@ export default async function SaleReceiptPage({
               <div className="flex justify-between text-sm">
                 <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Descuento</span>
                 <span className="font-black text-red-600 dark:text-red-400">
-                  -Bs. {Number(sale.discount).toFixed(2)}
+                  -{formatCurrency(Number(sale.discount))}
                 </span>
               </div>
             )}
@@ -372,7 +367,7 @@ export default async function SaleReceiptPage({
               <div className="flex justify-between text-sm">
                 <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Costo de Envío</span>
                 <span className="font-black text-foreground">
-                  Bs. {Number(sale.shipping).toFixed(2)}
+                  {formatCurrency(Number(sale.shipping))}
                 </span>
               </div>
             )}
@@ -380,7 +375,7 @@ export default async function SaleReceiptPage({
             <div className="flex justify-between border-t border-card-border pt-4">
               <span className="text-xl font-black text-foreground uppercase tracking-tighter">Total</span>
               <span className="text-3xl font-black text-foreground">
-                Bs. {Number(sale.total).toFixed(2)}
+                {formatCurrency(Number(sale.total))}
               </span>
             </div>
 
@@ -404,12 +399,12 @@ export default async function SaleReceiptPage({
                     <>
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-muted font-medium">Costo Total de Mercadería</span>
-                        <span className="font-bold text-foreground opacity-60">Bs. {saleCost.toFixed(2)}</span>
+                        <span className="font-bold text-foreground opacity-60">{formatCurrency(saleCost)}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-bold text-foreground">Utilidad Bruta</span>
                         <div className="text-right">
-                          <p className="text-lg font-black text-green-600 dark:text-green-400">Bs. {saleProfit.toFixed(2)}</p>
+                          <p className="text-lg font-black text-green-600 dark:text-green-400">{formatCurrency(saleProfit)}</p>
                           <p className="text-[10px] font-black text-green-700 dark:text-green-500 uppercase tracking-tighter bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-lg inline-block mt-1">
                             {margin.toFixed(1)}% Margen
                           </p>

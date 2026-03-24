@@ -23,6 +23,7 @@ import {
   importCsvAction,
   CsvImportRow,
 } from "./actions";
+import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 
 // ─── CSV helpers ────────────────────────────────────────────────────────────────
 const CSV_COLUMNS = [
@@ -520,7 +521,7 @@ export default function CollectionDetailClient({
               Invertido
             </p>
             <p className="text-xl font-black text-foreground">
-              Bs. {collection.totalInvestedBs.toFixed(2)}
+              {formatCurrency(collection.totalInvestedBs)}
             </p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
@@ -528,7 +529,7 @@ export default function CollectionDetailClient({
               Recuperado
             </p>
             <p className="text-xl font-black text-green-600 dark:text-green-400">
-              Bs. {collection.totalRecoveredBs.toFixed(2)}
+              {formatCurrency(collection.totalRecoveredBs)}
             </p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
@@ -548,7 +549,7 @@ export default function CollectionDetailClient({
         </div>
         <RoiBar percent={collection.roiPercent} />
         <p className="text-xs text-muted text-right">
-          Bs. {(collection.totalInvestedBs - collection.totalRecoveredBs).toFixed(2)} restante por
+          {formatCurrency(collection.totalInvestedBs - collection.totalRecoveredBs)} restante por
           recuperar
         </p>
       </div>
@@ -660,14 +661,14 @@ export default function CollectionDetailClient({
                       <div className="flex flex-wrap gap-4 text-xs text-muted mt-2 border-t border-card-border/50 pt-2">
                         <span>Tasa: {order.exchangeRate}</span>
                         {order.shippingEur != null && (
-                          <span>Envío: €{order.shippingEur.toFixed(2)}</span>
+                          <span>Envío: €{formatNumber(order.shippingEur)}</span>
                         )}
-                        <span>Subtotal: €{subtotalEur.toFixed(2)}</span>
+                        <span>Subtotal: €{formatNumber(subtotalEur)}</span>
                         <span className="font-bold text-foreground">
-                          Total: €{totalEur.toFixed(2)}
+                          Total: €{formatNumber(totalEur)}
                         </span>
                         <span className="font-bold text-foreground">
-                          Total Invertido: Bs. {totalInvertidoBs.toFixed(2)}
+                          Total Invertido: {formatCurrency(totalInvertidoBs)}
                         </span>
                         {order.receivedDate && <span>Recibido: {order.receivedDate}</span>}
                       </div>
@@ -1270,15 +1271,13 @@ export default function CollectionDetailClient({
                             {[row.color, row.size].filter(Boolean).join(" / ")}
                           </td>
                           <td className="py-2 px-3 text-right font-bold text-foreground">
-                            {row.price.toFixed(2)}
+                            {formatNumber(row.price)}
                           </td>
                           <td className="py-2 px-3 text-right text-muted">
-                            {row.costEur.toFixed(2)}
+                            {formatNumber(row.costEur)}
                           </td>
                           <td className="py-2 px-3 text-right text-muted">
-                            {(row.costEur * parseFloat(importConfig.exchangeRate || "0")).toFixed(
-                              2,
-                            )}
+                            {formatNumber(row.costEur * parseFloat(importConfig.exchangeRate || "0"))}
                           </td>
                           <td className="py-2 px-3 text-center font-black text-foreground">
                             {row.quantity}

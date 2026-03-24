@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from "@headlessui/react";
 import { CheckIcon, MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { formatCurrency } from "@/lib/utils/currency";
 
 export interface Variant {
   variantId: string;
@@ -104,7 +105,7 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                                 {variant.name} {variant.color ? `(${variant.color})` : ""} {variant.size ? `[${variant.size}]` : ""}
                               </span>
                               <span className="ml-2 text-[10px] font-black uppercase text-muted tracking-widest">
-                                Bs. {variant.price.toFixed(2)} | Stock: {variant.stock}
+                                {formatCurrency(variant.price)} | Stock: {variant.stock}
                               </span>
                             </div>
                           </div>

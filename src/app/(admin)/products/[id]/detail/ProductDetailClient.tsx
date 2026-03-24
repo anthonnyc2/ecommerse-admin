@@ -6,6 +6,7 @@ import { ProductWithDetails } from "@/core/domain/entities/Product";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
+import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 
 interface Props {
   product: ProductWithDetails;
@@ -167,7 +168,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                   Valor Inventario
                 </p>
                 <p className="text-xl font-black text-foreground mt-1 text-blue-600 dark:text-blue-400">
-                  Bs. {kpis.inventoryValue.toFixed(2)}
+                  {formatCurrency(kpis.inventoryValue)}
                 </p>
               </div>
               <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
@@ -175,7 +176,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                   Ganancia Esperada
                 </p>
                 <p className="text-xl font-black text-foreground mt-1 text-green-600 dark:text-green-400">
-                  Bs. {kpis.expectedProfit.toFixed(2)}
+                  {formatCurrency(kpis.expectedProfit)}
                 </p>
               </div>
               <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
@@ -263,17 +264,17 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                             </span>
                           </td>
                           <td className="px-5 py-4 text-right align-middle font-medium text-muted">
-                            Bs. {cost.toFixed(2)}
+                            {formatCurrency(cost)}
                             <div className="text-[10px] mt-0.5 opacity-50">
-                              (€{(v.costEur || 0).toFixed(2)} + €{(v.shippingEur || 0).toFixed(2)})
+                              (€{formatNumber(v.costEur || 0)} + €{formatNumber(v.shippingEur || 0)})
                               × {v.exchangeRate || 1}
                             </div>
                           </td>
                           <td className="px-5 py-4 text-right align-middle">
-                            <div className="font-black text-foreground">Bs. {price.toFixed(2)}</div>
+                            <div className="font-black text-foreground">{formatCurrency(price)}</div>
                             {v.compareAtPrice && v.compareAtPrice > price && (
                               <div className="text-[10px] line-through text-muted mt-0.5">
-                                Bs. {v.compareAtPrice.toFixed(2)}
+                                {formatCurrency(v.compareAtPrice)}
                               </div>
                             )}
                           </td>
@@ -290,7 +291,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                               {margin.toFixed(1)}%
                             </span>
                             <div className="text-[10px] text-muted font-medium mt-0.5">
-                              Utilidad: Bs. {(price - cost).toFixed(2)}
+                              Utilidad: {formatCurrency(price - cost)}
                             </div>
                           </td>
                         </tr>
