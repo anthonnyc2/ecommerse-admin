@@ -1,5 +1,6 @@
 "use client";
 
+import imageCompression from "browser-image-compression";
 import { useState } from "react";
 import { createClient } from "@/infrastructure/supabase/client";
 import Image from "next/image";
@@ -32,10 +33,27 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
     setIsUploading(true);
     const newImages = [...images];
 
+    const compressionOptions = {
+      maxSizeMB: 0.2, // ~200KB máximo
+      maxWidthOrHeight: 1280,
+      useWebWorker: true,
+      initialQuality: 0.8,
+      fileType: "image/webp" as const,
+    };
+
     for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
+      let file = files[i];
+      
+      try {
+        console.log(`Comprimiendo ${file.name} (original: ${(file.size / 1024 / 1024).toFixed(2)}MB)...`);
+        file = await imageCompression(file, compressionOptions);
+        console.log(`Tamaño final: ${(file.size / 1024 / 1024).toFixed(2)}MB`);
+      } catch (error) {
+        console.error("Error comprimiendo imagen:", error);
+      }
+
+      // Forzamos extensión .webp ya que convertimos el formato
+      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.webp`;
       const filePath = `products/${fileName}`;
 
       const { error: uploadError } = await supabase.storage

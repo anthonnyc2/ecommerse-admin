@@ -86,6 +86,13 @@ El esquema en PostgreSQL incluye las tablas:
 - `GET /api/products/filters`: Metadata de categorías, colores y tallas para filtros dinámicos.
 - `GET /api/categories` & `GET /api/colors`: Endpoints auxiliares para la gestión de productos.
 
+### 10. Optimización de Imágenes
+Para garantizar que el proyecto se mantenga dentro de los límites de la **capa gratuita de Supabase (5GB Egress)**:
+- **Compresión en Origen**: Todas las imágenes subidas desde el panel se comprimen automáticamente antes de enviarse al Storage.
+- **Formato WebP**: El sistema convierte cualquier formato (JPG, PNG) al estándar **WebP** para máxima eficiencia.
+- **Dimensionamiento**: Se redimensionan a un máximo de **1280px**, reduciendo el peso de ~1.5MB a ~100KB-150KB por archivo (ahorro del 90%).
+- **Librería**: Utiliza `browser-image-compression` procesando las imágenes en segundo plano (Web Workers).
+
 ## Reglas de Negocio Clave
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
 - Las ventas **nunca se eliminan**; se cancelan con un cambio de estado.
