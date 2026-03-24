@@ -23,6 +23,7 @@ export async function generateMetadata({
 }
 import CancelSaleButton from "./CancelSaleButton";
 import RegisterPaymentForm from "./RegisterPaymentForm";
+import EditCustomerButton from "./EditCustomerButton";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 export default async function SaleReceiptPage({
@@ -36,10 +37,11 @@ export default async function SaleReceiptPage({
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const [sale, products, payments] = await Promise.all([
+  const [sale, products, payments, customers] = await Promise.all([
     saleRepo.getSaleById(resolvedParams.id).catch(() => null),
     productRepo.getAllProducts().catch(() => []),
     saleRepo.getPaymentsBySaleId(resolvedParams.id).catch(() => []),
+    saleRepo.getAllCustomers().catch(() => []),
   ]);
 
   if (sale) {
@@ -142,9 +144,17 @@ export default async function SaleReceiptPage({
         {/* Customer Info */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">
-              Cliente
-            </h3>
+            <div className="flex items-center">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">
+                Cliente
+              </h3>
+              <EditCustomerButton 
+                saleId={sale.id}
+                customers={customers}
+                currentCustomerId={sale.customerId}
+                saleStatus={sale.status}
+              />
+            </div>
             {sale.customer ? (
               <div className="text-sm">
                 <p className="font-bold text-foreground">

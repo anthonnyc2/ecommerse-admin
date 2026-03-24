@@ -411,4 +411,16 @@ export class SupabaseSaleRepository implements ISaleRepository {
       createdAt: item.created_at,
     };
   }
+
+  async updateSaleCustomer(saleId: string, customerId: string | null): Promise<void> {
+    const supabase = this.supabase;
+    const { error } = await supabase
+      .from("sales")
+      .update({ customer_id: customerId })
+      .eq("id", saleId);
+
+    if (error) {
+      throw new Error(`Failed to update sale customer: ${error.message}`);
+    }
+  }
 }

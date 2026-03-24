@@ -11,6 +11,7 @@ export interface ISaleRepository {
     initialPayments?: { method: string, amount: number, note?: string | null }[]
   ): Promise<SaleWithDetails>;
   cancelSale(saleId: string): Promise<boolean>;
+  updateSaleCustomer(saleId: string, customerId: string | null): Promise<void>;
   
   // Payments
   getPaymentsBySaleId(saleId: string): Promise<Payment[]>;
