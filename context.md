@@ -86,12 +86,17 @@ El esquema en PostgreSQL incluye las tablas:
 - `GET /api/products/filters`: Metadata de categorías, colores y tallas para filtros dinámicos.
 - `GET /api/categories` & `GET /api/colors`: Endpoints auxiliares para la gestión de productos.
 
-### 10. Optimización de Imágenes
-Para garantizar que el proyecto se mantenga dentro de los límites de la **capa gratuita de Supabase (5GB Egress)**:
-- **Compresión en Origen**: Todas las imágenes subidas desde el panel se comprimen automáticamente antes de enviarse al Storage.
-- **Formato WebP**: El sistema convierte cualquier formato (JPG, PNG) al estándar **WebP** para máxima eficiencia.
-- **Dimensionamiento**: Se redimensionan a un máximo de **1280px**, reduciendo el peso de ~1.5MB a ~100KB-150KB por archivo (ahorro del 90%).
-- **Librería**: Utiliza `browser-image-compression` procesando las imágenes en segundo plano (Web Workers).
+### 10. Optimización de Imágenes & Seguridad API
+- **Optimización de Imágenes**:
+    - **Compresión en Origen**: Todas las imágenes se comprimen automáticamente antes de la subida.
+    - **Formato WebP**: Conversión forzada al estándar **WebP** y redimensionamiento a **1280px**.
+    - **Ahorro**: Reducción de peso de ~1.5MB a ~100KB (90% menos Egress).
+- **Seguridad CORS y Orígenes**:
+    - Se ha restringido el acceso a la API mediante Middleware para permitir únicamente solicitudes desde dominios autorizados:
+        - `https://rb-admin-panel.vercel.app` (Admin)
+        - `https://raquelboutique.vercel.app` (Frontend)
+        - `localhost` (Desarrollo)
+    - Cualquier solicitud externa (ej. Postman sin headers correctos u otros sitios) recibe un error **403 Forbidden**.
 
 ## Reglas de Negocio Clave
 - Productos **inactivos** (`active = false`) no aparecen en el inventario ni en el POS.
