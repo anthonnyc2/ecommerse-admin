@@ -37,7 +37,6 @@ export default async function CatalogPrintPage({
   return (
     <CatalogPrintClient
       products={catalogData.products}
-      total={catalogData.total}
       filters={filtersData}
       currentFilters={{
         category: params.category || "",
