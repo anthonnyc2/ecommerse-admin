@@ -164,6 +164,11 @@ input[type="number"] {
     max-height: 47vh;
   }
 
+  /* Add margin to cards that start on a new page (3, 5, 7...) */
+  .catalog-card:nth-child(2n + 1):not(:first-child) {
+    margin-top: 4cm !important;
+  }
+
   /* Ensure images print correctly */
   img {
     -webkit-print-color-adjust: exact;
