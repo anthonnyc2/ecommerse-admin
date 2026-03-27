@@ -25,8 +25,12 @@ export default async function CatalogPrintPage({
   };
 
   const useCase = new GetCatalogProducts(repository);
+  const hasFilters = params.category || params.color || params.size;
+
   const [catalogData, filtersData] = await Promise.all([
-    useCase.execute(filters),
+    hasFilters
+      ? useCase.execute(filters)
+      : Promise.resolve({ products: [], total: 0 }),
     repository.getCatalogFilters(),
   ]);
 

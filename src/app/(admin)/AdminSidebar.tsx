@@ -106,12 +106,12 @@ export default function AdminSidebar() {
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="w-64 bg-card border-r border-card-border hidden md:flex flex-col shrink-0 animate-in fade-in slide-in-from-left duration-500 h-screen sticky top-0">
+      <aside className="w-64 bg-card border-r border-card-border hidden md:flex flex-col shrink-0 animate-in fade-in slide-in-from-left duration-500 h-screen sticky top-0 print:hidden">
         <SidebarContent onLinkClick={close} pathname={pathname} />
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="md:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-card border-b border-card-border/50 flex items-center justify-between px-6 shadow-sm">
+      <header className="md:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-card border-b border-card-border/50 flex items-center justify-between px-6 shadow-sm print:hidden">
         <Link
           href="/dashboard"
           className="font-black text-lg tracking-tighter text-foreground"
@@ -143,7 +143,7 @@ export default function AdminSidebar() {
       <aside
         className={`md:hidden fixed top-0 left-0 z-40 h-full w-72 bg-card border-r border-card-border flex flex-col transform transition-transform duration-500 ease-in-out ${
           isOpen ? "translate-x-0" : "-translate-x-full"
-        } shadow-2xl`}
+        } shadow-2xl print:hidden`}
       >
         <SidebarContent onLinkClick={close} pathname={pathname} />
       </aside>
