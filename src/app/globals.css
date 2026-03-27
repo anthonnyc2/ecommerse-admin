@@ -166,7 +166,7 @@ input[type="number"] {
 
   /* Add margin to cards that start on a new page (3, 5, 7...) */
   .catalog-card:nth-child(2n + 1):not(:first-child) {
-    margin-top: 4cm !important;
+    margin-top: 2cm !important;
   }
 
   /* Ensure images print correctly */
