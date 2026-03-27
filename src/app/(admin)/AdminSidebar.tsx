@@ -15,6 +15,7 @@ import {
   XMarkIcon,
   TagIcon,
   ArchiveBoxIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 
 const navLinks = [
@@ -24,6 +25,7 @@ const navLinks = [
   { href: "/inventory", label: "Inventario", icon: InboxStackIcon },
   { href: "/sales", label: "Ventas", icon: CreditCardIcon },
   { href: "/expenses", label: "Gastos", icon: BanknotesIcon },
+  { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
   { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon },
   { href: "/attributes", label: "Atributos", icon: TagIcon },
 ];
