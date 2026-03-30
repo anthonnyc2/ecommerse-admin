@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "prepare": "husky install"
+    "prepare": "husky install",
+    "release": "bash scripts/release.sh"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
