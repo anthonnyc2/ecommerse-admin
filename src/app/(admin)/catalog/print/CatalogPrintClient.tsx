@@ -88,7 +88,9 @@ export default function CatalogPrintClient({
     <div className="catalog-print-page">
       {/* ── Controls (Hidden when printing) ── */}
       <div className="print:hidden space-y-6">
-        <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Catálogo PDF" }]} />
+        <Breadcrumbs
+          items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Catálogo PDF" }]}
+        />
 
         <div className="sm:flex sm:items-center sm:justify-between px-1">
           <div>
@@ -132,7 +134,11 @@ export default function CatalogPrintClient({
               <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                 Color
               </label>
-              <select value={color} onChange={(e) => setColor(e.target.value)} className={selectClass}>
+              <select
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className={selectClass}
+              >
                 <option value="">Todos</option>
                 {filters.colors.map((c) => (
                   <option key={c} value={c}>
@@ -146,7 +152,11 @@ export default function CatalogPrintClient({
               <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
                 Talla
               </label>
-              <select value={size} onChange={(e) => setSize(e.target.value)} className={selectClass}>
+              <select
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+                className={selectClass}
+              >
                 <option value="">Todas</option>
                 {filters.sizes.map((s) => (
                   <option key={s} value={s}>
@@ -194,15 +204,19 @@ export default function CatalogPrintClient({
         <div className="mt-6 print:mt-0 space-y-4 print:space-y-0">
           {pages.map((pageItems, pageIdx) => (
             <div key={pageIdx} className="print:break-after-page print:page-break-after-always">
-              {pageItems.map((item, idx) => (
-                <div key={`${item.product.id}-${item.color || idx}`} className="print:mt-0">
-                  <CatalogProductCard
-                    product={item.product}
-                    targetColor={item.color}
-                    isPageStart={idx === 0 && pageIdx !== 0}
-                  />
-                </div>
-              ))}
+              {pageItems.map((item, idx) => {
+                const globalIndex = pageIdx * 2 + idx + 1;
+                return (
+                  <div key={`${item.product.id}-${item.color || idx}`} className="print:mt-0">
+                    <CatalogProductCard
+                      index={globalIndex}
+                      product={item.product}
+                      targetColor={item.color}
+                      isPageStart={idx === 0 && pageIdx !== 0}
+                    />
+                  </div>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -213,10 +227,12 @@ export default function CatalogPrintClient({
 
 /* ── Magazine-Style Product Card ── */
 function CatalogProductCard({
+  index,
   product,
   targetColor,
   isPageStart,
 }: {
+  index: number;
   product: PublicProductWithDetails;
   targetColor: string | null;
   isPageStart?: boolean;
@@ -263,6 +279,11 @@ function CatalogProductCard({
       <div className="grid grid-cols-[3fr_2fr] print:grid-cols-[3fr_2fr]">
         {/* Left: Main Image */}
         <div className="relative aspect-[3/4] print:aspect-[4/5] bg-neutral-100 print:bg-gray-50 row-span-2">
+          {/* Reference Badge */}
+          <div className="absolute top-4 left-3 print:top-4 print:left-2 z-10 w-8 h-8 print:w-7 print:h-7 bg-black text-white flex items-center justify-center rounded-lg text-[10px] print:text-[10px] font-black shadow-lg border border-white/20">
+            {index}
+          </div>
+
           {mainImage ? (
             <Image src={mainImage} alt={product.name} fill className="object-cover" sizes="50vw" />
           ) : (
@@ -319,7 +340,7 @@ function CatalogProductCard({
 
           {/* WhatsApp Command */}
           <a
-            href={`https://wa.me/59165864255?text=${encodeURIComponent(`Hola! Quería consultar disponibilidad de: ${product.name}${targetColor ? ` en color ${targetColor}` : ""}`)}`}
+            href={`https://wa.me/59165864255?text=${encodeURIComponent(`Hola! Quería consultar disponibilidad del producto #${index}: ${product.name}${targetColor ? ` en color ${targetColor}` : ""}`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-1.5 print:mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-white rounded-full text-[9px] print:text-[7px] font-black uppercase tracking-wider hover:opacity-90 transition-all shadow-sm print:shadow-none no-underline"
