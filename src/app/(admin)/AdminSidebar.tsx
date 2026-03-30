@@ -21,15 +21,15 @@ import {
 
 const navLinks = [
   { href: "/dashboard", label: "Dashboard", icon: Squares2X2Icon },
+  { href: "/sales", label: "Ventas", icon: CreditCardIcon },
+  { href: "/finances", label: "Finanzas", icon: CurrencyDollarIcon },
   { href: "/products", label: "Productos", icon: ShoppingBagIcon },
   { href: "/customers", label: "Clientes", icon: UsersIcon },
   { href: "/inventory", label: "Inventario", icon: InboxStackIcon },
-  { href: "/sales", label: "Ventas", icon: CreditCardIcon },
   { href: "/expenses", label: "Gastos", icon: BanknotesIcon },
-  { href: "/finances", label: "Finanzas", icon: CurrencyDollarIcon },
-  { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
   { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon },
   { href: "/attributes", label: "Atributos", icon: TagIcon },
+  { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
 ];
 
 function linkClass(pathname: string, href: string) {
@@ -41,13 +41,7 @@ function linkClass(pathname: string, href: string) {
   }`;
 }
 
-function SidebarContent({
-  onLinkClick,
-  pathname,
-}: {
-  onLinkClick: () => void;
-  pathname: string;
-}) {
+function SidebarContent({ onLinkClick, pathname }: { onLinkClick: () => void; pathname: string }) {
   return (
     <>
       <div className="h-20 flex items-center px-6 border-b border-card-border/50 shrink-0">
@@ -59,17 +53,14 @@ function SidebarContent({
           <div className="w-8 h-8 bg-foreground rounded-lg flex items-center justify-center text-background transform group-hover:rotate-6 transition-transform">
             RB
           </div>
-          <span className="uppercase tracking-widest text-[13px]">
-            Raquel Admin
-          </span>
+          <span className="uppercase tracking-widest text-[13px]">Raquel Admin</span>
         </Link>
       </div>
 
       <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto custom-scrollbar">
         {navLinks.map((link) => {
           const Icon = link.icon;
-          const isActive =
-            pathname === link.href || pathname.startsWith(link.href + "/");
+          const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
 
           return (
             <Link
@@ -78,9 +69,7 @@ function SidebarContent({
               className={linkClass(pathname, link.href)}
               onClick={onLinkClick}
             >
-              <Icon
-                className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : "stroke-[1.5]"}`}
-              />
+              <Icon className={`h-5 w-5 ${isActive ? "stroke-[2.5]" : "stroke-[1.5]"}`} />
               {link.label}
             </Link>
           );
@@ -114,10 +103,7 @@ export default function AdminSidebar() {
 
       {/* Mobile Top Bar */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-card border-b border-card-border/50 flex items-center justify-between px-6 shadow-sm print:hidden">
-        <Link
-          href="/dashboard"
-          className="font-black text-lg tracking-tighter text-foreground"
-        >
+        <Link href="/dashboard" className="font-black text-lg tracking-tighter text-foreground">
           RAQUEL BOUTIQUE
         </Link>
         <button
@@ -125,11 +111,7 @@ export default function AdminSidebar() {
           className="p-2 rounded-xl text-muted hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors border border-card-border"
           aria-label="Abrir menú"
         >
-          {isOpen ? (
-            <XMarkIcon className="w-6 h-6" />
-          ) : (
-            <Bars3Icon className="w-6 h-6" />
-          )}
+          {isOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
         </button>
       </header>
 

@@ -116,14 +116,17 @@ export default function ExpensesClient({
             <ChartBarIcon className="-ml-1 mr-2 h-5 w-5" />
             Estadísticas
           </Link>
-          <button
-            onClick={handleAddNew}
-            className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
-          >
-            <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
-            Nuevo Gasto
-          </button>
         </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          onClick={handleAddNew}
+          className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+        >
+          <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
+          Nuevo Gasto
+        </button>
       </div>
 
       {/* Expenses Table */}
