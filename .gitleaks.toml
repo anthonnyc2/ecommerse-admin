@@ -1,0 +1,6 @@
+# Allowlist for historical commits containing local dev keys
+# See: https://github.com/gitleaks/gitleaks#configuration
+[[allowlists]]
+description = "Supabase local dev keys in initial walkthrough doc (127.0.0.1, not production)"
+# Allowlist the specific commit where these local dev keys were written into docs/
+commits = ["f14f3ac0ed98a20102e73d1621804090a6b272fc"]

@@ -22,7 +22,7 @@ fi
 
 # 3. Escaneo de secretos expuestos
 echo "🔑 Buscando posibles secretos expuestos..."
-npx gitleaks detect --staged
+gitleaks detect --source .
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Posibles secretos detectados. Revisa tu código antes de subirlo."
