@@ -1,5 +1,6 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import StatsClient from "./StatsClient";
 import { startOfMonth, endOfMonth, parseISO, format } from "date-fns";
 
@@ -15,7 +16,8 @@ interface PageProps {
 export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const supabase = await createClient();
-  const repo = new SupabaseExpenseRepository(supabase);
+  const expensesRepo = new SupabaseExpenseRepository(supabase);
+  const salesRepo = new SupabaseSaleRepository(supabase);
 
   // Default to current month if dates are missing
   const now = new Date();
@@ -29,7 +31,34 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const validStart = isNaN(startDate.getTime()) ? defaultStart : startDate;
   const validEnd = isNaN(endDate.getTime()) ? defaultEnd : endDate;
 
-  const expenses = await repo.findByDateRange(validStart, validEnd);
+  // Fetch both manual expenses and sales for discounts
+  const [manualExpenses, sales] = await Promise.all([
+    expensesRepo.findByDateRange(validStart, validEnd),
+    salesRepo.getAllSales({
+      startDate: format(validStart, "yyyy-MM-dd"),
+      endDate: format(validEnd, "yyyy-MM-dd"),
+    }),
+  ]);
+
+  // Calculate total discounts as a virtual expense
+  const completedSales = sales.filter((s) => s.status !== "CANCELLED");
+  const totalDiscounts = completedSales.reduce((acc, s) => acc + (Number(s.discount) || 0), 0);
+
+  // Combine manual expenses with the virtual discount expense
+  const expenses = [...manualExpenses];
+
+  if (totalDiscounts > 0) {
+    expenses.push({
+      id: "virtual-discount",
+      description: "Sumatoria de descuentos otorgados en ventas",
+      amount: totalDiscounts,
+      category: "Descuento en Ventas", // Category for the chart
+      date: validEnd,
+      note: "Gasto virtual generado automáticamente desde las ventas del periodo",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  }
 
   return (
     <div className="space-y-6">

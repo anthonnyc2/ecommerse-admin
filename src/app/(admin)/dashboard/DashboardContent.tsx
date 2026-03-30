@@ -71,20 +71,29 @@ export default async function DashboardContent({
     return acc + saleCost;
   }, 0);
 
-  // La utilidad es: (Suma de precios de items - Descuentos) - Costo total de items
-  // Nota: No incluimos el shipping en la utilidad ya que suele ser un costo operativo passthrough
-  const totalSalesNet = completedSales.reduce((acc, sale) => {
+  // Cálculos Básicos de Rentabilidad
+  const totalGrossRevenue = completedSales.reduce((acc, sale) => {
     const subtotal = sale.items.reduce((itemAcc, item) => itemAcc + item.price * item.quantity, 0);
-    return acc + (subtotal - Number(sale.discount || 0));
+    return acc + subtotal;
   }, 0);
 
-  const totalProfitBruta = totalSalesNet - totalCost;
-  const marginPercentage = totalSalesNet > 0 ? (totalProfitBruta / totalSalesNet) * 100 : 0;
+  const totalDiscounts = completedSales.reduce(
+    (acc, sale) => acc + (Number(sale.discount) || 0),
+    0,
+  );
+  const totalOpex = expenses.reduce((acc, exp) => acc + exp.amount, 0);
 
-  // OPEX (Gastos Operativos)
-  const totalExpenses = expenses.reduce((acc, exp) => acc + exp.amount, 0);
-  const netUtility = totalProfitBruta - totalExpenses;
-  const netMarginPercentage = totalSalesNet > 0 ? (netUtility / totalSalesNet) * 100 : 0;
+  // Utilidad Bruta: (Ingresos antes de descuentos - Costos de mercadería)
+  const totalGrossProfit = totalGrossRevenue - totalCost;
+  const grossMarginPercentage =
+    totalGrossRevenue > 0 ? (totalGrossProfit / totalGrossRevenue) * 100 : 0;
+
+  // Gastos Totales: (OPEX Manual + Descuentos en Ventas)
+  const totalFinancialDrains = totalOpex + totalDiscounts;
+
+  // Utilidad Neta: (Utilidad Bruta - Gastos Totales)
+  const netUtility = totalGrossProfit - totalFinancialDrains;
+  const netMarginPercentage = totalGrossRevenue > 0 ? (netUtility / totalGrossRevenue) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -139,11 +148,11 @@ export default async function DashboardContent({
           <div className="flex justify-between items-start">
             <dt className="text-sm font-medium text-muted truncate">Utilidad Bruta</dt>
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 uppercase tracking-tighter">
-              {marginPercentage.toFixed(1)}% Margen
+              {grossMarginPercentage.toFixed(1)}% Margen
             </span>
           </div>
           <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">
-            {formatCurrency(totalProfitBruta)}
+            {formatCurrency(totalGrossProfit)}
           </dd>
         </div>
 
@@ -154,8 +163,11 @@ export default async function DashboardContent({
         >
           <dt className="text-sm font-medium text-muted truncate italic">Gastos (OPEX) →</dt>
           <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">
-            {formatCurrency(totalExpenses)}
+            {formatCurrency(totalFinancialDrains)}
           </dd>
+          <p className="mt-1 text-[10px] text-muted font-bold uppercase tracking-tight">
+            Inc. {formatCurrency(totalDiscounts)} en descuentos
+          </p>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-red-600 dark:text-red-400">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z" />
