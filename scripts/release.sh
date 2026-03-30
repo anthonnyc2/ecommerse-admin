@@ -25,7 +25,7 @@ case "$choice" in
     echo "📦 Actualizando versión Minor..."
     npm version minor
     ;;
-  M)
+  M|)
     echo "📦 Actualizando versión Major..."
     npm version major
     ;;
