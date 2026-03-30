@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 👠 Raquel Boutique - Admin Panel & API
 
-## Getting Started
+Bienvenido al centro de operaciones de **Raquel Boutique**. Este proyecto es un Panel Administrativo moderno y dinámico diseñado para gestionar el inventario, las ventas y las finanzas del negocio, sirviendo a su vez como la **API principal** para el catálogo web.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 🚀 Módulos Principales
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 📊 Dashboard & Analítica
+Visualiza el rendimiento de tu negocio en tiempo real. Métricas de ventas completadas, órdenes diarias y filtros temporales personalizados.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 🛒 Ventas & POS (Punto de Venta)
+Sistema interactivo para registrar órdenes.
+- **Selector Inteligente**: Búsqueda rápida de productos y variantes.
+- **Gestión de Pagos**: Soporte para cobros totales, abonos (ventas a crédito) y múltiples métodos de pago.
+- **Recibos**: Vista detallada de cada orden con historial de transacciones.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 🏦 Finanzas & Tesorería
+Control absoluto de cada centavo en el negocio.
+- **Multicuentas**: Gestión de Bancos, Efectivo y Billeteras Digitales con iconos e identidad visual.
+- **Libro Mayor (Ledger)**: Historial unificado de todos los movimientos.
+- **Traspasos**: Movimientos entre cuentas con manejo de moneda extranjera (EUR/USD -> BOB).
 
-## Learn More
+### 📦 Inventario & Catálogo
+Gestión profesional del stock.
+- **Variantes**: Control por talla, color y SKU.
+- **Auditoría**: Registro automático de cada movimiento (venta, restock, devolución).
+- **Optimización**: Subida de imágenes comprimidas automáticamente a formato WebP.
 
-To learn more about Next.js, take a look at the following resources:
+### 💶 Inversión & Colecciones
+Seguimiento de la rentabilidad real.
+- **ROI por Colección**: Cálculo automático de rendimiento (Invertido vs Recuperado).
+- **Pedidos a Proveedores**: Manejo de órdenes de compra con costos dinámicos por tasa de cambio.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 🛠️ Stack Tecnológico
 
-## Deploy on Vercel
+- **Frontend**: [Next.js 15](https://nextjs.org) (App Router)
+- **Backend/BaaS**: [Supabase](https://supabase.com) (PostgreSQL, Auth, Storage, Edge Functions)
+- **Estilos**: Tailwind CSS con sistema de diseño premium (modo oscuro/claro)
+- **Lógica**: Clean Architecture (Usecases y Repositorios desacoplados)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## ⚙️ Configuración del Entorno
+
+1. Realiza una copia de `.env.example` a `.env.local`:
+   ```bash
+   cp .env.example .env.local
+   ```
+2. Completa las credenciales de tu proyecto Supabase.
+3. Instala las dependencias:
+   ```bash
+   npm install
+   ```
+4. Inicia el servidor de desarrollo:
+   ```bash
+   npm run dev
+   ```
+
+---
+
+## 📚 Documentación Adicional
+
+Para más detalles sobre la arquitectura y las reglas de negocio, consulta nuestra documentación técnica:
+
+- [📄 Contexto del Proyecto](docs/CONTEXT.md)
+- [🛣️ Roadmap de Desarrollo](docs/ROADMAP.md)
+- [🏗️ Guía de Arquitectura](docs/architecture_guide.md)
+
+---
+*Desarrollado con ❤️ para Raquel Boutique.*

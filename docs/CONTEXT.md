@@ -22,6 +22,7 @@ El esquema en PostgreSQL incluye las tablas:
 - `customers`, `sales`, `sale_items` (Ventas e ingresos)
 - `expenses` (Gastos operativos / OPEX)
 - `collections`, `purchase_orders`, `purchase_order_items` (Gestión de inversión y pedidos)
+- `financial_accounts`, `financial_transactions` (Tesorería, libro mayor y saldos)
 
 ### Vistas Especiales
 - **`collection_roi`**: Calcula el total invertido vs total recuperado y el porcentaje de ROI por colección.
@@ -71,11 +72,21 @@ El esquema en PostgreSQL incluye las tablas:
 - **Crear** (`/customers/new`): Formulario con validación de teléfono obligatorio y único.
 - **Editar** (`/customers/[id]`): Formulario pre-llenado.
 
-### 7. Gastos Operativos (`/expenses`)
+### 8. Módulo de Finanzas & Gestión de Cuentas (`/finances`)
+- **Multicuentas**: Permite gestionar diversos origenes de fondos como Bancos, Efectivo y Billeteras Digitales.
+- **Personalización**: Cada cuenta puede tener un nombre, icono dinámico por tipo y un color identificativo persistente en la base de datos.
+- **Libro Mayor (Ledger)**: Registro centralizado de todos los movimientos. Soporta:
+    - **Transacciones Manuales**: Ingresos y egresos directos con descripción y referencia.
+    - **Traspasos**: Movimientos entre cuentas con manejo automático de **tasas de cambio** (EUR/USD a BOB).
+    - **Saldos Iniciales**: Registro automático del balance de apertura al crear una cuenta.
+- **Seguridad de Integridad**: El sistema impide la eliminación de cuentas que tengan un historial de transacciones vinculado.
+
+### 9. Gastos Operativos (`/expenses`)
 - Gestión de **OPEX**: Registro de gastos de Marketing, Insumos, Alquiler, Transporte, etc.
+- **Integración Financiera**: Al registrar un gasto, el usuario selecciona de qué cuenta (en BOB) se descontará el monto.
 - Permite crear, editar y eliminar registros de gastos con fecha, categoría y notas.
 
-### 8. Colecciones e Inversión (Lógica Implementada)
+### 10. Colecciones e Inversión (Lógica Implementada)
 - Gestión de pedidos a proveedores con manejo de **moneda extranjera (EUR)** y tasa de cambio.
 - Cálculo automático de costos en Bolívares al recibir mercancía.
 - Seguimiento de ROI por colección para medir rentabilidad real.
