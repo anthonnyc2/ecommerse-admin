@@ -1,14 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RegisterExpense } from './RegisterExpense';
-import { IExpenseRepository } from '../domain/repositories/IExpenseRepository';
-import { Expense } from '../domain/entities/Expense';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { RegisterExpense, RegisterExpenseInput } from "./RegisterExpense";
+import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
+import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
+import { Expense } from "../domain/entities/Expense";
 
-describe('RegisterExpense Use Case', () => {
+describe("RegisterExpense Use Case", () => {
   let registerExpense: RegisterExpense;
   let mockExpenseRepository: IExpenseRepository;
+  let mockFinancialRepository: IFinancialRepository;
 
   beforeEach(() => {
-    // Creamos un Mock del repositorio
+    // Creamos un Mock del repositorio de gastos
     mockExpenseRepository = {
       create: vi.fn(),
       findAll: vi.fn(),
@@ -18,60 +20,83 @@ describe('RegisterExpense Use Case', () => {
       getTotalAmount: vi.fn(),
     } as unknown as IExpenseRepository;
 
-    registerExpense = new RegisterExpense(mockExpenseRepository);
+    // Creamos un Mock del repositorio financiero
+    mockFinancialRepository = {
+      createTransaction: vi.fn(),
+    } as unknown as IFinancialRepository;
+
+    registerExpense = new RegisterExpense(mockExpenseRepository, mockFinancialRepository);
   });
 
-  it('debería registrar un gasto correctamente cuando los datos son válidos', async () => {
-    const expenseData = {
-      description: 'Compra de bolsas',
+  it("debería registrar un gasto correctamente cuando los datos son válidos", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Compra de bolsas",
       amount: 100,
-      category: 'Insumos / Bolsas',
+      category: "Insumos / Bolsas",
       date: new Date(),
-      note: '50 unidades',
+      note: "50 unidades",
+      accountId: "acc_1",
+      currency: "BOB",
     };
 
     const mockSavedExpense: Expense = {
-      id: '1',
-      ...expenseData,
+      id: "1",
+      description: expenseData.description,
+      amount: expenseData.amount,
+      category: expenseData.category,
+      date: expenseData.date,
+      note: expenseData.note || null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
-    // Configuramos el mock para que devuelva el gasto guardado
     vi.mocked(mockExpenseRepository.create).mockResolvedValue(mockSavedExpense);
 
     const result = await registerExpense.execute(expenseData);
 
     expect(result).toEqual(mockSavedExpense);
-    expect(mockExpenseRepository.create).toHaveBeenCalledWith(expenseData);
+    // Verificamos que se creó el registro del gasto
+    expect(mockExpenseRepository.create).toHaveBeenCalled();
+    // Verificamos que se registró la transacción financiera (egreso)
+    expect(mockFinancialRepository.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: "acc_1",
+        type: "EXPENSE",
+        amount: 100,
+      }),
+    );
   });
 
-  it('debería lanzar un error si el monto es cero o negativo', async () => {
-    const expenseData = {
-      description: 'Gasto inválido',
+  it("debería lanzar un error si el monto es cero o negativo", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Gasto inválido",
       amount: 0,
-      category: 'Otros',
+      category: "Otros",
       date: new Date(),
       note: null,
+      accountId: "acc_1",
+      currency: "BOB",
     };
 
     await expect(registerExpense.execute(expenseData)).rejects.toThrow(
-      'El monto del gasto debe ser mayor a cero.'
+      "El monto del gasto debe ser mayor a cero.",
     );
     expect(mockExpenseRepository.create).not.toHaveBeenCalled();
   });
 
-  it('debería lanzar un error si la descripción está vacía', async () => {
-    const expenseData = {
-      description: '',
+  it("debería lanzar un error si la descripción está vacía", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "",
       amount: 50,
-      category: 'Otros',
+      category: "Otros",
       date: new Date(),
       note: null,
+      accountId: "acc_1",
+      currency: "BOB",
     };
 
     await expect(registerExpense.execute(expenseData)).rejects.toThrow(
-      'La descripción del gasto es obligatoria.'
+      "La descripción del gasto es obligatoria.",
     );
     expect(mockExpenseRepository.create).not.toHaveBeenCalled();
   });

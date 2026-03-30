@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RegisterSale, RegisterSaleInput } from './RegisterSale';
 import { ISaleRepository } from '../domain/repositories/ISaleRepository';
 import { IInventoryRepository } from '../domain/repositories/IInventoryRepository';
+import { IFinancialRepository } from '../domain/repositories/IFinancialRepository';
 import { SaleWithDetails } from '../domain/entities/Sale';
 
 describe('RegisterSale Use Case', () => {
   let registerSale: RegisterSale;
   let mockSaleRepo: ISaleRepository;
   let mockInventoryRepo: IInventoryRepository;
+  let mockFinancialRepo: IFinancialRepository;
 
   beforeEach(() => {
     mockSaleRepo = {
@@ -21,7 +23,12 @@ describe('RegisterSale Use Case', () => {
       getStockByVariant: vi.fn(),
     } as unknown as IInventoryRepository;
 
-    registerSale = new RegisterSale(mockSaleRepo, mockInventoryRepo);
+    mockFinancialRepo = {
+      createTransaction: vi.fn(),
+      getDefaultAccount: vi.fn(),
+    } as unknown as IFinancialRepository;
+
+    registerSale = new RegisterSale(mockSaleRepo, mockInventoryRepo, mockFinancialRepo);
   });
 
   it('debería lanzar un error si no hay items en la venta', async () => {
@@ -30,7 +37,9 @@ describe('RegisterSale Use Case', () => {
       tags: [], 
       paymentMethod: 'Efectivo', 
       paymentStatus: 'PAID', 
-      amountPaid: 100 
+      amountPaid: 100,
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
     await expect(registerSale.execute(saleData, [])).rejects.toThrow('A sale must contain at least one item');
   });
@@ -42,7 +51,9 @@ describe('RegisterSale Use Case', () => {
       tags: [], 
       paymentMethod: 'Efectivo', 
       paymentStatus: 'PAID', 
-      amountPaid: 50 
+      amountPaid: 50,
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
     const items = [{ variantId: 'v1', quantity: 1, price: 100 }];
     
@@ -55,7 +66,9 @@ describe('RegisterSale Use Case', () => {
       tags: [], 
       paymentMethod: 'Efectivo', 
       paymentStatus: 'PAID', 
-      amountPaid: 100 
+      amountPaid: 100,
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
     const items = [{ variantId: 'v1', quantity: 10, price: 10 }];
 
@@ -69,10 +82,12 @@ describe('RegisterSale Use Case', () => {
   it('debería registrar la venta y crear un pago inicial si no se proporcionan pagos explícitos', async () => {
     const saleData: RegisterSaleInput = { 
       total: 100, 
-      paymentMethod: 'Efectivo', 
+      paymentMethod: 'ByB', 
       paymentStatus: 'PAID', 
       amountPaid: 100,
-      tags: [] 
+      tags: [],
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
     const items = [{ variantId: 'v1', quantity: 1, price: 100 }];
 
@@ -94,7 +109,7 @@ describe('RegisterSale Use Case', () => {
     expect(mockSaleRepo.createSale).toHaveBeenCalledWith(
       expect.objectContaining(saleData),
       expect.any(Array),
-      [{ method: 'Efectivo', amount: 100, note: 'Pago completo' }]
+      [{ method: 'ByB', amount: 100, note: 'Pago completo', accountId: 'acc_1', currency: 'BOB' }]
     );
   });
 });

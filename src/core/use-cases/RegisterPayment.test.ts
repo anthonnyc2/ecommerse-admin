@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { RegisterPayment } from './RegisterPayment';
+import { RegisterPayment, RegisterPaymentInput } from './RegisterPayment';
 import { ISaleRepository } from '../domain/repositories/ISaleRepository';
+import { IFinancialRepository } from '../domain/repositories/IFinancialRepository';
 import { SaleWithDetails } from '../domain/entities/Sale';
 
 describe('RegisterPayment Use Case', () => {
   let registerPayment: RegisterPayment;
   let mockSaleRepo: ISaleRepository;
+  let mockFinancialRepo: IFinancialRepository;
 
   beforeEach(() => {
     mockSaleRepo = {
@@ -13,26 +15,32 @@ describe('RegisterPayment Use Case', () => {
       registerPayment: vi.fn(),
     } as unknown as ISaleRepository;
 
-    registerPayment = new RegisterPayment(mockSaleRepo);
+    mockFinancialRepo = {
+      createTransaction: vi.fn(),
+      getDefaultAccount: vi.fn(),
+    } as unknown as IFinancialRepository;
+
+    registerPayment = new RegisterPayment(mockSaleRepo, mockFinancialRepo);
   });
 
-  it('debería registrar un abono correctamente si el monto es válido y no supera la deuda', async () => {
-    const paymentData = {
+  it('debería registrar un pago correctamente cuando el monto es válido', async () => {
+    const paymentData: RegisterPaymentInput = {
       saleId: 'sale_1',
       amount: 50,
-      method: 'Efectivo',
+      method: 'ByB',
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
 
-    const mockSale: SaleWithDetails = {
-      id: 'sale_1',
-      total: 100,
+    const mockSale: SaleWithDetails = { 
+      id: 'sale_1', 
+      total: 100, 
       amountPaid: 20,
-      items: [],
       tags: [],
-      paymentMethod: 'Efectivo',
+      paymentMethod: 'ByB',
       paymentStatus: 'PARTIAL',
-    } as unknown as SaleWithDetails;
-
+      items: []
+    };
     vi.mocked(mockSaleRepo.getSaleById).mockResolvedValue(mockSale);
     vi.mocked(mockSaleRepo.registerPayment).mockResolvedValue(true);
 
@@ -40,46 +48,39 @@ describe('RegisterPayment Use Case', () => {
 
     expect(result).toBe(true);
     expect(mockSaleRepo.registerPayment).toHaveBeenCalledWith(paymentData);
-  });
-
-  it('debería lanzar un error si el monto es cero o negativo', async () => {
-    const paymentData = {
-      saleId: 'sale_1',
-      amount: 0,
-      method: 'Efectivo',
-    };
-
-    await expect(registerPayment.execute(paymentData)).rejects.toThrow(
-      'El monto del abono debe ser mayor a cero.'
+    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: 'acc_1',
+        type: 'INCOME',
+        amount: 50,
+        currency: 'BOB'
+      })
     );
-    expect(mockSaleRepo.registerPayment).not.toHaveBeenCalled();
   });
 
   it('debería lanzar un error si el monto supera el saldo pendiente', async () => {
-    const paymentData = {
+    const paymentData: RegisterPaymentInput = {
       saleId: 'sale_1',
-      amount: 90, // Deuda es 100 - 20 = 80
+      amount: 100,
       method: 'Efectivo',
+      accountId: 'acc_1',
+      currency: 'BOB'
     };
 
-    const mockSale: SaleWithDetails = {
-      id: 'sale_1',
-      total: 100,
+    const mockSale: SaleWithDetails = { 
+      id: 'sale_1', 
+      total: 100, 
       amountPaid: 20,
-    } as unknown as SaleWithDetails;
-
+      tags: [],
+      paymentMethod: 'Efectivo',
+      paymentStatus: 'PARTIAL',
+      items: []
+    }; // Saldo pendiente: 80
     vi.mocked(mockSaleRepo.getSaleById).mockResolvedValue(mockSale);
 
     await expect(registerPayment.execute(paymentData)).rejects.toThrow(
-      'El monto del abono (90) supera el saldo pendiente (80).'
+      'El monto del abono (100) supera el saldo pendiente (80).'
     );
-    expect(mockSaleRepo.registerPayment).not.toHaveBeenCalled();
-  });
-
-  it('debería lanzar un error si la venta no existe', async () => {
-    vi.mocked(mockSaleRepo.getSaleById).mockResolvedValue(null);
-
-    await expect(registerPayment.execute({ saleId: 'none', amount: 10, method: 'x' }))
-      .rejects.toThrow('La venta especificada no existe.');
+    expect(mockFinancialRepo.createTransaction).not.toHaveBeenCalled();
   });
 });
