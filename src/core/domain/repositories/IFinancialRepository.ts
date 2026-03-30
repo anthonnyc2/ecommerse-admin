@@ -14,6 +14,7 @@ export interface IFinancialRepository {
   getAccountById(id: string): Promise<Account | null>;
   getDefaultAccount(currency?: CurrencyType): Promise<Account | null>;
   createAccount(input: CreateAccountInput): Promise<Account>;
+  deleteAccount(id: string): Promise<void>;
   
   /** BALANCES */
   getAccountBalances(): Promise<AccountBalance[]>;

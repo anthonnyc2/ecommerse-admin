@@ -257,3 +257,47 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
   revalidatePath("/finances");
   return { success: true };
 }
+
+export async function createAccountAction(formData: FormData) {
+  const supabase = await createClient();
+  const repo = new SupabaseFinancialRepository(supabase);
+
+  const name = formData.get("name") as string;
+  const type = formData.get("type") as "CASH" | "BANK" | "DIGITAL_WALLET";
+  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
+  const isDefault = formData.get("isDefault") === "true";
+  const initialBalance = parseFloat(formData.get("initialBalance") as string || "0");
+  const color = formData.get("color") as string;
+
+  try {
+    if (!name) return { error: "El nombre es obligatorio." };
+    
+    await repo.createAccount({
+      name,
+      type,
+      currency,
+      isDefault,
+      initialBalance,
+      color
+    });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Error al crear cuenta" };
+  }
+
+  revalidatePath("/finances");
+  return { success: true };
+}
+
+export async function deleteAccountAction(accountId: string) {
+  const supabase = await createClient();
+  const repo = new SupabaseFinancialRepository(supabase);
+
+  try {
+    await repo.deleteAccount(accountId);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Error al eliminar cuenta" };
+  }
+
+  revalidatePath("/finances");
+  return { success: true };
+}

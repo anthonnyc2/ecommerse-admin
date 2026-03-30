@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { PlusIcon, TrashIcon, BanknotesIcon, PencilSquareIcon } from "@heroicons/react/20/solid";
+import { PlusIcon, TrashIcon, BanknotesIcon, PencilSquareIcon, BuildingLibraryIcon } from "@heroicons/react/20/solid";
 import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from "./actions";
 import { useRouter } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 
 interface Expense {
   id: string;
@@ -26,11 +27,23 @@ const CATEGORIES = [
   "Otros",
 ];
 
-export default function ExpensesClient({ initialExpenses }: { initialExpenses: Expense[] }) {
+export default function ExpensesClient({ 
+  initialExpenses,
+  accounts
+}: { 
+  initialExpenses: Expense[];
+  accounts: AccountWithBalance[];
+}) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+
+  // Filter accounts to show only BOB
+  const bobAccounts = accounts.filter(a => a.currency === "BOB");
+  const defaultAccount = bobAccounts.find(a => a.isDefault);
+  
+  const [selectedAccountId, setSelectedAccountId] = useState(defaultAccount?.id || "");
 
   const handleEdit = (expense: Expense) => {
     setEditingExpense(expense);
@@ -39,6 +52,7 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
 
   const handleAddNew = () => {
     setEditingExpense(null);
+    setSelectedAccountId(defaultAccount?.id || "");
     setIsModalOpen(true);
   };
 
@@ -152,8 +166,8 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
 
       {/* Modal for New/Edit Expense */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-card w-full max-w-md rounded-3xl border border-card-border shadow-2xl p-8 transform animate-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 py-8 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300 overflow-y-auto">
+          <div className="bg-card w-full max-w-md rounded-3xl border border-card-border shadow-2xl p-8 transform animate-in slide-in-from-bottom-4 duration-300 my-auto">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 bg-red-100 dark:bg-red-950/30 rounded-xl flex items-center justify-center text-red-600 dark:text-red-400">
                 <BanknotesIcon className="w-6 h-6" />
@@ -164,6 +178,11 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
             </div>
 
             <form action={async (formData) => {
+              // Add the selected account ID manually to formData if it's a new expense
+              if (!editingExpense && selectedAccountId) {
+                formData.set("accountId", selectedAccountId);
+              }
+
               startTransition(async () => {
                 const result = editingExpense 
                   ? await updateExpenseAction(editingExpense.id, formData)
@@ -178,6 +197,38 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
                 }
               });
             }} className="space-y-5">
+              {/* Account Selection (Only for new expenses) */}
+              {!editingExpense && (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Cuenta de Origen (Sólo BOB)
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={selectedAccountId}
+                      onChange={(e) => setSelectedAccountId(e.target.value)}
+                      required
+                      className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3.5 px-4 text-foreground font-black focus:ring-2 focus:ring-foreground transition-all appearance-none cursor-pointer"
+                    >
+                      <option value="">Selecciona una cuenta...</option>
+                      {bobAccounts.map(acc => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.name} ({formatCurrency(acc.balance)})
+                        </option>
+                      ))}
+                    </select>
+                    <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none text-muted">
+                      <BuildingLibraryIcon className="w-5 h-5" />
+                    </div>
+                  </div>
+                  {bobAccounts.length === 0 && (
+                    <p className="mt-2 text-[10px] text-red-500 font-bold ml-1 uppercase tracking-tighter">
+                      ⚠️ No tienes cuentas en BOB configuradas
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Descripción</label>
                 <input
@@ -226,6 +277,7 @@ export default function ExpensesClient({ initialExpenses }: { initialExpenses: E
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
+
 
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Nota (Opcional)</label>

@@ -7,6 +7,7 @@ export interface Account {
   type: AccountType;
   currency: CurrencyType;
   isDefault: boolean;
+  color?: string; // Hexadecimal o clase CSS
   createdAt: string;
   updatedAt: string;
 }
@@ -17,6 +18,7 @@ export interface CreateAccountInput {
   currency: CurrencyType;
   isDefault?: boolean;
   initialBalance?: number; // Usado solo para el seed inicial
+  color?: string;
 }
 export interface AccountWithBalance extends Account {
   balance: number;

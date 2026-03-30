@@ -67,6 +67,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         type: input.type,
         currency: input.currency,
         is_default: input.isDefault || false,
+        color: input.color || null,
       })
       .select()
       .single();
@@ -308,6 +309,20 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     }
   }
 
+  async deleteAccount(id: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('financial_accounts')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      if (error.code === '23503') {
+        throw new Error("No se puede eliminar la cuenta porque tiene transacciones registradas.");
+      }
+      throw new Error(error.message);
+    }
+  }
+
   // --- Mappers privados ---
   private mapToAccount(raw: { 
     id: string; 
@@ -315,6 +330,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     type: AccountType; 
     currency: CurrencyType; 
     is_default: boolean; 
+    color: string | null;
     created_at: string; 
     updated_at: string 
   }): Account {
@@ -324,6 +340,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
       type: raw.type,
       currency: raw.currency,
       isDefault: raw.is_default,
+      color: raw.color || undefined,
       createdAt: raw.created_at,
       updatedAt: raw.updated_at,
     };

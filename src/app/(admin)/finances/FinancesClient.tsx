@@ -5,9 +5,10 @@ import { useState } from "react";
 import { formatCurrency } from "@/lib/utils/currency";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
-import { seedInitialAccountsAction } from "./actions";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { seedInitialAccountsAction, deleteAccountAction } from "./actions";
+import { PlusIcon, TrashIcon, BuildingLibraryIcon, BanknotesIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
 import NewTransactionModal from "./components/NewTransactionModal";
+import AccountModal from "./components/AccountModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 type Props = {
@@ -19,7 +20,29 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
   const accounts = initialAccounts;
   const ledger = initialLedger;
   const [isSeeding, setIsSeeding] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isTxModalOpen, setIsTxModalOpen] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState<string | null>(null);
+
+  const handleDeleteAccount = async (id: string, name: string) => {
+    if (!confirm(`¿Estás seguro de eliminar la cuenta "${name}"? Esta acción solo se permitirá si NO tiene transacciones asociadas.`)) {
+      return;
+    }
+
+    setIsDeleting(id);
+    try {
+      const res = await deleteAccountAction(id);
+      if (res.success) {
+        window.location.reload();
+      } else {
+        alert(res.error || "Error al eliminar cuenta.");
+      }
+    } catch {
+      alert("Error de servidor");
+    } finally {
+      setIsDeleting(null);
+    }
+  };
 
   const handleSeed = async () => {
     setIsSeeding(true);
@@ -63,15 +86,24 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
             </p>
           </div>
 
-          {accounts.length > 0 && (
+          <div className="flex flex-wrap gap-3 mt-4 sm:mt-0">
+            {accounts.length > 0 && (
+              <button
+                onClick={() => setIsTxModalOpen(true)}
+                className="inline-flex items-center justify-center rounded-xl bg-foreground px-5 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+              >
+                <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[3]" />
+                Nueva Transacción
+              </button>
+            )}
             <button
-              onClick={() => setIsModalOpen(true)}
-              className="mt-4 sm:mt-0 inline-flex items-center justify-center rounded-xl bg-foreground px-5 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+              onClick={() => setIsAccountModalOpen(true)}
+              className="inline-flex items-center justify-center rounded-xl border-2 border-card-border bg-card px-5 py-3 text-sm font-black uppercase tracking-widest text-foreground shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all active:scale-95"
             >
               <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[3]" />
-              Nueva Transacción
+              Añadir Cuenta
             </button>
-          )}
+          </div>
         </div>
 
         {accounts.length > 0 && (
@@ -131,32 +163,63 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {accounts.map((acc) => (
-              <Link
-                key={acc.id}
-                href={`/finances/${acc.id}`}
-                className="bg-card p-5 rounded-2xl border border-card-border/50 relative shadow-sm group hover:-translate-y-1 hover:shadow-md transition-all cursor-pointer block"
-              >
-                {acc.isDefault && (
-                  <span className="absolute top-4 right-4 text-[10px] font-black tracking-wider uppercase bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 px-2.5 py-1 rounded-lg">
-                    Default
-                  </span>
-                )}
-                <h3 className="font-bold text-foreground group-hover:text-amber-500 transition-colors">
-                  {acc.name}
-                </h3>
-                <p className="text-[10px] uppercase font-bold text-muted mb-4 tracking-widest mt-1">
-                  {acc.type} • {acc.currency}
-                </p>
-                <div className="text-2xl font-black tracking-tight">
-                  {acc.currency === "BOB"
-                    ? formatCurrency(acc.balance)
-                    : acc.currency === "USD"
-                      ? `$${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                      : `€${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            {accounts.map((acc) => {
+              const Icon = 
+                acc.type === "BANK" ? BuildingLibraryIcon :
+                acc.type === "CASH" ? BanknotesIcon :
+                DevicePhoneMobileIcon;
+
+              return (
+                <div key={acc.id} className="relative group">
+                  <Link
+                    href={`/finances/${acc.id}`}
+                    className="bg-card p-5 rounded-2xl border border-card-border shadow-sm hover:-translate-y-1 hover:shadow-md transition-all cursor-pointer block overflow-hidden"
+                    style={{ 
+                      borderColor: acc.color ? `${acc.color}40` : undefined,
+                      borderLeftWidth: acc.color ? '4px' : '1px',
+                      borderLeftColor: acc.color
+                    }}
+                  >
+                    <div className="flex items-center gap-3 mb-3">
+                      <div 
+                        className="w-10 h-10 rounded-xl flex items-center justify-center bg-neutral-100 dark:bg-neutral-800"
+                        style={{ color: acc.color }}
+                      >
+                        <Icon className="w-6 h-6" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-foreground truncate group-hover:text-amber-500 transition-colors">
+                          {acc.name}
+                        </h3>
+                        <p className="text-[10px] uppercase font-black text-muted tracking-widest">
+                          {acc.type}
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="text-2xl font-black tracking-tight mt-4">
+                      {acc.currency === "BOB"
+                        ? formatCurrency(acc.balance)
+                        : acc.currency === "USD"
+                          ? `$${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          : `€${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                    </div>
+                  </Link>
+
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleDeleteAccount(acc.id, acc.name);
+                    }}
+                    disabled={isDeleting === acc.id}
+                    className="absolute top-4 right-4 p-2 text-muted/30 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-all opacity-0 group-hover:opacity-100 z-10"
+                    title="Eliminar cuenta"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
                 </div>
-              </Link>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -271,9 +334,14 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
       </div>
 
       <NewTransactionModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isTxModalOpen}
+        onClose={() => setIsTxModalOpen(false)}
         accounts={accounts}
+      />
+
+      <AccountModal 
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
       />
     </div>
   );

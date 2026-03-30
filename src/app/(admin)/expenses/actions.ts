@@ -15,11 +15,15 @@ export async function createExpenseAction(formData: FormData) {
   const financialRepo = new SupabaseFinancialRepository(supabase);
   const useCase = new RegisterExpense(repository, financialRepo);
   
-  // Buscar cuenta por defecto para el gasto
-  const defaultAccount = await financialRepo.getDefaultAccount("BOB");
-  const accountId = defaultAccount?.id || "";
+  let accountId = formData.get("accountId") as string;
   
-  if (!accountId) return { error: "No se encontró una cuenta predeterminada para registrar el gasto." };
+  // Si no viene en el form (por si acaso), buscar cuenta por defecto
+  if (!accountId) {
+    const defaultAccount = await financialRepo.getDefaultAccount("BOB");
+    accountId = defaultAccount?.id || "";
+  }
+  
+  if (!accountId) return { error: "No se encontró una cuenta válida para registrar el gasto." };
   
   const description = formData.get("description") as string;
   const amount = parseFloat(formData.get("amount") as string);
