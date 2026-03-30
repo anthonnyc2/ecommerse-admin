@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🔍 Optimizando el commit (lint-staged + typecheck)..."
+
+# Formateamos y corregimos linting solo en archivos modificados
+npx lint-staged
+
+# Verificamos tipos de TypeScript en todo el proyecto
+npm run typecheck
+
+if [ $? -ne 0 ]; then
+  echo "❌ Error: Validación fallida. El commit ha sido cancelado."
+  exit 1
+fi
+
+echo "✅ Validación exitosa. Procediendo con el commit..."
+exit 0
