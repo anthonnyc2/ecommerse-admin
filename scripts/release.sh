@@ -21,11 +21,11 @@ case "$choice" in
     echo "📦 Actualizando versión Patch..."
     npm version patch
     ;;
-  m|)
+  m)
     echo "📦 Actualizando versión Minor..."
     npm version minor
     ;;
-  M|)
+  M)
     echo "📦 Actualizando versión Major..."
     npm version major
     ;;
