@@ -2,6 +2,7 @@
 
 import { createClient } from '@/infrastructure/supabase/server';
 import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
+import { SupabaseFinancialRepository } from '@/infrastructure/supabase/SupabaseFinancialRepository';
 import { CancelSale } from '@/core/use-cases/CancelSale';
 import { UpdateSaleCustomer } from '@/core/use-cases/UpdateSaleCustomer';
 import { revalidatePath } from 'next/cache';
@@ -10,7 +11,8 @@ export async function cancelSaleAction(saleId: string) {
   try {
     const supabase = await createClient();
     const repository = new SupabaseSaleRepository(supabase);
-    const useCase = new CancelSale(repository);
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const useCase = new CancelSale(repository, financialRepo);
 
     await useCase.execute(saleId);
 

@@ -1,0 +1,377 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { formatCurrency } from "@/lib/utils/currency";
+import { FinancialTransaction } from "@/core/domain/entities/Transaction";
+import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
+import {
+  updateTransactionAction,
+  adjustFinancialTransactionAction,
+} from "../actions";
+import Link from "next/link";
+import { PlusIcon, XMarkIcon, PencilIcon } from "@heroicons/react/24/outline";
+import NewTransactionModal from "../components/NewTransactionModal";
+import Breadcrumbs from "@/components/Breadcrumbs";
+
+type Props = {
+  account: AccountWithBalance;
+  initialLedger: FinancialTransaction[];
+  allAccounts: AccountWithBalance[];
+};
+
+export default function AccountDetailClient({ account, initialLedger, allAccounts }: Props) {
+  const ledger = initialLedger;
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState<FinancialTransaction | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const handleUpdateTransaction = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingTransaction) return;
+
+    const formData = new FormData(e.currentTarget);
+    const newAmount = parseFloat(formData.get("amount") as string);
+    const isSpecialType = ["SALE", "OPEX"].includes(editingTransaction.referenceType);
+    const amountChanged = newAmount !== editingTransaction.amount;
+
+    // Move currency from account
+    const targetAccountId = formData.get("accountId") as string;
+    const targetAccount = allAccounts.find((a) => a.id === targetAccountId);
+    formData.set("currency", targetAccount?.currency || "BOB");
+
+    // Lógica de Ajuste Contable (SALE/OPEX)
+    if (isSpecialType && amountChanged) {
+      const diff = newAmount - editingTransaction.amount;
+
+      let typeLabel = "";
+      if (editingTransaction.type === "INCOME") {
+        typeLabel = diff > 0 ? "INGRESO adicional" : "EGRESO de ajuste (resta)";
+      } else {
+        typeLabel = diff > 0 ? "EGRESO adicional" : "INGRESO (reintegro)";
+      }
+
+      const isConfirmed = confirm(
+        `Para mantener el rastro de auditoría, no se modificará el monto original de ${editingTransaction.amount} Bs.\n\nSe creará un nuevo ${typeLabel} de ${Math.abs(diff)} Bs para ajustar el total a ${newAmount} Bs.\n\n¿Deseas confirmar este ajuste?`,
+      );
+
+      if (!isConfirmed) return;
+
+      startTransition(async () => {
+        try {
+          const res = await adjustFinancialTransactionAction(editingTransaction.id, formData);
+          if (res.success) {
+            setIsEditModalOpen(false);
+            window.location.reload();
+          } else {
+            alert(res.error || "Error al registrar el ajuste.");
+          }
+        } catch {
+          alert("Error inesperado al procesar el ajuste.");
+        }
+      });
+      return;
+    }
+
+    // Edición estándar para otros tipos o si no cambió el monto
+    startTransition(async () => {
+      try {
+        const res = await updateTransactionAction(editingTransaction.id, formData);
+        if (res.success) {
+          setIsEditModalOpen(false);
+          window.location.reload();
+        } else {
+          alert(res.error || "Error al actualizar la transacción.");
+        }
+      } catch {
+        alert("Ocurrió un error inesperado.");
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* CABECERA (Breadcrumbs + Título + Botón) */}
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-6 rounded-2xl border border-card-border shadow-sm">
+        <div className="flex-1 min-w-0">
+          <Breadcrumbs
+            items={[
+              { label: "Finanzas", href: "/finances" },
+              { label: account.name },
+            ]}
+          />
+          <div className="flex items-center gap-3 mt-4">
+            <h1 className="text-2xl font-black tracking-tight text-foreground truncate">{account.name}</h1>
+            {account.isDefault && (
+              <span className="text-[10px] uppercase font-black tracking-widest bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 px-2 py-1 rounded-md mb-1 shrink-0">
+                Default
+              </span>
+            )}
+          </div>
+          <p className="text-muted mt-1 text-sm leading-relaxed uppercase tracking-widest font-bold">
+            {account.type} • {account.currency}
+          </p>
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-center gap-6">
+          <div className="flex flex-col items-start md:items-end md:mr-6 md:pr-6 md:border-r border-card-border/50">
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted">Balance Actual</span>
+            <span className={`text-2xl font-black ${
+              account.currency === "USD"
+                ? "text-green-600 dark:text-green-400"
+                : account.currency === "EUR"
+                  ? "text-blue-600 dark:text-blue-400"
+                  : "text-foreground"
+            }`}>
+              {account.currency === "BOB"
+                ? formatCurrency(account.balance)
+                : account.currency === "USD"
+                  ? `$${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : `€${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            </span>
+          </div>
+          
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center justify-center rounded-xl bg-foreground px-6 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95 shrink-0"
+          >
+            <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[2.5]" />
+            Nueva Transacción
+          </button>
+        </div>
+      </header>
+
+      {/* SECCIÓN 2: El Historial (Ledger) */}
+      <div className="bg-card rounded-2xl border border-card-border/50 shadow-sm overflow-hidden">
+        <div className="p-5 border-b border-card-border flex items-center justify-between">
+          <h2 className="font-bold text-lg">Historial de Movimientos</h2>
+        </div>
+
+        {ledger.length === 0 ? (
+          <div className="p-8 text-center text-muted">
+            No hay movimientos financieros registrados en esta cuenta todavía.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="text-[11px] uppercase tracking-widest text-muted bg-neutral-50/50 dark:bg-neutral-900/50">
+                <tr>
+                  <th className="px-6 py-4 font-bold border-b border-card-border">Fecha</th>
+                  <th className="px-6 py-4 font-bold border-b border-card-border">Tipo / Ref</th>
+                  <th className="px-6 py-4 font-bold border-b border-card-border">Concepto</th>
+                  <th className="px-6 py-4 font-bold border-b border-card-border text-right">
+                    Monto
+                  </th>
+                  <th className="px-6 py-4 font-bold border-b border-card-border text-right">
+                    Balance
+                  </th>
+                  <th className="px-6 py-4 font-bold border-b border-card-border text-center">
+                    Acciones
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-card-border/50">
+                {ledger.map((tx) => {
+                  const dt = new Date(tx.createdAt);
+                  return (
+                    <tr
+                      key={tx.id}
+                      className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/30 transition-colors"
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap text-muted text-xs">
+                        {dt.getDate().toString().padStart(2, "0")}/
+                        {(dt.getMonth() + 1).toString().padStart(2, "0")}/{dt.getFullYear()}
+                        <span className="text-[10px] opacity-70 ml-1">
+                          {dt.getHours().toString().padStart(2, "0")}:
+                          {dt.getMinutes().toString().padStart(2, "0")}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex gap-2">
+                          <span
+                            className={`text-[10px] uppercase font-black px-2 py-0.5 rounded-md tracking-wider ${
+                              tx.type === "INCOME"
+                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            }`}
+                          >
+                            {tx.type === "INCOME" ? "Ingreso" : "Egreso"}
+                          </span>
+                          <span className="text-[10px] uppercase font-bold text-muted bg-card-border/30 px-2 py-0.5 rounded-md">
+                            {tx.referenceType}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm truncate max-w-[200px] text-foreground font-medium">
+                          {tx.referenceType === "SALE" && tx.referenceId ? (
+                            <div className="flex flex-col">
+                              <span className="text-[11px] leading-tight block mb-0.5">
+                                {tx.description?.split("(Venta #")[0] || tx.description}
+                              </span>
+                              <Link
+                                href={`/sales/${tx.referenceId}`}
+                                className="inline-flex items-center text-[10px] font-black uppercase tracking-tighter text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors"
+                              >
+                                Venta #{tx.referenceId.substring(0, 5)}
+                              </Link>
+                            </div>
+                          ) : (
+                            tx.description || "-"
+                          )}
+                        </div>
+                      </td>
+                      <td
+                        className={`px-6 py-4 whitespace-nowrap text-right font-black ${
+                          tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
+                        }`}
+                      >
+                        {tx.type === "INCOME" ? "+" : "-"}{" "}
+                        {tx.currency === "BOB"
+                          ? formatCurrency(tx.amount)
+                          : tx.currency === "USD"
+                            ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                            : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
+                        {tx.currency === "BOB"
+                          ? formatCurrency(tx.runningBalance)
+                          : tx.currency === "USD"
+                            ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                            : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => {
+                              setEditingTransaction(tx);
+                              setIsEditModalOpen(true);
+                            }}
+                            className="p-1.5 text-muted hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors"
+                            title="Editar"
+                          >
+                            <PencilIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* MODAL: Nueva Transacción Unificada */}
+      <NewTransactionModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        accounts={allAccounts}
+        defaultAccountId={account.id}
+      />
+      {/* MODAL: EDITAR Transacción */}
+      {isEditModalOpen && editingTransaction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50 shrink-0">
+              <h3 className="font-bold text-lg text-foreground tracking-tight">
+                Editar Movimiento
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                className="p-2 -mr-2 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateTransaction} className="p-6 space-y-5 overflow-y-auto">
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Cuenta Destino
+                  </label>
+                  <select
+                    name="accountId"
+                    required
+                    defaultValue={editingTransaction.accountId}
+                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all text-sm appearance-none cursor-pointer"
+                  >
+                    {allAccounts
+                      .filter((acc) => acc.currency === editingTransaction.currency)
+                      .map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.name} ({acc.currency})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Tipo de Movimiento
+                  </label>
+                  <div
+                    className={`mt-1 px-4 py-2.5 rounded-xl border border-card-border font-black text-xs uppercase tracking-wider flex items-center justify-center ${
+                      editingTransaction.type === "INCOME"
+                        ? "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800"
+                        : "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800"
+                    }`}
+                  >
+                    {editingTransaction.type === "INCOME" ? "Ingreso (+)" : "Egreso (-)"}
+                  </div>
+                  <input type="hidden" name="type" value={editingTransaction.type} />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Monto
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="amount"
+                    required
+                    defaultValue={editingTransaction.amount}
+                    min="0.01"
+                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
+                  />
+                </div>
+              </div>
+
+              <input type="hidden" name="referenceType" value={editingTransaction.referenceType} />
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                  Descripción
+                </label>
+                <input
+                  type="text"
+                  name="description"
+                  defaultValue={editingTransaction.description || ""}
+                  className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
+                />
+              </div>
+
+              <div className="pt-4">
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="w-full justify-center flex items-center gap-2 px-4 py-4 md:py-3 md:h-14 bg-foreground text-background text-sm font-bold uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                  {isPending ? "Actualizando..." : "Guardar Cambios"}
+                </button>
+              </div>
+              <p className="text-[10px] text-muted text-center leading-tight">
+                Nota: Al guardar, se recalculará automáticamente el balance de las cuentas
+                involucradas.
+              </p>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

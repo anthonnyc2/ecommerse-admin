@@ -1,0 +1,359 @@
+import { SupabaseClient } from '@supabase/supabase-js';
+import { IFinancialRepository, AccountBalance } from '@/core/domain/repositories/IFinancialRepository';
+import { Account, CreateAccountInput, CurrencyType, AccountType } from '@/core/domain/entities/Account';
+import { FinancialTransaction, CreateTransactionInput, TransactionType, ReferenceType } from '@/core/domain/entities/Transaction';
+
+export class SupabaseFinancialRepository implements IFinancialRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async getAccounts(): Promise<Account[]> {
+    const { data, error } = await this.supabase
+      .from('financial_accounts')
+      .select('*')
+      .order('name', { ascending: true });
+
+    if (error) throw new Error(error.message);
+
+    return data.map(this.mapToAccount);
+  }
+
+  async getAccountById(id: string): Promise<Account | null> {
+    const { data, error } = await this.supabase
+      .from('financial_accounts')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // No existe
+      throw new Error(error.message);
+    }
+    return this.mapToAccount(data);
+  }
+
+  async getDefaultAccount(currency?: CurrencyType): Promise<Account | null> {
+    let query = this.supabase
+      .from('financial_accounts')
+      .select('*')
+      .eq('is_default', true);
+
+    if (currency) {
+      query = query.eq('currency', currency);
+    }
+
+    const { data, error } = await query.maybeSingle();
+
+    if (error) throw new Error(error.message);
+    
+    // Si no hay default marcado, devolvemos el primero que exista como fallback
+    if (!data) {
+      const { data: first } = await this.supabase
+        .from('financial_accounts')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+      
+      return first ? this.mapToAccount(first) : null;
+    }
+
+    return this.mapToAccount(data);
+  }
+
+  async createAccount(input: CreateAccountInput): Promise<Account> {
+    const { data: accountData, error: accountError } = await this.supabase
+      .from('financial_accounts')
+      .insert({
+        name: input.name,
+        type: input.type,
+        currency: input.currency,
+        is_default: input.isDefault || false,
+      })
+      .select()
+      .single();
+
+    if (accountError) throw new Error(accountError.message);
+
+    // Si tiene balance inicial, creamos la primera transacción automáticamente
+    if (input.initialBalance !== undefined && input.initialBalance > 0) {
+      await this.createTransaction({
+        accountId: accountData.id,
+        type: 'INCOME',
+        amount: input.initialBalance,
+        currency: input.currency,
+        referenceType: 'INITIAL_BALANCE',
+        description: 'Saldo inicial de apertura',
+      });
+    }
+
+    return this.mapToAccount(accountData);
+  }
+
+  async getAccountBalances(): Promise<AccountBalance[]> {
+    // Usamos el RPC que creamos en la migración SQL para totalizar de forma segura
+    const { data, error } = await this.supabase.rpc('get_account_balances');
+    
+    if (error) throw new Error(error.message);
+
+    return data.map((b: { account_id: string; account_name: string; currency: string; balance: number }) => ({
+      accountId: b.account_id,
+      accountName: b.account_name,
+      currency: b.currency as CurrencyType,
+      balance: Number(b.balance)
+    }));
+  }
+
+  async getLatestRunningBalance(accountId: string): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('financial_transactions')
+      .select('running_balance')
+      .eq('account_id', accountId)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) throw new Error(error.message);
+    
+    if (!data || data.length === 0) return 0;
+    
+    return Number(data[0].running_balance);
+  }
+
+  async getTransactions(accountId?: string, limit: number = 50): Promise<FinancialTransaction[]> {
+    let query = this.supabase
+      .from('financial_transactions')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (accountId) {
+      query = query.eq('account_id', accountId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+
+    return data.map(this.mapToTransaction);
+  }
+
+  async createTransaction(input: CreateTransactionInput): Promise<FinancialTransaction> {
+    if (input.amount < 0) throw new Error("Transactions amount must be positive");
+
+    // 1. Obtener balance más reciente para calcular el running balance
+    const currentBalance = await this.getLatestRunningBalance(input.accountId);
+
+    // * VALIDACIÓN ESTRICTA: Evita cuentas en negativo.
+    if (input.type === 'EXPENSE' && currentBalance < input.amount) {
+      throw new Error(`Fondos insuficientes: Estás intentando registrar una salida de ${input.amount} pero el saldo disponible es de solo ${currentBalance}.`);
+    }
+    
+    const newRunningBalance = input.type === 'INCOME' 
+      ? currentBalance + input.amount 
+      : currentBalance - input.amount;
+
+    // 2. Insertar nueva transacción
+    const { data, error } = await this.supabase
+      .from('financial_transactions')
+      .insert({
+        account_id: input.accountId,
+        type: input.type,
+        amount: input.amount,
+        running_balance: newRunningBalance,
+        currency: input.currency,
+        reference_type: input.referenceType,
+        reference_id: input.referenceId || null,
+        exchange_rate: input.exchangeRate || null,
+        description: input.description || null,
+      })
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    return this.mapToTransaction(data);
+  }
+
+  async getTransactionById(id: string): Promise<FinancialTransaction | null> {
+    const { data, error } = await this.supabase
+      .from('financial_transactions')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null; // Not found
+      throw new Error(error.message);
+    }
+
+    return this.mapToTransaction(data);
+  }
+
+  async getTransactionByReference(referenceType: ReferenceType, referenceId: string): Promise<FinancialTransaction | null> {
+    const { data, error } = await this.supabase
+      .from('financial_transactions')
+      .select('*')
+      .eq('reference_type', referenceType)
+      .eq('reference_id', referenceId)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    return data ? this.mapToTransaction(data) : null;
+  }
+
+  async deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void> {
+    const { data: affected, error: fetchError } = await this.supabase
+      .from('financial_transactions')
+      .select('account_id')
+      .eq('reference_type', referenceType)
+      .eq('reference_id', referenceId);
+
+    if (fetchError) throw new Error(fetchError.message);
+
+    const accountIds = Array.from(new Set((affected as { account_id: string }[]).map(a => a.account_id)));
+
+    const { error: deleteError } = await this.supabase
+      .from('financial_transactions')
+      .delete()
+      .eq('reference_type', referenceType)
+      .eq('reference_id', referenceId);
+
+    if (deleteError) throw new Error(deleteError.message);
+
+    // Recalcular saldos para todas las cuentas afectadas
+    for (const id of accountIds) {
+      await this.recalculateRunningBalances(id);
+    }
+  }
+
+  async updateTransaction(id: string, input: Partial<CreateTransactionInput>): Promise<FinancialTransaction> {
+    const { data: oldTx, error: fetchError } = await this.supabase
+      .from('financial_transactions')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw new Error(fetchError.message);
+
+    const { data: updated, error: updateError } = await this.supabase
+      .from('financial_transactions')
+      .update({
+        account_id: input.accountId,
+        type: input.type,
+        amount: input.amount,
+        currency: input.currency,
+        reference_type: input.referenceType as ReferenceType,
+        reference_id: input.referenceId,
+        description: input.description,
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (updateError) throw new Error(updateError.message);
+
+    // Recalcular balance de la cuenta original
+    await this.recalculateRunningBalances(oldTx.account_id);
+    
+    // Si se movió de cuenta, recalcular también la nueva
+    if (input.accountId && input.accountId !== oldTx.account_id) {
+      await this.recalculateRunningBalances(input.accountId);
+    }
+
+    return this.mapToTransaction(updated);
+  }
+
+  async deleteTransaction(id: string): Promise<void> {
+    const { data: oldTx, error: fetchError } = await this.supabase
+      .from('financial_transactions')
+      .select('account_id')
+      .eq('id', id)
+      .single();
+
+    if (fetchError) throw new Error(fetchError.message);
+
+    const { error: deleteError } = await this.supabase
+      .from('financial_transactions')
+      .delete()
+      .eq('id', id);
+
+    if (deleteError) throw new Error(deleteError.message);
+
+    await this.recalculateRunningBalances(oldTx.account_id);
+  }
+
+  async recalculateRunningBalances(accountId: string): Promise<void> {
+    // 1. Obtener todas las transacciones de esta cuenta en orden cronológico
+    const { data, error } = await this.supabase
+      .from('financial_transactions')
+      .select('*')
+      .eq('account_id', accountId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw new Error(error.message);
+
+    let running = 0;
+    
+    // 2. Iterar y actualizar cada una secuencialmente
+    // Optimizamos enviando actualizaciones individuales (Para volumen pequeño está bien)
+    for (const tx of data) {
+      const amount = Number(tx.amount);
+      if (tx.type === 'INCOME') {
+        running += amount;
+      } else {
+        running -= amount;
+      }
+
+      await this.supabase
+        .from('financial_transactions')
+        .update({ running_balance: running })
+        .eq('id', tx.id);
+    }
+  }
+
+  // --- Mappers privados ---
+  private mapToAccount(raw: { 
+    id: string; 
+    name: string; 
+    type: AccountType; 
+    currency: CurrencyType; 
+    is_default: boolean; 
+    created_at: string; 
+    updated_at: string 
+  }): Account {
+    return {
+      id: raw.id,
+      name: raw.name,
+      type: raw.type,
+      currency: raw.currency,
+      isDefault: raw.is_default,
+      createdAt: raw.created_at,
+      updatedAt: raw.updated_at,
+    };
+  }
+
+  private mapToTransaction(raw: {
+    id: string;
+    account_id: string;
+    type: TransactionType;
+    amount: number;
+    running_balance: number;
+    currency: CurrencyType;
+    reference_type: ReferenceType;
+    reference_id: string | null;
+    exchange_rate: number | null;
+    description: string | null;
+    created_at: string;
+  }): FinancialTransaction {
+    return {
+      id: raw.id,
+      accountId: raw.account_id,
+      type: raw.type,
+      amount: Number(raw.amount),
+      runningBalance: Number(raw.running_balance),
+      currency: raw.currency,
+      referenceType: raw.reference_type,
+      referenceId: raw.reference_id || undefined,
+      exchangeRate: raw.exchange_rate ? Number(raw.exchange_rate) : undefined,
+      description: raw.description,
+      createdAt: raw.created_at,
+    };
+  }
+}

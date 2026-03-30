@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useState, useTransition, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,6 +15,16 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductSearch, { Variant } from "@/components/ProductSearch";
 import { CollectionWithStats, PurchaseOrderWithItems } from "@/core/domain/entities/Collection";
+import { AccountWithBalance } from "@/core/domain/entities/Account";
+import { FinancialTransaction } from "@/core/domain/entities/Transaction";
+
+interface ImportConfig {
+  supplier: string;
+  orderDate: string;
+  exchangeRate: string;
+  shippingEur: string;
+  notes: string;
+}
 import {
   createPurchaseOrderAction,
   receivePurchaseOrderAction,
@@ -22,6 +32,7 @@ import {
   updatePurchaseOrderAction,
   importCsvAction,
   CsvImportRow,
+  getPurchaseOrderTransactionAction,
 } from "./actions";
 import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 
@@ -174,9 +185,11 @@ interface OrderLine {
 export default function CollectionDetailClient({
   collection,
   allVariants,
+  allAccounts = [],
 }: {
   collection: CollectionWithStats;
   allVariants: Variant[];
+  allAccounts: AccountWithBalance[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -192,24 +205,34 @@ export default function CollectionDetailClient({
     shippingEur: "",
     notes: "",
   });
+  const [orderRegisterFinance, setOrderRegisterFinance] = useState(false);
+  const [orderAccountId, setOrderAccountId] = useState<string>("none");
+  const [orderCustomRate, setOrderCustomRate] = useState<string>("");
 
   // Edit order
   const [editingOrder, setEditingOrder] = useState<PurchaseOrderWithItems | null>(null);
+  const [existingTransaction, setExistingTransaction] = useState<FinancialTransaction | null>(null);
 
   // Receive modal
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [receiveItems, setReceiveItems] = useState<ReceiveItem[]>([]);
   const [receiveShipping, setReceiveShipping] = useState("");
+  const [receiveRegisterFinance, setReceiveRegisterFinance] = useState(false);
+  const [receiveAccountId, setReceiveAccountId] = useState<string>("none");
+  const [receiveCustomRate, setReceiveCustomRate] = useState<string>("");
 
   // CSV Import modal (3 steps)
   const [importStep, setImportStep] = useState<0 | 1 | 2 | 3>(0); // 0=closed
-  const [importConfig, setImportConfig] = useState({
+  const [importConfig, setImportConfig] = useState<ImportConfig>({
     supplier: "",
     orderDate: new Date().toISOString().split("T")[0],
     exchangeRate: "",
     shippingEur: "",
     notes: "",
   });
+  const [importRegisterFinance, setImportRegisterFinance] = useState(false);
+  const [importAccountId, setImportAccountId] = useState<string>("none");
+  const [importCustomRate, setImportCustomRate] = useState<string>("");
   const [csvText, setCsvText] = useState("");
   const [parsedRows, setParsedRows] = useState<CsvImportRow[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
@@ -222,6 +245,9 @@ export default function CollectionDetailClient({
     setCsvText("");
     setParsedRows([]);
     setParseErrors([]);
+    setImportRegisterFinance(false);
+    setImportAccountId("none");
+    setImportCustomRate("");
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -273,6 +299,9 @@ export default function CollectionDetailClient({
       });
 
       if (result?.success) {
+        setOrderLines([]);
+        setOrderRegisterFinance(false);
+        setOrderAccountId("none");
         closeImport();
         router.refresh();
       } else if (result?.validationErrors) {
@@ -296,10 +325,9 @@ export default function CollectionDetailClient({
         ...prev,
         {
           variantId: variant.variantId,
-          label:
-            `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
+          label: `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
           sku: variant.sku,
-          costEur: 0,
+          costEur: variant.price / (parseFloat(orderForm.exchangeRate) || 1), // Sugerir un costo basado en precio y tasa
           quantityOrdered: 1,
         },
       ];
@@ -316,7 +344,7 @@ export default function CollectionDetailClient({
     setOrderLines((prev) => prev.filter((l) => l.variantId !== variantId));
   };
 
-  const openEditOrder = (order: PurchaseOrderWithItems) => {
+  const openEditOrder = async (order: PurchaseOrderWithItems) => {
     setEditingOrder(order);
     setOrderForm({
       supplier: order.supplier ?? "",
@@ -336,6 +364,10 @@ export default function CollectionDetailClient({
       })),
     );
     setIsOrderModalOpen(true);
+    
+    // Buscar si ya tiene un pago asociado
+    const tx = await getPurchaseOrderTransactionAction(order.id);
+    setExistingTransaction(tx);
   };
 
   const handleSubmitOrder = () => {
@@ -362,6 +394,14 @@ export default function CollectionDetailClient({
     formData.set("exchangeRate", orderForm.exchangeRate);
     formData.set("shippingEur", orderForm.shippingEur);
     formData.set("notes", orderForm.notes);
+
+    if (orderRegisterFinance && orderAccountId !== "none") {
+      formData.set("registrarPago", "true");
+      formData.set("accountId", orderAccountId);
+      const acc = allAccounts.find((a) => a.id === orderAccountId);
+      if (acc) formData.set("accountCurrency", acc.currency);
+      if (orderCustomRate) formData.set("customRate", orderCustomRate);
+    }
     formData.set(
       "items",
       JSON.stringify(
@@ -382,6 +422,10 @@ export default function CollectionDetailClient({
         setIsOrderModalOpen(false);
         setEditingOrder(null);
         setOrderLines([]);
+        setOrderRegisterFinance(false);
+        setOrderAccountId("none");
+        setOrderCustomRate("");
+        setExistingTransaction(null);
         setOrderForm({
           supplier: "",
           orderDate: new Date().toISOString().split("T")[0],
@@ -400,6 +444,9 @@ export default function CollectionDetailClient({
   const openReceiveModal = (order: PurchaseOrderWithItems) => {
     setReceivingOrder(order);
     setReceiveShipping(order.shippingEur?.toString() ?? "");
+    setReceiveRegisterFinance(false);
+    setReceiveAccountId("none");
+    setReceiveCustomRate("");
     setReceiveItems(
       order.items.map((item) => ({
         itemId: item.id,
@@ -428,10 +475,20 @@ export default function CollectionDetailClient({
       ),
     );
 
+    if (receiveRegisterFinance && receiveAccountId !== "none") {
+      formData.set("registrarEnvio", "true");
+      formData.set("accountId", receiveAccountId);
+      const acc = allAccounts.find((a) => a.id === receiveAccountId);
+      if (acc) formData.set("accountCurrency", acc.currency);
+      if (receiveCustomRate) formData.set("customRate", receiveCustomRate);
+    }
+
     startTransition(async () => {
       const result = await receivePurchaseOrderAction(receivingOrder.id, collection.id, formData);
       if (result?.success) {
         setReceivingOrder(null);
+        setReceiveRegisterFinance(false);
+        setReceiveAccountId("none");
         router.refresh();
       } else alert(result?.error || "Error al recibir el pedido.");
     });
@@ -445,6 +502,46 @@ export default function CollectionDetailClient({
       else router.refresh();
     });
   };
+
+  // ─── Financial Previews ───────────────────────────────────────────────────
+  const orderFinancialPreview = useMemo(() => {
+    if (!orderRegisterFinance || orderAccountId === "none" || !orderLines.length) return null;
+    const account = allAccounts.find((a) => a.id === orderAccountId);
+    if (!account) return null;
+
+    const itemsTotalEur = orderLines.reduce((sum, l) => sum + l.quantityOrdered * (Number(l.costEur) || 0), 0);
+    const exRate = orderCustomRate ? parseFloat(orderCustomRate) : (parseFloat(orderForm.exchangeRate) || 1);
+    const amountInAccCurrency = account.currency === "EUR" ? itemsTotalEur : itemsTotalEur * exRate;
+    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+
+    return { totalEur: itemsTotalEur, totalAcc: amountInAccCurrency, currency: account.currency, balance: account.balance || 0, isInsufficient };
+  }, [orderRegisterFinance, orderAccountId, orderCustomRate, orderLines, orderForm.exchangeRate, allAccounts]);
+
+  const receiveFinancialPreview = useMemo(() => {
+    if (!receiveRegisterFinance || receiveAccountId === "none") return null;
+    const account = allAccounts.find((a) => a.id === receiveAccountId);
+    if (!account) return null;
+
+    const shippingEur = parseFloat(receiveShipping) || 0;
+    const rateToUse = receiveCustomRate ? parseFloat(receiveCustomRate) : (receivingOrder?.exchangeRate || 1);
+    const amountInAccCurrency = account.currency === "EUR" ? shippingEur : shippingEur * rateToUse;
+    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+
+    return { totalEur: shippingEur, totalAcc: amountInAccCurrency, currency: account.currency, balance: account.balance || 0, isInsufficient };
+  }, [receiveRegisterFinance, receiveAccountId, receiveShipping, receiveCustomRate, receivingOrder, allAccounts]);
+
+  const importFinancialPreview = useMemo(() => {
+    if (!importRegisterFinance || importAccountId === "none" || !parsedRows.length) return null;
+    const account = allAccounts.find((a) => a.id === importAccountId);
+    if (!account) return null;
+
+    const itemsTotalEur = parsedRows.reduce((sum, r) => sum + r.quantity * (r.costEur || 0), 0);
+    const exRate = importCustomRate ? parseFloat(importCustomRate) : (parseFloat(importConfig.exchangeRate) || 1);
+    const amountInAccCurrency = account.currency === "EUR" ? itemsTotalEur : itemsTotalEur * exRate;
+    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+
+    return { totalEur: itemsTotalEur, totalAcc: amountInAccCurrency, currency: account.currency, balance: account.balance || 0, isInsufficient };
+  }, [importRegisterFinance, importAccountId, importCustomRate, parsedRows, importConfig.exchangeRate, allAccounts]);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -735,6 +832,8 @@ export default function CollectionDetailClient({
                   setIsOrderModalOpen(false);
                   setEditingOrder(null);
                   setOrderLines([]);
+                  setExistingTransaction(null);
+                  setOrderRegisterFinance(false);
                 }}
                 className="text-muted hover:text-foreground transition-colors"
               >
@@ -883,6 +982,79 @@ export default function CollectionDetailClient({
                   className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
                 />
               </div>
+
+              <div className="pt-4 border-t border-card-border flex justify-between items-center">
+                <span className="text-[11px] font-black uppercase tracking-widest">Registrar Pago de Productos</span>
+                <button 
+                  onClick={() => setOrderRegisterFinance(!orderRegisterFinance)} 
+                  className={`w-12 h-6 rounded-full p-1 transition-colors ${orderRegisterFinance ? "bg-foreground" : "bg-neutral-200 dark:bg-neutral-800"}`}
+                >
+                  <div className={`w-4 h-4 rounded-full transition-all shadow-sm ${orderRegisterFinance ? "bg-background translate-x-6" : "bg-white dark:bg-neutral-400 translate-x-0"}`} />
+                </button>
+              </div>
+
+              {orderRegisterFinance && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+                  <select 
+                    value={orderAccountId} 
+                    onChange={(e) => setOrderAccountId(e.target.value)}
+                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900/50 p-2.5 text-sm font-bold"
+                  >
+                    <option value="none">Seleccionar cuenta...</option>
+                    {allAccounts.map(a => (
+                      <option key={a.id} value={a.id}>{a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}</option>
+                    ))}
+                  </select>
+
+                  {orderAccountId !== "none" && allAccounts.find(a => a.id === orderAccountId)?.currency !== "EUR" && (
+                    <input 
+                      type="number" 
+                      step="0.01" 
+                      value={orderCustomRate} 
+                      onChange={(e) => setOrderCustomRate(e.target.value)}
+                      placeholder={`Tasa EUR a ${allAccounts.find(a => a.id === orderAccountId)?.currency} (Opcional)`}
+                      className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-4 text-xs font-bold"
+                    />
+                  )}
+
+                  {existingTransaction && (
+                    <div className="mt-4 p-5 rounded-2xl border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/[0.08] flex items-start gap-4 animate-in fade-in slide-in-from-top-4">
+                      <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-500/20 dark:bg-amber-500/30 flex items-center justify-center">
+                        <ArchiveBoxIcon className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">Pago Detectado</p>
+                        <p className="text-xs text-foreground mt-1 leading-relaxed">
+                          Este pedido ya tiene un pago registrado de <span className="font-bold underline decoration-amber-500/40">{existingTransaction.currency === 'BOB' ? 'Bs.' : existingTransaction.currency} {formatNumber(existingTransaction.amount)}</span>. 
+                          Si editas los montos y marcas <span className="font-bold text-amber-700 dark:text-amber-400 italic">&quot;Registrar Pago&quot;</span>, el registro anterior será reemplazado automáticamente.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {orderFinancialPreview && (
+                    <div className={`p-4 rounded-2xl shadow-lg transition-colors ${orderFinancialPreview.isInsufficient ? "bg-red-500 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-foreground"}`}>
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="text-[9px] font-black uppercase opacity-60">Pago Productos</p>
+                          <p className="text-lg font-black">{orderFinancialPreview.currency === "BOB" ? "Bs." : orderFinancialPreview.currency} {formatNumber(orderFinancialPreview.totalAcc)}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[9px] font-black uppercase opacity-60">Saldo Disp.</p>
+                          <p className="text-xs font-bold">{formatNumber(orderFinancialPreview.balance)}</p>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[10px] font-bold opacity-70 border-t border-current/10 pt-2">
+                        Total en moneda original: €{formatNumber(orderFinancialPreview.totalEur)}
+                      </p>
+                      {orderFinancialPreview.isInsufficient && (
+                        <p className="mt-2 text-[9px] font-black uppercase bg-white text-red-600 px-2 py-1 rounded inline-block">Saldo Insuficiente</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex gap-3 pt-2">
                 <button
                   type="button"
@@ -898,7 +1070,7 @@ export default function CollectionDetailClient({
                 <button
                   type="button"
                   onClick={handleSubmitOrder}
-                  disabled={isPending || orderLines.length === 0}
+                  disabled={isPending || orderLines.length === 0 || (orderRegisterFinance && (orderAccountId === "none" || orderFinancialPreview?.isInsufficient))}
                   className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95"
                 >
                   {isPending
@@ -917,7 +1089,7 @@ export default function CollectionDetailClient({
           MODAL: RECIBIR PEDIDO
       ═══════════════════════════════════════════════ */}
       {receivingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-10 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300 overflow-y-auto">
           <div className="bg-card w-full max-w-lg rounded-3xl border border-card-border shadow-2xl p-8 animate-in slide-in-from-bottom-4 duration-300">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
@@ -963,7 +1135,7 @@ export default function CollectionDetailClient({
                 </div>
               ))}
             </div>
-            <div className="mb-6">
+            <div className="mb-6 space-y-4">
               <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
                 Costo de Envío Real (EUR) *
               </label>
@@ -976,9 +1148,63 @@ export default function CollectionDetailClient({
                 placeholder="0.00"
                 className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
               />
-              <p className="text-[10px] text-muted mt-1 ml-1">
-                Se distribuirá proporcionalmente entre los productos.
-              </p>
+              
+              <div className="pt-4 border-t border-card-border flex justify-between items-center">
+                <span className="text-[11px] font-black uppercase tracking-widest">Registrar Pago de Envío</span>
+                <button 
+                  onClick={() => setReceiveRegisterFinance(!receiveRegisterFinance)} 
+                  className={`w-12 h-6 rounded-full p-1 transition-colors ${receiveRegisterFinance ? "bg-foreground" : "bg-neutral-200 dark:bg-neutral-800"}`}
+                >
+                  <div className={`w-4 h-4 rounded-full transition-all shadow-sm ${receiveRegisterFinance ? "bg-background translate-x-6" : "bg-white dark:bg-neutral-400 translate-x-0"}`} />
+                </button>
+              </div>
+
+              {receiveRegisterFinance && (
+                <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+                  <select 
+                    value={receiveAccountId} 
+                    onChange={(e) => setReceiveAccountId(e.target.value)}
+                    className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900/50 p-2.5 text-sm font-bold"
+                  >
+                    <option value="none">Seleccionar cuenta...</option>
+                    {allAccounts.map(a => (
+                      <option key={a.id} value={a.id}>{a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}</option>
+                    ))}
+                  </select>
+                  
+                  {receiveAccountId !== "none" && allAccounts.find(a => a.id === receiveAccountId)?.currency !== "EUR" && (
+                    <input 
+                      type="number" 
+                      step="0.01" 
+                      value={receiveCustomRate} 
+                      onChange={(e) => setReceiveCustomRate(e.target.value)}
+                      placeholder={`Tasa EUR a ${allAccounts.find(a => a.id === receiveAccountId)?.currency} (Opcional)`}
+                      className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-4 text-xs font-bold"
+                    />
+                  )}
+
+                  {receiveFinancialPreview && (
+                    <div className={`p-4 rounded-2xl shadow-lg transition-colors ${receiveFinancialPreview.isInsufficient ? "bg-red-500 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-foreground"}`}>
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="text-[9px] font-black uppercase opacity-60">Pago Envío</p>
+                          <p className="text-lg font-black">{receiveFinancialPreview.currency === "BOB" ? "Bs." : receiveFinancialPreview.currency} {formatNumber(receiveFinancialPreview.totalAcc)}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-[9px] font-black uppercase opacity-60">Saldo Disp.</p>
+                          <p className="text-xs font-bold">{formatNumber(receiveFinancialPreview.balance)}</p>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-[10px] font-bold opacity-70 border-t border-current/10 pt-2">
+                        Total en moneda original: €{formatNumber(receiveFinancialPreview.totalEur)}
+                      </p>
+                      {receiveFinancialPreview.isInsufficient && (
+                        <p className="mt-2 text-[9px] font-black uppercase bg-white text-red-600 px-2 py-1 rounded inline-block">Saldo Insuficiente</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <div className="flex gap-3">
               <button
@@ -991,7 +1217,7 @@ export default function CollectionDetailClient({
               <button
                 type="button"
                 onClick={handleSubmitReceive}
-                disabled={isPending}
+                disabled={isPending || (receiveRegisterFinance && (receiveAccountId === "none" || receiveFinancialPreview?.isInsufficient))}
                 className="flex-1 px-4 py-3 rounded-xl bg-green-600 dark:bg-green-500 text-white text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
               >
                 {isPending ? "Procesando..." : "Confirmar Recepción"}
@@ -1133,6 +1359,7 @@ export default function CollectionDetailClient({
                     className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2.5 px-4 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
                   />
                 </div>
+
                 <div className="flex gap-3 pt-2">
                   <button
                     onClick={closeImport}
@@ -1288,10 +1515,46 @@ export default function CollectionDetailClient({
                   </table>
                 </div>
 
-                <p className="text-[10px] text-muted">
+                <p className="text-[10px] text-muted italic">
                   * Costo Bs. estimado (sin envío). El costo real se ajusta al marcar el pedido como
                   recibido.
                 </p>
+
+                <div className="pt-4 border-t border-card-border flex justify-between items-center">
+                  <span className="text-[11px] font-black uppercase tracking-widest text-foreground">Registrar Pago de Productos</span>
+                  <button 
+                    onClick={() => setImportRegisterFinance(!importRegisterFinance)} 
+                    className={`w-12 h-6 rounded-full p-1 transition-colors ${importRegisterFinance ? "bg-foreground" : "bg-neutral-200 dark:bg-neutral-800"}`}
+                  >
+                    <div className={`w-4 h-4 rounded-full transition-all shadow-sm ${importRegisterFinance ? "bg-background translate-x-6" : "bg-white dark:bg-neutral-400 translate-x-0"}`} />
+                  </button>
+                </div>
+
+                {importRegisterFinance && (
+                  <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+                    <select 
+                      value={importAccountId} 
+                      onChange={(e) => setImportAccountId(e.target.value)}
+                      className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900/50 p-2.5 text-sm font-bold"
+                    >
+                      <option value="none">Seleccionar cuenta...</option>
+                      {allAccounts.map(a => (
+                        <option key={a.id} value={a.id}>{a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}</option>
+                      ))}
+                    </select>
+
+                    {importAccountId !== "none" && allAccounts.find(a => a.id === importAccountId)?.currency !== "EUR" && (
+                      <input 
+                        type="number" 
+                        step="0.01" 
+                        value={importCustomRate} 
+                        onChange={(e) => setImportCustomRate(e.target.value)}
+                        placeholder={`Tasa EUR a ${allAccounts.find(a => a.id === importAccountId)?.currency} (Opcional)`}
+                        className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-4 text-xs font-bold"
+                      />
+                    )}
+                  </div>
+                )}
 
                 <div className="flex gap-3 pt-2">
                   <button
@@ -1302,12 +1565,33 @@ export default function CollectionDetailClient({
                   </button>
                   <button
                     onClick={handleConfirmImport}
-                    disabled={isPending}
+                    disabled={isPending || (importRegisterFinance && (importAccountId === "none" || importFinancialPreview?.isInsufficient))}
                     className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95"
                   >
                     {isPending ? "Importando..." : "Confirmar Importación"}
                   </button>
                 </div>
+                
+                {importFinancialPreview && (
+                  <div className={`mt-4 p-4 rounded-2xl shadow-xl transition-colors ${importFinancialPreview.isInsufficient ? "bg-red-500 text-white" : "bg-neutral-100 dark:bg-neutral-800 text-foreground"}`}>
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <p className="text-[9px] font-black uppercase opacity-60">Pago Productos (CSV)</p>
+                        <p className="text-lg font-black">{importFinancialPreview.currency === "BOB" ? "Bs." : importFinancialPreview.currency} {formatNumber(importFinancialPreview.totalAcc)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[9px] font-black uppercase opacity-60">Saldo Disp.</p>
+                        <p className="text-xs font-bold">{formatNumber(importFinancialPreview.balance)}</p>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[10px] font-bold opacity-70 border-t border-current/10 pt-2">
+                      Total en moneda original: €{formatNumber(importFinancialPreview.totalEur)}
+                    </p>
+                    {importFinancialPreview.isInsufficient && (
+                      <p className="mt-2 text-[9px] font-black uppercase bg-white text-red-600 px-2 py-1 rounded inline-block">Saldo Insuficiente</p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

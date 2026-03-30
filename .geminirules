@@ -23,6 +23,7 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
 ## 4. UI & Aesthetics (Tailwind CSS)
 - **Minimalist Dashboard**: Follow a clean, modern, neutral-toned design system (black, white, grays, with subtle borders and shadows). 
 - **Consistency**: Use existing UI patterns found in `src/app/(admin)` when creating new views or tables.
+- **UI Preservation**: Do not modify any text of an existing view, input style, or button unless explicitly requested (**No modificar ningún texto de una vista ya existente, estilo de input o botón a menos que explícitamente sea pedido**).
 
 ## 5. Best Practices & Documentation
 - **Code Clarity**: Write clean, readable code with expressive variable and function names. Prioritize readability and maintainability over overly clever or hyper-concise code.

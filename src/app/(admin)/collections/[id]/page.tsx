@@ -4,6 +4,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
+import { getAccountsWithBalancesAction } from "../../finances/actions";
 import CollectionDetailClient from "./CollectionDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -24,10 +25,11 @@ export default async function CollectionDetailPage({
   const productRepo = new SupabaseProductRepository(supabase);
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
-  const [collection, products, stock] = await Promise.all([
+  const [collection, products, stock, allAccounts] = await Promise.all([
     repo.getById(id).catch(() => null),
     productRepo.getAllProducts().catch(() => []),
     inventoryRepo.getAllStock().catch(() => []),
+    getAccountsWithBalancesAction().catch(() => []),
   ]);
 
   if (!collection) notFound();
@@ -54,6 +56,6 @@ export default async function CollectionDetailPage({
     );
 
   return (
-    <CollectionDetailClient collection={collection} allVariants={allVariants} />
+    <CollectionDetailClient collection={collection} allVariants={allVariants} allAccounts={allAccounts} />
   );
 }

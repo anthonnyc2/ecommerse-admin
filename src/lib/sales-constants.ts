@@ -20,12 +20,6 @@ export const SALE_TAGS = [
 
 export type SaleTag = (typeof SALE_TAGS)[number];
 
-export const PAYMENT_METHODS = [
-  "Efectivo",
-  "QR",
-  "Transferencia",
-  "Tarjeta",
-  "Otro",
-] as const;
+export const PAYMENT_METHODS = ["Efectivo", "QR", "Transferencia", "Otro"] as const;
 
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

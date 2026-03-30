@@ -6,6 +6,8 @@ import { SupabaseCollectionRepository } from "@/infrastructure/supabase/Supabase
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { ProductVariant } from "@/core/domain/entities/Product";
 import { generateProductCode, formatSKU } from "@/lib/sku";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
+import { CurrencyType } from "@/core/domain/entities/Account";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
   return new SupabaseCollectionRepository(supabase);
@@ -37,7 +39,36 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
   }
 
   try {
-    await repo.createPurchaseOrder({ collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, items });
+    const order = await repo.createPurchaseOrder({ collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, items });
+    
+    // REGISTRO FINANCIERO (PRODUCTOS)
+    const registrarPago = formData.get("registrarPago") === "true";
+    const accountId = formData.get("accountId") as string;
+    
+    if (registrarPago && accountId && accountId !== "none") {
+      const financialRepo = new SupabaseFinancialRepository(supabase);
+      const accCurrency = formData.get("accountCurrency") as CurrencyType;
+      const customRate = formData.get("customRate") ? parseFloat(formData.get("customRate") as string) : null;
+      
+      const totalItemsEur = items.reduce((sum, item) => sum + (item.quantityOrdered * item.costEur), 0);
+      
+      if (totalItemsEur > 0) {
+        // Usar tasa personalizada si existe, de lo contrario la del pedido
+        const rateToUse = customRate || exchangeRate;
+        const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
+        
+        await financialRepo.createTransaction({
+          accountId,
+          type: "EXPENSE",
+          amount,
+          currency: accCurrency,
+          referenceType: "PURCHASE_ORDER",
+          referenceId: order.id,
+          description: `Pago de productos - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
+          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
+        });
+      }
+    }
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
@@ -68,7 +99,47 @@ export async function updatePurchaseOrderAction(
   }
 
   try {
-    await repo.updatePurchaseOrder(orderId, { collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, items });
+    const order = await repo.updatePurchaseOrder(orderId, {
+      collectionId,
+      supplier,
+      orderDate,
+      exchangeRate,
+      shippingEur,
+      notes,
+      items,
+    });
+
+    // REGISTRO FINANCIERO (Si se solicitó)
+    const registrarPago = formData.get("registrarPago") === "true";
+    const accountId = formData.get("accountId") as string;
+    const customRateStr = formData.get("customRate") as string | null;
+
+    if (registrarPago && accountId && accountId !== "none") {
+      const financialRepo = new SupabaseFinancialRepository(supabase);
+      const accCurrency = formData.get("accountCurrency") as CurrencyType;
+      const customRate = customRateStr ? parseFloat(customRateStr) : null;
+      
+      const totalItemsEur = items.reduce((sum, item) => sum + (item.quantityOrdered * item.costEur), 0);
+      
+      if (totalItemsEur > 0) {
+        // Lógica de Reemplazo: Eliminar transacciones previas de este pedido antes de crear la nueva
+        await financialRepo.deleteTransactionByReference("PURCHASE_ORDER", orderId);
+
+        const rateToUse = customRate || exchangeRate;
+        const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
+        
+        await financialRepo.createTransaction({
+          accountId,
+          type: "EXPENSE",
+          amount,
+          currency: accCurrency,
+          referenceType: "PURCHASE_ORDER",
+          referenceId: order.id,
+          description: `Pago de productos (Editado) - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
+          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
+        });
+      }
+    }
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
@@ -91,6 +162,33 @@ export async function receivePurchaseOrderAction(
 
   try {
     await repo.receivePurchaseOrder(orderId, { shippingEur, receivedItems });
+
+    // REGISTRO FINANCIERO (ENVÍO)
+    const registrarEnvio = formData.get("registrarEnvio") === "true";
+    const accountId = formData.get("accountId") as string;
+
+    if (registrarEnvio && accountId && accountId !== "none") {
+      const financialRepo = new SupabaseFinancialRepository(supabase);
+      const accCurrency = formData.get("accountCurrency") as CurrencyType;
+      const customRate = formData.get("customRate") ? parseFloat(formData.get("customRate") as string) : null;
+      
+      if (shippingEur > 0) {
+        const order = await repo.getPurchaseOrderById(orderId);
+        const rateToUse = customRate || order?.exchangeRate || 1;
+        const amount = accCurrency === "EUR" ? shippingEur : shippingEur * rateToUse;
+
+        await financialRepo.createTransaction({
+          accountId,
+          type: "EXPENSE",
+          amount,
+          currency: accCurrency,
+          referenceType: "PURCHASE_ORDER",
+          referenceId: orderId,
+          description: `Pago de envío - Pedido de ${order?.supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
+          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
+        });
+      }
+    }
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
@@ -105,6 +203,10 @@ export async function cancelPurchaseOrderAction(orderId: string, collectionId: s
 
   try {
     await repo.cancelPurchaseOrder(orderId);
+    
+    // REVERSIÓN FINANCIERA (Eliminar transacciones de este pedido)
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    await financialRepo.deleteTransactionByReference("PURCHASE_ORDER", orderId);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
@@ -138,6 +240,10 @@ export interface CsvImportPayload {
   shippingEur: number | null;
   notes: string | null;
   rows: CsvImportRow[];
+  registrarPago?: boolean;
+  accountId?: string;
+  customRate?: number;
+  accountCurrency?: CurrencyType;
 }
 
 export async function importCsvAction(payload: CsvImportPayload) {
@@ -358,7 +464,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
     }
 
     // 6. Create the PENDING purchase order — NO inventory changes
-    await collectionRepo.createPurchaseOrder({
+    const order = await collectionRepo.createPurchaseOrder({
       collectionId,
       supplier: supplier || null,
       orderDate,
@@ -368,11 +474,45 @@ export async function importCsvAction(payload: CsvImportPayload) {
       items: orderItems,
     });
 
+    // 7. Registro Financiero (Si se solicitó)
+    if (payload.registrarPago && payload.accountId && payload.accountId !== "none") {
+      const financialRepo = new SupabaseFinancialRepository(supabase);
+      const accCurrency = payload.accountCurrency || "BOB";
+      const totalItemsEur = rows.reduce((sum, r) => sum + (r.quantity * r.costEur), 0);
+      
+      if (totalItemsEur > 0) {
+        const rateToUse = payload.customRate || exchangeRate;
+        const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
+        
+        await financialRepo.createTransaction({
+          accountId: payload.accountId,
+          type: "EXPENSE",
+          amount,
+          currency: accCurrency,
+          referenceType: "PURCHASE_ORDER",
+          referenceId: order.id,
+          description: `Pago de productos (CSV) - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
+          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
+        });
+      }
+    }
+
     revalidatePath(`/collections/${collectionId}`);
     return { 
       success: true, 
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido al importar." };
+  }
+}
+
+export async function getPurchaseOrderTransactionAction(orderId: string) {
+  const supabase = await createClient();
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  try {
+    return await financialRepo.getTransactionByReference("PURCHASE_ORDER", orderId);
+  } catch (error) {
+    console.error("Error fetching financial transaction for PO:", error);
+    return null;
   }
 }

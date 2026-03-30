@@ -3,7 +3,9 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { RegisterSale } from "@/core/use-cases/RegisterSale";
+import { CurrencyType, Account } from "@/core/domain/entities/Account";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -93,7 +95,24 @@ export async function processSaleAction(
     const supabase = await createClient();
     const repository = new SupabaseSaleRepository(supabase);
     const inventoryRepo = new SupabaseInventoryRepository(supabase);
-    const useCase = new RegisterSale(repository, inventoryRepo);
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const accounts = await financialRepo.getAccounts();
+
+    const lookupAccount = async (method: string) => {
+      // Si es Efectivo, buscamos específicamente esa cuenta
+      if (method === 'Efectivo') {
+        const found = accounts.find((a: Account) => a.name.toLowerCase().includes('efectivo'));
+        if (found) return found.id;
+      }
+      
+      // Para cualquier otro método (QR, Transferencia, etc) o si no hay Efectivo, usamos la default
+      const def = await financialRepo.getDefaultAccount("BOB");
+      return def?.id || accounts[0]?.id || "";
+    };
+
+    const accountId = await lookupAccount(paymentMethod);
+
+    const useCase = new RegisterSale(repository, inventoryRepo, financialRepo);
 
     await useCase.execute(
       { 
@@ -105,10 +124,17 @@ export async function processSaleAction(
         paymentMethod, 
         paymentStatus,
         amountPaid: isCredit ? calculatedAmountPaid : total,
-        note 
+        note,
+        accountId,
+        currency: "BOB",
+        shippingAccountId: await lookupAccount('DEFAULT_SHIPPING') 
       }, 
       items,
-      payments
+      payments ? await Promise.all(payments.map(async p => ({ 
+        ...p, 
+        accountId: await lookupAccount(p.method), 
+        currency: "BOB" as CurrencyType 
+      }))) : []
     );
 
   } catch (error: unknown) {

@@ -1,13 +1,21 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
+import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 
 export class CancelSale {
-  constructor(private saleRepository: ISaleRepository) {}
+  constructor(
+    private saleRepository: ISaleRepository,
+    private financialRepository: IFinancialRepository
+  ) {}
 
   async execute(saleId: string) {
     if (!saleId) throw new Error("Sale ID is required");
     
-    // We check if it is already cancelled initially or let the DB function handle it.
-    // The RPC already raises an exception if cancelled or not found, so we can pass it directly.
-    return this.saleRepository.cancelSale(saleId);
+    // 1. Cancel the sale (handles inventory)
+    const result = await this.saleRepository.cancelSale(saleId);
+
+    // 2. Clear financial transactions
+    await this.financialRepository.deleteTransactionByReference('SALE', saleId);
+
+    return result;
   }
 }
