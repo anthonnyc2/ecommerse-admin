@@ -1,9 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { PlusIcon, TrashIcon, BanknotesIcon, PencilSquareIcon, BuildingLibraryIcon } from "@heroicons/react/20/solid";
+import {
+  PlusIcon,
+  TrashIcon,
+  BanknotesIcon,
+  PencilSquareIcon,
+  BuildingLibraryIcon,
+  ChartBarIcon,
+} from "@heroicons/react/20/solid";
 import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from "./actions";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
@@ -19,18 +27,24 @@ interface Expense {
 }
 
 const CATEGORIES = [
-  "Marketing",
-  "Insumos / Bolsas",
+  "Marketing & Publicidad",
+  "Insumos / Packaging",
   "Alquiler / Servicios",
   "Transporte / Envío",
+  "Software & Suscripciones",
+  "Comisiones & Gastos Bancarios",
+  "Sueldos & Comisiones",
+  "Fotografía & Contenido",
+  "Impuestos & Tasas",
   "Mantenimiento",
+  "Viajes & Logística",
   "Otros",
 ];
 
-export default function ExpensesClient({ 
+export default function ExpensesClient({
   initialExpenses,
-  accounts
-}: { 
+  accounts,
+}: {
   initialExpenses: Expense[];
   accounts: AccountWithBalance[];
 }) {
@@ -40,9 +54,9 @@ export default function ExpensesClient({
   const router = useRouter();
 
   // Filter accounts to show only BOB
-  const bobAccounts = accounts.filter(a => a.currency === "BOB");
-  const defaultAccount = bobAccounts.find(a => a.isDefault);
-  
+  const bobAccounts = accounts.filter((a) => a.currency === "BOB");
+  const defaultAccount = bobAccounts.find((a) => a.isDefault);
+
   const [selectedAccountId, setSelectedAccountId] = useState(defaultAccount?.id || "");
 
   const handleEdit = (expense: Expense) => {
@@ -58,7 +72,7 @@ export default function ExpensesClient({
 
   const handleDelete = async (id: string) => {
     if (!confirm("¿Estás seguro de eliminar este gasto?")) return;
-    
+
     startTransition(async () => {
       const result = await deleteExpenseAction(id);
       if (result.success) {
@@ -74,10 +88,7 @@ export default function ExpensesClient({
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <Breadcrumbs
-        items={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Gestión de Gastos (OPEX)" },
-        ]}
+        items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Gestión de Gastos (OPEX)" }]}
       />
 
       <div className="sm:flex sm:items-center sm:justify-between bg-card p-6 rounded-2xl border border-card-border shadow-sm">
@@ -91,9 +102,20 @@ export default function ExpensesClient({
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 flex gap-3">
           <div className="flex flex-col items-end mr-6 pr-6 border-r border-card-border/50">
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted">Total Gastos</span>
-            <span className="text-xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalExpenses)}</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+              Total Gastos
+            </span>
+            <span className="text-xl font-black text-red-600 dark:text-red-400">
+              {formatCurrency(totalExpenses)}
+            </span>
           </div>
+          <Link
+            href="/expenses/stats"
+            className="inline-flex items-center justify-center rounded-xl border border-card-border bg-card px-4 py-2.5 text-sm font-black uppercase tracking-widest text-muted hover:text-foreground hover:bg-neutral-50 transition-all active:scale-95"
+          >
+            <ChartBarIcon className="-ml-1 mr-2 h-5 w-5" />
+            Estadísticas
+          </Link>
           <button
             onClick={handleAddNew}
             className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
@@ -109,11 +131,21 @@ export default function ExpensesClient({
         <table className="min-w-full divide-y divide-card-border/50">
           <thead className="bg-neutral-50 dark:bg-neutral-900/50">
             <tr>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">Fecha</th>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">Descripción</th>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">Categoría</th>
-              <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted">Monto</th>
-              <th className="relative px-6 py-4 text-right pr-10 text-[10px] font-black uppercase tracking-widest text-muted">Acciones</th>
+              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                Fecha
+              </th>
+              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                Descripción
+              </th>
+              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                Categoría
+              </th>
+              <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted">
+                Monto
+              </th>
+              <th className="relative px-6 py-4 text-right pr-10 text-[10px] font-black uppercase tracking-widest text-muted">
+                Acciones
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-card-border/50">
@@ -125,13 +157,18 @@ export default function ExpensesClient({
               </tr>
             ) : (
               initialExpenses.map((expense) => (
-                <tr key={expense.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors">
+                <tr
+                  key={expense.id}
+                  className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors"
+                >
                   <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
                     {formatDate(expense.date)}
                   </td>
                   <td className="px-6 py-4 text-sm text-foreground">
                     <div className="font-bold">{expense.description}</div>
-                    {expense.note && <div className="text-[10px] text-muted italic">{expense.note}</div>}
+                    {expense.note && (
+                      <div className="text-[10px] text-muted italic">{expense.note}</div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4">
                     <span className="inline-flex items-center rounded-full bg-neutral-100 dark:bg-neutral-800 px-2.5 py-0.5 text-[10px] font-bold text-muted uppercase tracking-wider border border-card-border">
@@ -177,26 +214,29 @@ export default function ExpensesClient({
               </h3>
             </div>
 
-            <form action={async (formData) => {
-              // Add the selected account ID manually to formData if it's a new expense
-              if (!editingExpense && selectedAccountId) {
-                formData.set("accountId", selectedAccountId);
-              }
-
-              startTransition(async () => {
-                const result = editingExpense 
-                  ? await updateExpenseAction(editingExpense.id, formData)
-                  : await createExpenseAction(formData);
-                
-                if (result.success) {
-                  setIsModalOpen(false);
-                  setEditingExpense(null);
-                  router.refresh();
-                } else {
-                  alert(result.error);
+            <form
+              action={async (formData) => {
+                // Add the selected account ID manually to formData if it's a new expense
+                if (!editingExpense && selectedAccountId) {
+                  formData.set("accountId", selectedAccountId);
                 }
-              });
-            }} className="space-y-5">
+
+                startTransition(async () => {
+                  const result = editingExpense
+                    ? await updateExpenseAction(editingExpense.id, formData)
+                    : await createExpenseAction(formData);
+
+                  if (result.success) {
+                    setIsModalOpen(false);
+                    setEditingExpense(null);
+                    router.refresh();
+                  } else {
+                    alert(result.error);
+                  }
+                });
+              }}
+              className="space-y-5"
+            >
               {/* Account Selection (Only for new expenses) */}
               {!editingExpense && (
                 <div>
@@ -211,7 +251,7 @@ export default function ExpensesClient({
                       className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3.5 px-4 text-foreground font-black focus:ring-2 focus:ring-foreground transition-all appearance-none cursor-pointer"
                     >
                       <option value="">Selecciona una cuenta...</option>
-                      {bobAccounts.map(acc => (
+                      {bobAccounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.name} ({formatCurrency(acc.balance)})
                         </option>
@@ -230,7 +270,9 @@ export default function ExpensesClient({
               )}
 
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Descripción</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                  Descripción
+                </label>
                 <input
                   type="text"
                   name="description"
@@ -243,7 +285,9 @@ export default function ExpensesClient({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Monto (Bs.)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Monto (Bs.)
+                  </label>
                   <input
                     type="number"
                     name="amount"
@@ -255,32 +299,41 @@ export default function ExpensesClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Fecha</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Fecha
+                  </label>
                   <input
                     type="date"
                     name="date"
                     required
-                    defaultValue={editingExpense?.date || new Date().toISOString().split('T')[0]}
+                    defaultValue={editingExpense?.date || new Date().toISOString().split("T")[0]}
                     className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Categoría</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                  Categoría
+                </label>
                 <select
                   name="category"
                   required
                   defaultValue={editingExpense?.category || CATEGORIES[0]}
                   className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all appearance-none"
                 >
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">Nota (Opcional)</label>
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                  Nota (Opcional)
+                </label>
                 <textarea
                   name="note"
                   rows={2}

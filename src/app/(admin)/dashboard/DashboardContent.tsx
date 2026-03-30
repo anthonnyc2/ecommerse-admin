@@ -1,9 +1,10 @@
-import { SupabaseSaleRepository } from '@/infrastructure/supabase/SupabaseSaleRepository';
-import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
-import { SupabaseExpenseRepository } from '@/infrastructure/supabase/SupabaseExpenseRepository';
-import { createClient } from '@/infrastructure/supabase/server';
-import { formatDate } from '@/lib/utils/date';
-import { formatCurrency } from '@/lib/utils/currency';
+import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
+import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
+import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { createClient } from "@/infrastructure/supabase/server";
+import { formatDate } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/currency";
+import Link from "next/link";
 
 export default async function DashboardContent({
   searchParams,
@@ -13,8 +14,8 @@ export default async function DashboardContent({
   const now = new Date();
   const formatToISO = (date: Date) => {
     const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   };
 
@@ -24,12 +25,12 @@ export default async function DashboardContent({
   const start = searchParams.start || defaultStart;
   const end = searchParams.end || defaultEnd;
 
-   // Inicializamos repositorios
+  // Inicializamos repositorios
   const supabase = await createClient();
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
   const expenseRepo = new SupabaseExpenseRepository(supabase);
-  
+
   // Obtenemos datos para el dashboard con filtros
   const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
   const productsTask = productRepo.getAllProducts().catch(() => []);
@@ -37,34 +38,43 @@ export default async function DashboardContent({
   const expensesTask = expenseRepo.findByDateRange(new Date(start), new Date(end)).catch(() => []);
 
   const [sales, products, customers, expenses] = await Promise.all([
-    salesTask, 
-    productsTask, 
+    salesTask,
+    productsTask,
     customersTask,
-    expensesTask
+    expensesTask,
   ]);
 
   // Only consider COMPLETED sales for all metrics and the recent list
-  const completedSales = sales.filter(sale => sale.status !== 'CANCELLED');
+  const completedSales = sales.filter((sale) => sale.status !== "CANCELLED");
 
   // Cálculos básicos
-  const totalCollected = completedSales.reduce((acc, sale) => acc + Number(sale.amountPaid || 0), 0);
-  const totalReceivable = completedSales.reduce((acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)), 0);
+  const totalCollected = completedSales.reduce(
+    (acc, sale) => acc + Number(sale.amountPaid || 0),
+    0,
+  );
+  const totalReceivable = completedSales.reduce(
+    (acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)),
+    0,
+  );
   const totalBilled = completedSales.reduce((acc, sale) => acc + Number(sale.total), 0);
-  
+
   // Ingresos Netos (Sin Envío)
   const totalShipping = completedSales.reduce((acc, sale) => acc + Number(sale.shipping || 0), 0);
   const totalCollectedNet = totalCollected - totalShipping;
 
   // Cálculos de Utilidad
   const totalCost = completedSales.reduce((acc, sale) => {
-    const saleCost = sale.items.reduce((itemAcc, item) => itemAcc + (Number(item.costPrice || 0) * item.quantity), 0);
+    const saleCost = sale.items.reduce(
+      (itemAcc, item) => itemAcc + Number(item.costPrice || 0) * item.quantity,
+      0,
+    );
     return acc + saleCost;
   }, 0);
 
   // La utilidad es: (Suma de precios de items - Descuentos) - Costo total de items
   // Nota: No incluimos el shipping en la utilidad ya que suele ser un costo operativo passthrough
   const totalSalesNet = completedSales.reduce((acc, sale) => {
-    const subtotal = sale.items.reduce((itemAcc, item) => itemAcc + (item.price * item.quantity), 0);
+    const subtotal = sale.items.reduce((itemAcc, item) => itemAcc + item.price * item.quantity, 0);
     return acc + (subtotal - Number(sale.discount || 0));
   }, 0);
 
@@ -80,7 +90,9 @@ export default async function DashboardContent({
     <div className="space-y-6">
       <div className="flex justify-end">
         <div className="px-4 py-2 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border">
-          <p className="text-[10px] font-bold uppercase text-muted tracking-wider">Total Facturado</p>
+          <p className="text-[10px] font-bold uppercase text-muted tracking-wider">
+            Total Facturado
+          </p>
           <p className="text-sm font-black text-foreground">{formatCurrency(totalBilled)}</p>
         </div>
       </div>
@@ -89,18 +101,36 @@ export default async function DashboardContent({
         {/* Card Ingresos Recaudados */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Ingresos (Recaudados)</dt>
-          <dd className="mt-2 text-3xl font-black text-foreground">{formatCurrency(totalCollected)}</dd>
+          <dd className="mt-2 text-3xl font-black text-foreground">
+            {formatCurrency(totalCollected)}
+          </dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity dark:opacity-[0.05]">
-            <svg className="w-24 h-24 text-foreground" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.97 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.61-2.4 1.53 0 .8.63 1.4 2.1 1.74 2.39.52 4.75 1.28 4.75 4.18 0 2.05-1.49 3.11-3.13 3.51z"/></svg>
+            <svg className="w-24 h-24 text-foreground" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.16-1.46-3.27-3.4h1.96c.1 1.05.82 1.87 2.65 1.87 1.96 0 2.4-.98 2.4-1.59 0-.83-.44-1.61-2.67-2.14-2.48-.6-4.18-1.62-4.18-3.97 0-1.72 1.39-2.84 3.11-3.21V4h2.67v1.95c1.86.45 2.79 1.86 2.85 3.39H14.3c-.05-1.11-.64-1.87-2.22-1.87-1.5 0-2.4.61-2.4 1.53 0 .8.63 1.4 2.1 1.74 2.39.52 4.75 1.28 4.75 4.18 0 2.05-1.49 3.11-3.13 3.51z" />
+            </svg>
           </div>
         </div>
 
         {/* Card Ingresos Netos (Sin Envío) */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Ingresos Netos (Sin Envío)</dt>
-          <dd className="mt-2 text-3xl font-black text-emerald-600 dark:text-emerald-400">{formatCurrency(totalCollectedNet)}</dd>
+          <dd className="mt-2 text-3xl font-black text-emerald-600 dark:text-emerald-400">
+            {formatCurrency(totalCollectedNet)}
+          </dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity dark:opacity-[0.05]">
-            <svg className="w-24 h-24 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <svg
+              className="w-24 h-24 text-emerald-600 dark:text-emerald-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="1.5"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
           </div>
         </div>
 
@@ -112,17 +142,26 @@ export default async function DashboardContent({
               {marginPercentage.toFixed(1)}% Margen
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">{formatCurrency(totalProfitBruta)}</dd>
+          <dd className="mt-2 text-3xl font-black text-blue-600 dark:text-blue-300">
+            {formatCurrency(totalProfitBruta)}
+          </dd>
         </div>
 
         {/* Card Gastos (OPEX) */}
-        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
-          <dt className="text-sm font-medium text-muted truncate">Gastos (OPEX)</dt>
-          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalExpenses)}</dd>
+        <Link
+          href="/expenses/stats"
+          className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-red-500/50 transition-all active:scale-[0.98]"
+        >
+          <dt className="text-sm font-medium text-muted truncate italic">Gastos (OPEX) →</dt>
+          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">
+            {formatCurrency(totalExpenses)}
+          </dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-red-600 dark:text-red-400">
-            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z"/></svg>
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z" />
+            </svg>
           </div>
-        </div>
+        </Link>
 
         {/* Card Utilidad Neta */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ring-green-500/20 dark:ring-green-400/20">
@@ -132,18 +171,26 @@ export default async function DashboardContent({
               {netMarginPercentage.toFixed(1)}% Real
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">{formatCurrency(netUtility)}</dd>
+          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">
+            {formatCurrency(netUtility)}
+          </dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-green-600 dark:text-green-400">
-            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg>
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" />
+            </svg>
           </div>
         </div>
 
         {/* Card Cuentas por Cobrar */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
           <dt className="text-sm font-medium text-muted truncate">Por Cobrar (Crédito)</dt>
-          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">{formatCurrency(totalReceivable)}</dd>
+          <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">
+            {formatCurrency(totalReceivable)}
+          </dd>
           <div className="absolute -right-4 -bottom-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity text-red-900 dark:text-red-400 dark:opacity-[0.1]">
-            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+            <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+            </svg>
           </div>
         </div>
 
@@ -164,19 +211,30 @@ export default async function DashboardContent({
         <div className="bg-card shadow-sm border border-card-border rounded-xl overflow-hidden">
           <div className="p-6 border-b border-card-border flex justify-between items-center">
             <h3 className="font-semibold text-foreground">Últimas Ventas</h3>
-            <span className="text-[10px] uppercase font-bold text-muted">{completedSales.length} totales</span>
+            <span className="text-[10px] uppercase font-bold text-muted">
+              {completedSales.length} totales
+            </span>
           </div>
           <ul className="divide-y divide-card-border">
             {completedSales.slice(0, 5).map((sale) => (
-              <li key={sale.id} className="p-6 flex justify-between items-center hover:bg-neutral-50 dark:hover:bg-neutral-900/50 transition-colors">
+              <li
+                key={sale.id}
+                className="p-6 flex justify-between items-center hover:bg-neutral-50 dark:hover:bg-neutral-900/50 transition-colors"
+              >
                 <div>
-                  <p className="font-medium text-foreground">{sale.customer?.name || "Venta anónima"}</p>
-                  <p className="text-sm text-muted">{formatDate(sale.createdAt)} • {sale.items.length} ítems</p>
+                  <p className="font-medium text-foreground">
+                    {sale.customer?.name || "Venta anónima"}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {formatDate(sale.createdAt)} • {sale.items.length} ítems
+                  </p>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-foreground">{formatCurrency(Number(sale.total))}</p>
                   {Number(sale.total) - Number(sale.amountPaid) > 0 && (
-                    <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase">Saldo: {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}</span>
+                    <span className="text-[10px] font-bold text-red-500 dark:text-red-400 uppercase">
+                      Saldo: {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}
+                    </span>
                   )}
                 </div>
               </li>
