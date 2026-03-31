@@ -43,7 +43,7 @@ function mapVariant(v: DbVariantWithInventory): ProductVariant {
 }
 
 /** Extracts stock from inventory, handling both array and plain-object shapes from Supabase */
-function getStock(inventory: DbVariantWithInventory['inventory']): number {
+function getStock(inventory: DbVariantWithInventory["inventory"]): number {
   if (!inventory) return 0;
   if (Array.isArray(inventory)) return inventory[0]?.stock ?? 0;
   return (inventory as { stock: number }).stock ?? 0;
@@ -130,6 +130,15 @@ export class SupabaseProductRepository implements IProductRepository {
       variants: item.product_variants.map(mapVariant),
       images: item.product_images.map(mapImage),
     }));
+  }
+
+  async getProductCount(): Promise<number> {
+    const { count, error } = await this.supabase
+      .from("products")
+      .select("*", { count: "exact", head: true });
+
+    if (error) throw new Error(error.message);
+    return count ?? 0;
   }
 
   async getCatalogProducts(

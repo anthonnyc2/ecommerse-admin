@@ -1,4 +1,12 @@
-import { Product, ProductWithDetails, ProductVariant, ProductImage, PublicProductWithDetails, Category, Color } from "../entities/Product";
+import {
+  Product,
+  ProductWithDetails,
+  ProductVariant,
+  ProductImage,
+  PublicProductWithDetails,
+  Category,
+  Color,
+} from "../entities/Product";
 
 export interface CatalogFilters {
   category?: string[];
@@ -10,28 +18,40 @@ export interface CatalogFilters {
   limit?: number;
 }
 
-export type CatalogSortBy = 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc';
+export type CatalogSortBy = "price-asc" | "price-desc" | "name-asc" | "name-desc";
 
 export interface IProductRepository {
   getAllProducts(): Promise<ProductWithDetails[]>;
-  getCatalogProducts(filters?: CatalogFilters, sortBy?: CatalogSortBy): Promise<{ products: PublicProductWithDetails[], total: number }>;
+  getProductCount(): Promise<number>;
+  getCatalogProducts(
+    filters?: CatalogFilters,
+    sortBy?: CatalogSortBy,
+  ): Promise<{ products: PublicProductWithDetails[]; total: number }>;
   getPublicProductBySlug(slug: string): Promise<PublicProductWithDetails | null>;
-  getCatalogFilters(): Promise<{ categories: string[], colors: string[], sizes: string[] }>;
+  getCatalogFilters(): Promise<{ categories: string[]; colors: string[]; sizes: string[] }>;
   getAllCategories(onlyInUse?: boolean): Promise<Category[]>;
-  createCategory(category: Omit<Category, 'id'>): Promise<Category>;
+  createCategory(category: Omit<Category, "id">): Promise<Category>;
   updateCategory(id: string, category: Partial<Category>): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
   getAllColors(onlyInUse?: boolean): Promise<Color[]>;
-  createColor(color: Omit<Color, 'id'>): Promise<Color>;
+  createColor(color: Omit<Color, "id">): Promise<Color>;
   updateColor(id: string, color: Partial<Color>): Promise<Color>;
   deleteColor(id: string): Promise<void>;
   getProductBySlug(slug: string): Promise<ProductWithDetails | null>;
   getProductById(id: string): Promise<ProductWithDetails | null>;
-  createProduct(product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Promise<Product>;
-  createProductVariants(variants: Omit<ProductVariant, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<ProductVariant[]>;
-  createProductImages(images: Omit<ProductImage, 'id' | 'createdAt'>[]): Promise<ProductImage[]>;
-  syncProductImages(productId: string, images: Omit<ProductImage, 'id' | 'createdAt' | 'productId'>[]): Promise<ProductImage[]>;
+  createProduct(product: Omit<Product, "id" | "createdAt" | "updatedAt">): Promise<Product>;
+  createProductVariants(
+    variants: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">[],
+  ): Promise<ProductVariant[]>;
+  createProductImages(images: Omit<ProductImage, "id" | "createdAt">[]): Promise<ProductImage[]>;
+  syncProductImages(
+    productId: string,
+    images: Omit<ProductImage, "id" | "createdAt" | "productId">[],
+  ): Promise<ProductImage[]>;
   updateProduct(id: string, product: Partial<Product>): Promise<Product>;
-  updateVariant(id: string, data: Partial<Omit<ProductVariant, 'id' | 'productId' | 'createdAt' | 'updatedAt'>>): Promise<ProductVariant>;
+  updateVariant(
+    id: string,
+    data: Partial<Omit<ProductVariant, "id" | "productId" | "createdAt" | "updatedAt">>,
+  ): Promise<ProductVariant>;
   deleteProduct(id: string): Promise<boolean>;
 }

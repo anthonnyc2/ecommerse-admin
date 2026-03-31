@@ -1,6 +1,7 @@
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { GetProductCount } from "@/core/use-cases/GetProductCount";
 import { createClient } from "@/infrastructure/supabase/server";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
@@ -33,13 +34,13 @@ export default async function DashboardContent({
 
   // Obtenemos datos para el dashboard con filtros
   const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
-  const productsTask = productRepo.getAllProducts().catch(() => []);
+  const productCountTask = new GetProductCount(productRepo).execute().catch(() => 0);
   const customersTask = saleRepo.getAllCustomers().catch(() => []);
   const expensesTask = expenseRepo.findByDateRange(new Date(start), new Date(end)).catch(() => []);
 
-  const [sales, products, customers, expenses] = await Promise.all([
+  const [sales, productCount, customers, expenses] = await Promise.all([
     salesTask,
-    productsTask,
+    productCountTask,
     customersTask,
     expensesTask,
   ]);
@@ -209,7 +210,7 @@ export default async function DashboardContent({
         {/* Card Productos */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm">
           <dt className="text-sm font-medium text-muted truncate">Productos Base</dt>
-          <dd className="mt-2 text-3xl font-semibold text-foreground">{products.length}</dd>
+          <dd className="mt-2 text-3xl font-semibold text-foreground">{productCount}</dd>
         </div>
 
         {/* Card Clientes */}
