@@ -7,12 +7,14 @@ export interface Customer {
   createdAt?: string;
 }
 
-import { PaymentMethod } from '@/lib/sales-constants';
+import { PaymentMethod } from "@/lib/sales-constants";
+import { CurrencyType } from "./Account";
 
 export interface Payment {
   id: string;
   saleId: string;
   amount: number;
+  currency?: CurrencyType;
   method: PaymentMethod;
   date: string;
   note?: string;
@@ -37,8 +39,9 @@ export interface Sale {
   status?: string; // 'COMPLETED' | 'CANCELLED'
   tags: string[];
   paymentMethod: string;
-  paymentStatus: 'PAID' | 'PARTIAL' | 'PENDING';
+  paymentStatus: "PAID" | "PARTIAL" | "PENDING";
   amountPaid: number;
+  currency?: CurrencyType;
   note?: string | null;
   createdAt?: string;
   items: SaleItem[];

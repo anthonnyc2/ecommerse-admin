@@ -7,14 +7,14 @@ export interface RegisterPaymentInput {
   amount: number;
   method: string;
   note?: string | null;
-  accountId: string;          // NEW: Financial account
-  currency: CurrencyType;     // NEW: Payment currency
+  accountId: string; // NEW: Financial account
+  currency: CurrencyType; // NEW: Payment currency
 }
 
 export class RegisterPayment {
   constructor(
     private saleRepository: ISaleRepository,
-    private financialRepository: IFinancialRepository
+    private financialRepository: IFinancialRepository,
   ) {}
 
   async execute(paymentData: RegisterPaymentInput) {
@@ -30,7 +30,13 @@ export class RegisterPayment {
     const pending = sale.total - sale.amountPaid;
     if (paymentData.amount > pending) {
       throw new Error(
-        `El monto del abono (${paymentData.amount}) supera el saldo pendiente (${pending}).`
+        `El monto del abono (${paymentData.amount}) supera el saldo pendiente (${pending}).`,
+      );
+    }
+
+    if (sale.currency && paymentData.currency !== sale.currency) {
+      throw new Error(
+        `La moneda del abono (${paymentData.currency}) no coincide con la moneda de la venta (${sale.currency}).`,
       );
     }
 
@@ -40,12 +46,12 @@ export class RegisterPayment {
     // 2. Insertar el cobro en el sistema financiero
     await this.financialRepository.createTransaction({
       accountId: paymentData.accountId,
-      type: 'INCOME',
+      type: "INCOME",
       amount: paymentData.amount,
       currency: paymentData.currency,
-      referenceType: 'SALE',
+      referenceType: "SALE",
       referenceId: paymentData.saleId, // registerPayment returns boolean, we link the transaction directly to the Sale ID.
-      description: `Abono de Venta (Método: ${paymentData.method})`
+      description: `Abono de Venta (Método: ${paymentData.method})`,
     });
 
     return payment;

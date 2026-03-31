@@ -100,4 +100,79 @@ describe("RegisterExpense Use Case", () => {
     );
     expect(mockExpenseRepository.create).not.toHaveBeenCalled();
   });
+
+  it("debería lanzar un error si el monto es negativo", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Gasto inválido",
+      amount: -50,
+      category: "Otros",
+      date: new Date(),
+      note: null,
+      accountId: "acc_1",
+      currency: "BOB",
+    };
+
+    await expect(registerExpense.execute(expenseData)).rejects.toThrow(
+      "El monto del gasto debe ser mayor a cero.",
+    );
+    expect(mockExpenseRepository.create).not.toHaveBeenCalled();
+  });
+
+  it("debería lanzar un error si la descripción contiene solo espacios en blanco", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "   ",
+      amount: 50,
+      category: "Otros",
+      date: new Date(),
+      note: null,
+      accountId: "acc_1",
+      currency: "BOB",
+    };
+
+    await expect(registerExpense.execute(expenseData)).rejects.toThrow(
+      "La descripción del gasto es obligatoria.",
+    );
+    expect(mockExpenseRepository.create).not.toHaveBeenCalled();
+  });
+
+  it("debería lanzar un error si el módulo financiero falla, aunque el gasto ya fue guardado", async () => {
+    // Este test documenta un comportamiento importante:
+    // si createTransaction falla, el gasto quedó guardado en BD
+    // pero sin su transacción financiera correspondiente.
+    const expenseData: RegisterExpenseInput = {
+      description: "Compra de bolsas",
+      amount: 100,
+      category: "Insumos / Bolsas",
+      date: new Date(),
+      note: null,
+      accountId: "acc_1",
+      currency: "BOB",
+    };
+
+    const mockSavedExpense: Expense = {
+      id: "1",
+      description: expenseData.description,
+      amount: expenseData.amount,
+      category: expenseData.category,
+      date: expenseData.date,
+      note: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    vi.mocked(mockExpenseRepository.create).mockResolvedValue(mockSavedExpense);
+    vi.mocked(mockFinancialRepository.createTransaction).mockRejectedValue(
+      new Error("Error de conexión financiera"),
+    );
+
+    // El use case propaga el error del módulo financiero
+    await expect(registerExpense.execute(expenseData)).rejects.toThrow(
+      "Error de conexión financiera",
+    );
+
+    // El gasto SÍ fue guardado en la tabla de gastos antes de fallar
+    expect(mockExpenseRepository.create).toHaveBeenCalledTimes(1);
+    // Pero la transacción financiera falló
+    expect(mockFinancialRepository.createTransaction).toHaveBeenCalledTimes(1);
+  });
 });
