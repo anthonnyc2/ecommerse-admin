@@ -23,13 +23,13 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
   const [colorId, setColorId] = useState("");
   const [size, setSize] = useState("");
   const [costs, setCosts] = useState({
-    eur: 0,
-    shipping: 0,
-    rate: 1,
+    eur: "",
+    shipping: "",
+    rate: "",
     totalBs: 0,
   });
 
-  const handleCostChange = (field: string, value: number) => {
+  const handleCostChange = (field: string, value: string) => {
     const updated = { ...costs, [field]: value };
     updated.totalBs = (Number(updated.eur) + Number(updated.shipping)) * Number(updated.rate);
     setCosts(updated);
@@ -54,7 +54,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
   const updateSize = (newSize: string) => {
     setSize(newSize);
-    setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, color, newSize));
+    setSku(
+      formatSKU(
+        product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "",
+        productCode,
+        color,
+        newSize,
+      ),
+    );
   };
 
   const updateColor = (clr: Color | null) => {
@@ -62,13 +69,27 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
     const newId = clr?.id || "";
     setColor(newColor);
     setColorId(newId);
-    setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, newColor, size));
+    setSku(
+      formatSKU(
+        product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "",
+        productCode,
+        newColor,
+        size,
+      ),
+    );
   };
 
   // Initial SKU generation - we only run this once when the form is opened
   useEffect(() => {
     if (!sku && (product.categoryCode || product.category) && isOpen) {
-      setSku(formatSKU(product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "", productCode, color, size));
+      setSku(
+        formatSKU(
+          product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "",
+          productCode,
+          color,
+          size,
+        ),
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -218,7 +239,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
               name="costEur"
               step="0.01"
               value={costs.eur}
-              onChange={(e) => handleCostChange("eur", Number(e.target.value))}
+              onChange={(e) => handleCostChange("eur", e.target.value)}
               placeholder="0.00"
               className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
             />
@@ -232,7 +253,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
               name="shippingEur"
               step="0.01"
               value={costs.shipping}
-              onChange={(e) => handleCostChange("shipping", Number(e.target.value))}
+              onChange={(e) => handleCostChange("shipping", e.target.value)}
               placeholder="0.00"
               className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
             />
@@ -246,7 +267,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
               name="exchangeRate"
               step="0.01"
               value={costs.rate}
-              onChange={(e) => handleCostChange("rate", Number(e.target.value))}
+              onChange={(e) => handleCostChange("rate", e.target.value)}
               placeholder="1.00"
               className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
             />
