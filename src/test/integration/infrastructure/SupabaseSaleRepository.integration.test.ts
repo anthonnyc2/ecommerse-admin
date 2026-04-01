@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { SupabaseSaleRepository } from "../../../infrastructure/supabase/SupabaseSaleRepository";
-import { Customer } from "@/core/domain/entities/Sale";
+import { Customer, Sale, SaleItem } from "@/core/domain/entities/Sale";
 import { MESSAGES } from "@/lib/messages";
 
 /**
@@ -147,6 +147,116 @@ describe("SupabaseSaleRepository (Integración)", () => {
       // 1. Intentamos actualizar con un ID fantasma
       // 2. Esperamos que la base de datos (Postgres) lance el error
       await expect(repository.updateSaleCustomer(saleId, nonExistentCustomerId)).rejects.toThrow();
+    });
+  });
+
+  describe("createSale (Flujo Completo)", () => {
+    // Datos reales extraídos del seed.sql
+    const variantId = "e5b4918e-05d8-4b5d-8b9f-2f4f7d91ade6"; // Conjunto Estelar (Stock: 1)
+    const customerId = "31000000-0000-0000-0000-000000000001"; // Cliente de Prueba
+
+    it("debería crear una venta, descontar stock y registrar pagos", async () => {
+      // 1. Obtener stock inicial para comparar después
+      const { data: initialStockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", variantId)
+        .single();
+      const initialStock = (initialStockData as unknown as { stock: number }).stock;
+
+      // 2. Preparar datos de la venta
+      const saleData: Omit<Sale, "id" | "createdAt"> = {
+        customerId,
+        total: 330,
+        discount: 0,
+        shipping: 0,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PARTIAL",
+        amountPaid: 100,
+        tags: ["Test de Integración"],
+        items: [], // createSale los recibe por separado
+      };
+
+      const items: Omit<SaleItem, "id" | "saleId" | "createdAt">[] = [
+        {
+          variantId,
+          quantity: 1,
+          price: 330,
+          costPrice: 0, // El repo lo calculará solo
+        },
+      ];
+
+      const payments = [{ method: "Efectivo", amount: 100, note: "Abono inicial de test" }];
+
+      // 3. Ejecutar
+      const result = await repository.createSale(saleData, items, payments);
+
+      // 4. Verificaciones
+      expect(result.id).toBeDefined();
+      expect(result.items).toHaveLength(1);
+
+      // VERIFICACIÓN A: TABLA SALES
+      const { data: dbSale } = await supabase
+        .from("sales")
+        .select("*")
+        .eq("id", result.id)
+        .single();
+      const typedSale = dbSale as unknown as { total: number; amount_paid: number };
+      expect(typedSale.total).toBe(330);
+      expect(typedSale.amount_paid).toBe(100);
+
+      // VERIFICACIÓN B: TABLA SALE_ITEMS
+      const { data: dbItems } = await supabase
+        .from("sale_items")
+        .select("*")
+        .eq("sale_id", result.id);
+      const typedItems = dbItems as unknown as { variant_id: string }[];
+      expect(typedItems).toHaveLength(1);
+      expect(typedItems[0].variant_id).toBe(variantId);
+
+      // VERIFICACIÓN C: TABLA PAYMENTS
+      const { data: dbPayments } = await supabase
+        .from("payments")
+        .select("*")
+        .eq("sale_id", result.id);
+      const typedPayments = dbPayments as unknown as { amount: number }[];
+      expect(typedPayments).toHaveLength(1);
+      expect(typedPayments[0].amount).toBe(100);
+
+      // VERIFICACIÓN D: STOCK (INTEGRIDAD)
+      const { data: finalStockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", variantId)
+        .single();
+      const finalStock = (finalStockData as unknown as { stock: number }).stock;
+      expect(finalStock).toBe(initialStock - 1);
+    });
+
+    it("debería realizar rollback manual si falla la inserción de items", async () => {
+      // Causaremos el error usando un VARIANT_ID inexistente
+      const invalidVariantId = "00000000-0000-0000-0000-000000000000";
+
+      const saleData: Omit<Sale, "id" | "createdAt"> = {
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PENDING",
+        amountPaid: 0,
+        tags: [],
+        items: [],
+      };
+
+      const invalidItems = [{ variantId: invalidVariantId, quantity: 1, price: 100, costPrice: 0 }];
+
+      // 1. Ejecutar (esperamos que lance un Error por la Foreign Key)
+      await expect(repository.createSale(saleData, invalidItems)).rejects.toThrow();
+
+      // 2. Verificar que NO se haya quedado el registro de la venta en la BD
+      // Tu repositorio borra la venta si fallan los items
+      const { data: phantomSales } = await supabase.from("sales").select("id").eq("total", 100);
+      // No debería haber registros de este test (asumiendo que es un total único o DB limpia)
+      // Nota: Como usamos db reset antes de cada run, el estado es predecible.
+      expect(phantomSales?.length).toBe(0);
     });
   });
 });
