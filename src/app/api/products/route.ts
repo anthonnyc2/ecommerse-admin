@@ -7,67 +7,84 @@ import type { PublicProductWithDetails } from "@/core/domain/entities/Product";
 
 export const revalidate = 86400;
 
-/**
- * Interleaves products round-robin by category.
- * Example with 3 categories A, B, C:
- *   [A1, B1, C1, A2, B2, C2, A3, ...]
- * This gives a varied, mixed feel to the default catalog view.
- */
-function interleaveByCategory(products: PublicProductWithDetails[]): PublicProductWithDetails[] {
-  const buckets = new Map<string, PublicProductWithDetails[]>();
-
-  for (const product of products) {
-    const key = product.category ?? "other";
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key)!.push(product);
-  }
-
-  const result: PublicProductWithDetails[] = [];
-  const lists = [...buckets.values()];
-  let hasMore = true;
-
-  while (hasMore) {
-    hasMore = false;
-    for (const list of lists) {
-      const item = list.shift();
-      if (item) {
-        result.push(item);
-        if (list.length > 0) hasMore = true;
-      }
-    }
-  }
-
-  return result;
-}
-
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
 
-    // Parse filters
-    const filters: CatalogFilters = {
-      category: searchParams.get("category")?.split(",").filter(Boolean),
-      colors: searchParams.get("colors")?.split(",").filter(Boolean),
-      sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
-      minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
-      maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
-      page: searchParams.get("page") ? Number(searchParams.get("page")) : 1,
-      limit: searchParams.get("limit") ? Number(searchParams.get("limit")) : 12,
-    };
-
+    const requestedPage = searchParams.get("page") ? Number(searchParams.get("page")) : 1;
+    const requestedLimit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 12;
     const sortBy = searchParams.get("sort") as CatalogSortBy | undefined;
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     const useCase = new GetCatalogProducts(repository);
 
-    const result = await useCase.execute(filters, sortBy);
+    // --- sort=mix: per-category parallel queries, then interleave ---
+    //
+    // Instead of fetching ALL products (which doesn't scale), we:
+    //   1. Get the list of active categories (lightweight)
+    //   2. Fetch a small number of products per category IN PARALLEL
+    //   3. Interleave them and return the first `limit`
+    //
+    // Cost: O(numCategories × perCat) rows — stays small regardless of catalog size.
+    if (sortBy === "mix") {
+      // Step 1: get active category names
+      const filtersData = await repository.getCatalogFilters();
+      const categories = filtersData.categories; // string[]
 
-    // When no explicit sort is requested, interleave products by category
-    // so the catalog shows a natural mix instead of newest-first grouping.
-    if (!sortBy) {
-      result.products = interleaveByCategory(result.products);
+      if (categories.length === 0) {
+        return NextResponse.json({ products: [], total: 0 });
+      }
+
+      // How many products to fetch per category:
+      // At least 2, enough so the round-robin can fill `requestedLimit` slots.
+      const perCat = Math.max(Math.ceil(requestedLimit / categories.length) + 1, 2);
+
+      // Optional filters from query params (colors, sizes, etc.)
+      const extraFilters = {
+        colors: searchParams.get("colors")?.split(",").filter(Boolean),
+        sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
+      };
+
+      // Step 2: parallel queries — one per category + one for total count
+      const [totalResult, ...catResults] = await Promise.all([
+        useCase.execute({ page: 1, limit: 1 }), // cheap count query
+        ...categories.map((cat) =>
+          useCase.execute({ category: [cat], ...extraFilters, page: 1, limit: perCat }, undefined),
+        ),
+      ]);
+
+      // Step 3: interleave round-robin across category buckets
+      const buckets = catResults.map((r) => [...r.products]);
+      const mixed: PublicProductWithDetails[] = [];
+      let hasMoreBuckets = true;
+      while (hasMoreBuckets && mixed.length < requestedLimit) {
+        hasMoreBuckets = false;
+        for (const bucket of buckets) {
+          if (mixed.length >= requestedLimit) break;
+          const item = bucket.shift();
+          if (item) {
+            mixed.push(item);
+            if (bucket.length > 0) hasMoreBuckets = true;
+          }
+        }
+      }
+
+      return NextResponse.json({ products: mixed, total: totalResult.total });
     }
+
+    // --- Normal flow ---
+    const filters: CatalogFilters = {
+      category: searchParams.get("category")?.split(",").filter(Boolean),
+      colors: searchParams.get("colors")?.split(",").filter(Boolean),
+      sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
+      minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
+      maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
+      page: requestedPage,
+      limit: requestedLimit,
+    };
+
+    const result = await useCase.execute(filters, sortBy);
 
     return NextResponse.json(result);
   } catch (error: unknown) {

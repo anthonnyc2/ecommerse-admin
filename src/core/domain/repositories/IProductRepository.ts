@@ -18,7 +18,7 @@ export interface CatalogFilters {
   limit?: number;
 }
 
-export type CatalogSortBy = "price-asc" | "price-desc" | "name-asc" | "name-desc";
+export type CatalogSortBy = "price-asc" | "price-desc" | "name-asc" | "name-desc" | "mix";
 
 export interface IProductRepository {
   getAllProducts(): Promise<ProductWithDetails[]>;
