@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "prepare": "husky install",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "test:integration": "supabase db reset && vitest run --config vitest.config.integration.ts"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
