@@ -14,17 +14,17 @@ export async function createExpenseAction(formData: FormData) {
   const repository = new SupabaseExpenseRepository(supabase);
   const financialRepo = new SupabaseFinancialRepository(supabase);
   const useCase = new RegisterExpense(repository, financialRepo);
-  
+
   let accountId = formData.get("accountId") as string;
-  
+
   // Si no viene en el form (por si acaso), buscar cuenta por defecto
   if (!accountId) {
     const defaultAccount = await financialRepo.getDefaultAccount("BOB");
     accountId = defaultAccount?.id || "";
   }
-  
+
   if (!accountId) return { error: "No se encontró una cuenta válida para registrar el gasto." };
-  
+
   const description = formData.get("description") as string;
   const amount = parseFloat(formData.get("amount") as string);
   const category = formData.get("category") as string;
@@ -39,7 +39,7 @@ export async function createExpenseAction(formData: FormData) {
       date: new Date(date),
       note: note || null,
       accountId,
-      currency: "BOB" as CurrencyType
+      currency: "BOB" as CurrencyType,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido";
@@ -58,9 +58,9 @@ export async function updateExpenseAction(id: string, formData: FormData) {
   const repository = new SupabaseExpenseRepository(supabase);
   const financialRepo = new SupabaseFinancialRepository(supabase);
   const useCase = new UpdateExpense(repository, financialRepo);
-  
+
   // Intentar recuperar la cuenta actual desde la transacción existente en el libro mayor
-  const existingTx = await financialRepo.getTransactionByReference('OPEX', id);
+  const existingTx = await financialRepo.getTransactionByReference("OPEX", id);
   let accountId = existingTx?.accountId;
 
   // Si no existe (raro), buscar la cuenta predeterminada
@@ -70,7 +70,7 @@ export async function updateExpenseAction(id: string, formData: FormData) {
   }
 
   if (!accountId) return { error: "No se encontró una cuenta para registrar el gasto." };
-  
+
   const description = formData.get("description") as string;
   const amount = parseFloat(formData.get("amount") as string);
   const category = formData.get("category") as string;
@@ -85,7 +85,7 @@ export async function updateExpenseAction(id: string, formData: FormData) {
       date: new Date(date),
       note: note || null,
       accountId,
-      currency: "BOB" as CurrencyType
+      currency: "BOB" as CurrencyType,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Error desconocido";
@@ -102,13 +102,13 @@ export async function updateExpenseAction(id: string, formData: FormData) {
 export async function deleteExpenseAction(id: string) {
   const supabase = await createClient();
   const financialRepo = new SupabaseFinancialRepository(supabase);
-  
-  // Borrar el registro de gasto y su transacción financiera vinculada
-  await financialRepo.deleteTransactionByReference('OPEX', id);
-  const { error } = await supabase.from("expenses").delete().eq("id", id);
-  
-  if (error) {
-    return { error: error.message };
+
+  try {
+    // Atomically deletes the expense AND its financial transaction via a single DB RPC.
+    await financialRepo.deleteExpenseFull(id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Error desconocido";
+    return { error: message };
   }
 
   revalidatePath("/expenses");

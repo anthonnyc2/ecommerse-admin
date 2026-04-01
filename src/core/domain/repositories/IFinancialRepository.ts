@@ -1,5 +1,9 @@
-import { Account, CreateAccountInput, CurrencyType } from '../entities/Account';
-import { FinancialTransaction, CreateTransactionInput, ReferenceType } from '../entities/Transaction';
+import { Account, CreateAccountInput, CurrencyType } from "../entities/Account";
+import {
+  FinancialTransaction,
+  CreateTransactionInput,
+  ReferenceType,
+} from "../entities/Transaction";
 
 export interface AccountBalance {
   accountId: string;
@@ -15,7 +19,7 @@ export interface IFinancialRepository {
   getDefaultAccount(currency?: CurrencyType): Promise<Account | null>;
   createAccount(input: CreateAccountInput): Promise<Account>;
   deleteAccount(id: string): Promise<void>;
-  
+
   /** BALANCES */
   getAccountBalances(): Promise<AccountBalance[]>;
   getLatestRunningBalance(accountId: string): Promise<number>;
@@ -23,9 +27,27 @@ export interface IFinancialRepository {
   /** TRANSACTIONS */
   getTransactions(accountId?: string, limit?: number): Promise<FinancialTransaction[]>;
   getTransactionById(id: string): Promise<FinancialTransaction | null>;
-  getTransactionByReference(referenceType: ReferenceType, referenceId: string): Promise<FinancialTransaction | null>;
+  getTransactionByReference(
+    referenceType: ReferenceType,
+    referenceId: string,
+  ): Promise<FinancialTransaction | null>;
   createTransaction(input: CreateTransactionInput): Promise<FinancialTransaction>;
-  updateTransaction(id: string, input: Partial<CreateTransactionInput>): Promise<FinancialTransaction>;
+  updateTransaction(
+    id: string,
+    input: Partial<CreateTransactionInput>,
+  ): Promise<FinancialTransaction>;
   deleteTransaction(id: string): Promise<void>;
   deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void>;
+
+  /** ATOMIC RPC OPERATIONS */
+  /** Atomically replaces the OPEX ledger entry for an expense (delete old + insert new). */
+  upsertExpenseTransaction(params: {
+    expenseId: string;
+    accountId: string;
+    amount: number;
+    currency: string;
+    description: string;
+  }): Promise<void>;
+  /** Atomically deletes an expense AND its financial ledger entry. */
+  deleteExpenseFull(expenseId: string): Promise<void>;
 }

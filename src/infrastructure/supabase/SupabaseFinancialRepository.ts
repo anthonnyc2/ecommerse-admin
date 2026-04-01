@@ -1,16 +1,29 @@
-import { SupabaseClient } from '@supabase/supabase-js';
-import { IFinancialRepository, AccountBalance } from '@/core/domain/repositories/IFinancialRepository';
-import { Account, CreateAccountInput, CurrencyType, AccountType } from '@/core/domain/entities/Account';
-import { FinancialTransaction, CreateTransactionInput, TransactionType, ReferenceType } from '@/core/domain/entities/Transaction';
+import { SupabaseClient } from "@supabase/supabase-js";
+import {
+  IFinancialRepository,
+  AccountBalance,
+} from "@/core/domain/repositories/IFinancialRepository";
+import {
+  Account,
+  CreateAccountInput,
+  CurrencyType,
+  AccountType,
+} from "@/core/domain/entities/Account";
+import {
+  FinancialTransaction,
+  CreateTransactionInput,
+  TransactionType,
+  ReferenceType,
+} from "@/core/domain/entities/Transaction";
 
 export class SupabaseFinancialRepository implements IFinancialRepository {
   constructor(private readonly supabase: SupabaseClient) {}
 
   async getAccounts(): Promise<Account[]> {
     const { data, error } = await this.supabase
-      .from('financial_accounts')
-      .select('*')
-      .order('name', { ascending: true });
+      .from("financial_accounts")
+      .select("*")
+      .order("name", { ascending: true });
 
     if (error) throw new Error(error.message);
 
@@ -19,40 +32,37 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async getAccountById(id: string): Promise<Account | null> {
     const { data, error } = await this.supabase
-      .from('financial_accounts')
-      .select('*')
-      .eq('id', id)
+      .from("financial_accounts")
+      .select("*")
+      .eq("id", id)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // No existe
+      if (error.code === "PGRST116") return null; // No existe
       throw new Error(error.message);
     }
     return this.mapToAccount(data);
   }
 
   async getDefaultAccount(currency?: CurrencyType): Promise<Account | null> {
-    let query = this.supabase
-      .from('financial_accounts')
-      .select('*')
-      .eq('is_default', true);
+    let query = this.supabase.from("financial_accounts").select("*").eq("is_default", true);
 
     if (currency) {
-      query = query.eq('currency', currency);
+      query = query.eq("currency", currency);
     }
 
     const { data, error } = await query.maybeSingle();
 
     if (error) throw new Error(error.message);
-    
+
     // Si no hay default marcado, devolvemos el primero que exista como fallback
     if (!data) {
       const { data: first } = await this.supabase
-        .from('financial_accounts')
-        .select('*')
+        .from("financial_accounts")
+        .select("*")
         .limit(1)
         .maybeSingle();
-      
+
       return first ? this.mapToAccount(first) : null;
     }
 
@@ -61,7 +71,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async createAccount(input: CreateAccountInput): Promise<Account> {
     const { data: accountData, error: accountError } = await this.supabase
-      .from('financial_accounts')
+      .from("financial_accounts")
       .insert({
         name: input.name,
         type: input.type,
@@ -78,11 +88,11 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     if (input.initialBalance !== undefined && input.initialBalance > 0) {
       await this.createTransaction({
         accountId: accountData.id,
-        type: 'INCOME',
+        type: "INCOME",
         amount: input.initialBalance,
         currency: input.currency,
-        referenceType: 'INITIAL_BALANCE',
-        description: 'Saldo inicial de apertura',
+        referenceType: "INITIAL_BALANCE",
+        description: "Saldo inicial de apertura",
       });
     }
 
@@ -91,42 +101,44 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async getAccountBalances(): Promise<AccountBalance[]> {
     // Usamos el RPC que creamos en la migración SQL para totalizar de forma segura
-    const { data, error } = await this.supabase.rpc('get_account_balances');
-    
+    const { data, error } = await this.supabase.rpc("get_account_balances");
+
     if (error) throw new Error(error.message);
 
-    return data.map((b: { account_id: string; account_name: string; currency: string; balance: number }) => ({
-      accountId: b.account_id,
-      accountName: b.account_name,
-      currency: b.currency as CurrencyType,
-      balance: Number(b.balance)
-    }));
+    return data.map(
+      (b: { account_id: string; account_name: string; currency: string; balance: number }) => ({
+        accountId: b.account_id,
+        accountName: b.account_name,
+        currency: b.currency as CurrencyType,
+        balance: Number(b.balance),
+      }),
+    );
   }
 
   async getLatestRunningBalance(accountId: string): Promise<number> {
     const { data, error } = await this.supabase
-      .from('financial_transactions')
-      .select('running_balance')
-      .eq('account_id', accountId)
-      .order('created_at', { ascending: false })
+      .from("financial_transactions")
+      .select("running_balance")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false })
       .limit(1);
 
     if (error) throw new Error(error.message);
-    
+
     if (!data || data.length === 0) return 0;
-    
+
     return Number(data[0].running_balance);
   }
 
   async getTransactions(accountId?: string, limit: number = 50): Promise<FinancialTransaction[]> {
     let query = this.supabase
-      .from('financial_transactions')
-      .select('*')
-      .order('created_at', { ascending: false })
+      .from("financial_transactions")
+      .select("*")
+      .order("created_at", { ascending: false })
       .limit(limit);
 
     if (accountId) {
-      query = query.eq('account_id', accountId);
+      query = query.eq("account_id", accountId);
     }
 
     const { data, error } = await query;
@@ -142,17 +154,18 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     const currentBalance = await this.getLatestRunningBalance(input.accountId);
 
     // * VALIDACIÓN ESTRICTA: Evita cuentas en negativo.
-    if (input.type === 'EXPENSE' && currentBalance < input.amount) {
-      throw new Error(`Fondos insuficientes: Estás intentando registrar una salida de ${input.amount} pero el saldo disponible es de solo ${currentBalance}.`);
+    if (input.type === "EXPENSE" && currentBalance < input.amount) {
+      throw new Error(
+        `Fondos insuficientes: Estás intentando registrar una salida de ${input.amount} pero el saldo disponible es de solo ${currentBalance}.`,
+      );
     }
-    
-    const newRunningBalance = input.type === 'INCOME' 
-      ? currentBalance + input.amount 
-      : currentBalance - input.amount;
+
+    const newRunningBalance =
+      input.type === "INCOME" ? currentBalance + input.amount : currentBalance - input.amount;
 
     // 2. Insertar nueva transacción
     const { data, error } = await this.supabase
-      .from('financial_transactions')
+      .from("financial_transactions")
       .insert({
         account_id: input.accountId,
         type: input.type,
@@ -174,25 +187,28 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async getTransactionById(id: string): Promise<FinancialTransaction | null> {
     const { data, error } = await this.supabase
-      .from('financial_transactions')
-      .select('*')
-      .eq('id', id)
+      .from("financial_transactions")
+      .select("*")
+      .eq("id", id)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') return null; // Not found
+      if (error.code === "PGRST116") return null; // Not found
       throw new Error(error.message);
     }
 
     return this.mapToTransaction(data);
   }
 
-  async getTransactionByReference(referenceType: ReferenceType, referenceId: string): Promise<FinancialTransaction | null> {
+  async getTransactionByReference(
+    referenceType: ReferenceType,
+    referenceId: string,
+  ): Promise<FinancialTransaction | null> {
     const { data, error } = await this.supabase
-      .from('financial_transactions')
-      .select('*')
-      .eq('reference_type', referenceType)
-      .eq('reference_id', referenceId)
+      .from("financial_transactions")
+      .select("*")
+      .eq("reference_type", referenceType)
+      .eq("reference_id", referenceId)
       .maybeSingle();
 
     if (error) throw new Error(error.message);
@@ -201,20 +217,22 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void> {
     const { data: affected, error: fetchError } = await this.supabase
-      .from('financial_transactions')
-      .select('account_id')
-      .eq('reference_type', referenceType)
-      .eq('reference_id', referenceId);
+      .from("financial_transactions")
+      .select("account_id")
+      .eq("reference_type", referenceType)
+      .eq("reference_id", referenceId);
 
     if (fetchError) throw new Error(fetchError.message);
 
-    const accountIds = Array.from(new Set((affected as { account_id: string }[]).map(a => a.account_id)));
+    const accountIds = Array.from(
+      new Set((affected as { account_id: string }[]).map((a) => a.account_id)),
+    );
 
     const { error: deleteError } = await this.supabase
-      .from('financial_transactions')
+      .from("financial_transactions")
       .delete()
-      .eq('reference_type', referenceType)
-      .eq('reference_id', referenceId);
+      .eq("reference_type", referenceType)
+      .eq("reference_id", referenceId);
 
     if (deleteError) throw new Error(deleteError.message);
 
@@ -224,17 +242,20 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     }
   }
 
-  async updateTransaction(id: string, input: Partial<CreateTransactionInput>): Promise<FinancialTransaction> {
+  async updateTransaction(
+    id: string,
+    input: Partial<CreateTransactionInput>,
+  ): Promise<FinancialTransaction> {
     const { data: oldTx, error: fetchError } = await this.supabase
-      .from('financial_transactions')
-      .select('*')
-      .eq('id', id)
+      .from("financial_transactions")
+      .select("*")
+      .eq("id", id)
       .single();
 
     if (fetchError) throw new Error(fetchError.message);
 
     const { data: updated, error: updateError } = await this.supabase
-      .from('financial_transactions')
+      .from("financial_transactions")
       .update({
         account_id: input.accountId,
         type: input.type,
@@ -244,7 +265,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         reference_id: input.referenceId,
         description: input.description,
       })
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -252,7 +273,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
     // Recalcular balance de la cuenta original
     await this.recalculateRunningBalances(oldTx.account_id);
-    
+
     // Si se movió de cuenta, recalcular también la nueva
     if (input.accountId && input.accountId !== oldTx.account_id) {
       await this.recalculateRunningBalances(input.accountId);
@@ -263,17 +284,17 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
   async deleteTransaction(id: string): Promise<void> {
     const { data: oldTx, error: fetchError } = await this.supabase
-      .from('financial_transactions')
-      .select('account_id')
-      .eq('id', id)
+      .from("financial_transactions")
+      .select("account_id")
+      .eq("id", id)
       .single();
 
     if (fetchError) throw new Error(fetchError.message);
 
     const { error: deleteError } = await this.supabase
-      .from('financial_transactions')
+      .from("financial_transactions")
       .delete()
-      .eq('id', id);
+      .eq("id", id);
 
     if (deleteError) throw new Error(deleteError.message);
 
@@ -283,40 +304,37 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   async recalculateRunningBalances(accountId: string): Promise<void> {
     // 1. Obtener todas las transacciones de esta cuenta en orden cronológico
     const { data, error } = await this.supabase
-      .from('financial_transactions')
-      .select('*')
-      .eq('account_id', accountId)
-      .order('created_at', { ascending: true });
+      .from("financial_transactions")
+      .select("*")
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: true });
 
     if (error) throw new Error(error.message);
 
     let running = 0;
-    
+
     // 2. Iterar y actualizar cada una secuencialmente
     // Optimizamos enviando actualizaciones individuales (Para volumen pequeño está bien)
     for (const tx of data) {
       const amount = Number(tx.amount);
-      if (tx.type === 'INCOME') {
+      if (tx.type === "INCOME") {
         running += amount;
       } else {
         running -= amount;
       }
 
       await this.supabase
-        .from('financial_transactions')
+        .from("financial_transactions")
         .update({ running_balance: running })
-        .eq('id', tx.id);
+        .eq("id", tx.id);
     }
   }
 
   async deleteAccount(id: string): Promise<void> {
-    const { error } = await this.supabase
-      .from('financial_accounts')
-      .delete()
-      .eq('id', id);
+    const { error } = await this.supabase.from("financial_accounts").delete().eq("id", id);
 
     if (error) {
-      if (error.code === '23503') {
+      if (error.code === "23503") {
         throw new Error("No se puede eliminar la cuenta porque tiene transacciones registradas.");
       }
       throw new Error(error.message);
@@ -324,15 +342,15 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   }
 
   // --- Mappers privados ---
-  private mapToAccount(raw: { 
-    id: string; 
-    name: string; 
-    type: AccountType; 
-    currency: CurrencyType; 
-    is_default: boolean; 
+  private mapToAccount(raw: {
+    id: string;
+    name: string;
+    type: AccountType;
+    currency: CurrencyType;
+    is_default: boolean;
     color: string | null;
-    created_at: string; 
-    updated_at: string 
+    created_at: string;
+    updated_at: string;
   }): Account {
     return {
       id: raw.id,
@@ -372,5 +390,31 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
       description: raw.description,
       createdAt: raw.created_at,
     };
+  }
+
+  async upsertExpenseTransaction(params: {
+    expenseId: string;
+    accountId: string;
+    amount: number;
+    currency: string;
+    description: string;
+  }): Promise<void> {
+    const { error } = await this.supabase.rpc("upsert_expense_transaction", {
+      p_expense_id: params.expenseId,
+      p_account_id: params.accountId,
+      p_amount: params.amount,
+      p_currency: params.currency,
+      p_description: params.description,
+    });
+
+    if (error) throw new Error(`upsert_expense_transaction failed: ${error.message}`);
+  }
+
+  async deleteExpenseFull(expenseId: string): Promise<void> {
+    const { error } = await this.supabase.rpc("delete_expense_full", {
+      p_expense_id: expenseId,
+    });
+
+    if (error) throw new Error(`delete_expense_full failed: ${error.message}`);
   }
 }
