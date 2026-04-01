@@ -262,10 +262,9 @@ export class SupabaseSaleRepository implements ISaleRepository {
     };
   }
 
-  async cancelSale(saleId: string): Promise<boolean> {
-    const supabase = this.supabase;
-    const { error } = await supabase.rpc("cancel_sale_and_return_inventory", {
-      sale_uuid: saleId,
+  async cancelSaleFull(saleId: string): Promise<boolean> {
+    const { error } = await this.supabase.rpc("cancel_sale_full", {
+      p_sale_id: saleId,
     });
 
     if (error) {

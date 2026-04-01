@@ -6,20 +6,29 @@ export interface ISaleRepository {
   getSaleById(id: string): Promise<SaleWithDetails | null>;
   getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]>;
   createSale(
-    saleData: Omit<Sale, 'id' | 'createdAt'>, 
-    items: Omit<SaleItem, 'id' | 'saleId' | 'createdAt'>[],
-    initialPayments?: { method: string, amount: number, note?: string | null }[]
+    saleData: Omit<Sale, "id" | "createdAt">,
+    items: Omit<SaleItem, "id" | "saleId" | "createdAt">[],
+    initialPayments?: { method: string; amount: number; note?: string | null }[],
   ): Promise<SaleWithDetails>;
-  cancelSale(saleId: string): Promise<boolean>;
+  /** Cancels a sale AND removes its financial transactions atomically via a single DB RPC. */
+  cancelSaleFull(saleId: string): Promise<boolean>;
   updateSaleCustomer(saleId: string, customerId: string | null): Promise<void>;
-  
+
   // Payments
   getPaymentsBySaleId(saleId: string): Promise<Payment[]>;
-  registerPayment(payment: { saleId: string, amount: number, method: string, note?: string | null }): Promise<boolean>;
+  registerPayment(payment: {
+    saleId: string;
+    amount: number;
+    method: string;
+    note?: string | null;
+  }): Promise<boolean>;
 
   // Customers
   getAllCustomers(): Promise<Customer[]>;
   getCustomerById(id: string): Promise<Customer | null>;
-  createCustomer(customer: Omit<Customer, 'id' | 'createdAt'>): Promise<Customer>;
-  updateCustomer(id: string, customer: Partial<Omit<Customer, 'id' | 'createdAt'>>): Promise<Customer>;
+  createCustomer(customer: Omit<Customer, "id" | "createdAt">): Promise<Customer>;
+  updateCustomer(
+    id: string,
+    customer: Partial<Omit<Customer, "id" | "createdAt">>,
+  ): Promise<Customer>;
 }
