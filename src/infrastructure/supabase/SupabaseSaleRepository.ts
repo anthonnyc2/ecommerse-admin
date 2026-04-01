@@ -3,6 +3,7 @@ import { ISaleRepository } from "@/core/domain/repositories/ISaleRepository";
 import { Customer, Sale, SaleItem, SaleWithDetails } from "@/core/domain/entities/Sale";
 import { DbCustomer, DbPayment, DbSaleWithRelations } from "./types";
 import { PaymentMethod } from "@/lib/sales-constants";
+import { MESSAGES } from "@/lib/messages";
 
 export class SupabaseSaleRepository implements ISaleRepository {
   constructor(private supabase: SupabaseClient) {}
@@ -361,7 +362,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (error) {
       if (error.code === "23505") {
-        throw new Error("Ya existe un cliente con este número de teléfono.");
+        throw new Error(MESSAGES.ERRORS.DUPLICATE_CUSTOMER);
       }
       throw new Error(error.message);
     }
@@ -395,7 +396,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (error) {
       if (error.code === "23505") {
-        throw new Error("Ya existe un cliente con este número de teléfono.");
+        throw new Error(MESSAGES.ERRORS.DUPLICATE_CUSTOMER);
       }
       throw new Error(error.message);
     }
