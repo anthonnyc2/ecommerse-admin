@@ -4,12 +4,13 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetAccounts } from "@/core/use-cases/financial/GetAccounts";
+import { RegisterInternalTransfer } from "@/core/use-cases/financial/RegisterInternalTransfer";
 import { ReferenceType } from "@/core/domain/entities/Transaction";
 
 export async function seedInitialAccountsAction() {
   const supabase = await createClient();
   const repo = new SupabaseFinancialRepository(supabase);
-  
+
   // Verify if accounts exist first
   const existing = await repo.getAccounts();
   if (existing.length > 0) {
@@ -22,7 +23,7 @@ export async function seedInitialAccountsAction() {
     type: "BANK",
     currency: "BOB",
     isDefault: true,
-    initialBalance: 0, 
+    initialBalance: 0,
   });
 
   // Creando Efectivo
@@ -66,14 +67,14 @@ export async function getAccountsWithBalancesAction() {
 export async function getAccountByIdAction(accountId: string) {
   const supabase = await createClient();
   const repo = new SupabaseFinancialRepository(supabase);
-  
+
   // Obtenemos la cuenta base
   const account = await repo.getAccountById(accountId);
   if (!account) return null;
 
   // Calculamos su balance usando el use case general por simplicidad
   const allAccounts = await getAccountsWithBalancesAction();
-  return allAccounts.find(a => a.id === accountId) || null;
+  return allAccounts.find((a) => a.id === accountId) || null;
 }
 
 export async function getLedgerTransactionsAction(accountId?: string) {
@@ -85,12 +86,12 @@ export async function getLedgerTransactionsAction(accountId?: string) {
 export async function createManualTransactionAction(formData: FormData) {
   const supabase = await createClient();
   const repo = new SupabaseFinancialRepository(supabase);
-  
+
   const accountId = formData.get("accountId") as string;
-  const type = formData.get("type") as 'INCOME' | 'EXPENSE';
+  const type = formData.get("type") as "INCOME" | "EXPENSE";
   const amount = parseFloat(formData.get("amount") as string);
-  const currency = formData.get("currency") as 'USD' | 'BOB' | 'EUR';
-  const referenceType = formData.get("referenceType") as 'MANUAL' | 'INITIAL_BALANCE' | 'TRANSFER';
+  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
+  const referenceType = formData.get("referenceType") as "MANUAL" | "INITIAL_BALANCE" | "TRANSFER";
   const exchangeRateStr = formData.get("exchangeRate") as string | null;
   const description = formData.get("description") as string;
 
@@ -106,7 +107,7 @@ export async function createManualTransactionAction(formData: FormData) {
       currency,
       referenceType,
       exchangeRate: exchangeRateStr ? parseFloat(exchangeRateStr) : null,
-      description: description || "Transacción manual"
+      description: description || "Transacción manual",
     });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error creando transacción" };
@@ -129,57 +130,22 @@ export async function createTransferAction(formData: FormData) {
   const amountOut = parseFloat(amountStr as string);
   const exchangeRate = exchangeRateStr ? parseFloat(exchangeRateStr as string) : 1;
 
-  if (!fromAccountId || !toAccountId) return { error: "Debes seleccionar cuenta origen y destino." };
+  if (!fromAccountId || !toAccountId)
+    return { error: "Debes seleccionar cuenta origen y destino." };
   if (fromAccountId === toAccountId) return { error: "No puedes transferir a la misma cuenta." };
-  if (amountOut <= 0 || isNaN(amountOut)) return { error: "El monto debe ser numérico y mayor a 0." };
+  if (amountOut <= 0 || isNaN(amountOut))
+    return { error: "El monto debe ser numérico y mayor a 0." };
 
   try {
-    const fromAccount = await repo.getAccountById(fromAccountId);
-    const toAccount = await repo.getAccountById(toAccountId);
-    if (!fromAccount || !toAccount) throw new Error("Cuentas no encontradas");
+    const useCase = new RegisterInternalTransfer(repo);
 
-    // Calculamos el monto de ingreso basándonos en si son monedas diferentes.
-    // Si la tasa de cambio está pensada como (amountOut * exchangeRate)
-    const isSameCurrency = fromAccount.currency === toAccount.currency;
-    if (!isSameCurrency && (exchangeRate <= 0 || isNaN(exchangeRate))) {
-      throw new Error("La tasa de cambio debe ser válida para monedas diferentes.");
-    }
-    
-    // Calculamos el monto de ingreso basándonos en la dirección de la conversión.
-    // El usuario siempre ingresa la tasa como (Moneda Extranjera -> BOB).
-    // - Si va de BOB a USD/EUR: Se divide (Bs / Tasa = $)
-    // - Si va de USD/EUR a BOB: Se multiplica ($ * Tasa = Bs)
-    let amountIn = amountOut;
-    if (!isSameCurrency) {
-      if (fromAccount.currency === "BOB") {
-        amountIn = amountOut / exchangeRate;
-      } else {
-        amountIn = amountOut * exchangeRate;
-      }
-    }
-    // Ejecutamos como dos transacciones separadas (Egreso -> Ingreso)
-    // Primero el egreso (que tiene la validación de fondos insuficientes en el Repositorio)
-    await repo.createTransaction({
-      accountId: fromAccountId,
-      type: "EXPENSE",
+    await useCase.execute({
+      fromAccountId,
+      toAccountId,
       amount: amountOut,
-      currency: fromAccount.currency,
-      referenceType: "TRANSFER",
-      exchangeRate: !isSameCurrency ? exchangeRate : undefined,
-      description: description ? `Traspaso a ${toAccount.name}: ${description}` : `Traspaso a ${toAccount.name}`
+      exchangeRate,
+      description,
     });
-
-    // Luego el ingreso a la cuenta destino
-    await repo.createTransaction({
-      accountId: toAccountId,
-      type: "INCOME",
-      amount: amountIn,
-      currency: toAccount.currency,
-      referenceType: "TRANSFER",
-      exchangeRate: !isSameCurrency ? exchangeRate : undefined,
-      description: description ? `Recibido desde ${fromAccount.name}: ${description}` : `Recibido desde ${fromAccount.name}`
-    });
-
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error al procesar transferencia" };
   }
@@ -193,9 +159,9 @@ export async function updateTransactionAction(id: string, formData: FormData) {
   const repo = new SupabaseFinancialRepository(supabase);
 
   const accountId = formData.get("accountId") as string;
-  const type = formData.get("type") as 'INCOME' | 'EXPENSE';
+  const type = formData.get("type") as "INCOME" | "EXPENSE";
   const amount = parseFloat(formData.get("amount") as string);
-  const currency = formData.get("currency") as 'USD' | 'BOB' | 'EUR';
+  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
   const referenceType = formData.get("referenceType") as ReferenceType;
   const description = formData.get("description") as string;
 
@@ -208,7 +174,7 @@ export async function updateTransactionAction(id: string, formData: FormData) {
       amount,
       currency,
       referenceType,
-      description
+      description,
     });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error editando transacción" };
@@ -235,9 +201,7 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
     // El ajuste se hace como una NUEVA transacción para no borrar el historial
     // - Si diff > 0: Necesitamos sumar más del mismo tipo (Ingreso -> +Ingreso, Egreso -> +Egreso)
     // - Si diff < 0: Necesitamos restar usando el tipo opuesto (Ingreso -> +Egreso de resta, Egreso -> +Ingreso de resta)
-    const typeAdj = diff > 0 
-      ? original.type 
-      : (original.type === "INCOME" ? "EXPENSE" : "INCOME");
+    const typeAdj = diff > 0 ? original.type : original.type === "INCOME" ? "EXPENSE" : "INCOME";
     const amountAdj = Math.abs(diff);
 
     await repo.createTransaction({
@@ -247,9 +211,8 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
       currency: original.currency,
       referenceType: original.referenceType,
       referenceId: original.referenceId,
-      description: `AJUSTE: ${description || original.description || "Sin descripción"}`
+      description: `AJUSTE: ${description || original.description || "Sin descripción"}`,
     });
-
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error creando ajuste" };
   }
@@ -266,19 +229,19 @@ export async function createAccountAction(formData: FormData) {
   const type = formData.get("type") as "CASH" | "BANK" | "DIGITAL_WALLET";
   const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
   const isDefault = formData.get("isDefault") === "true";
-  const initialBalance = parseFloat(formData.get("initialBalance") as string || "0");
+  const initialBalance = parseFloat((formData.get("initialBalance") as string) || "0");
   const color = formData.get("color") as string;
 
   try {
     if (!name) return { error: "El nombre es obligatorio." };
-    
+
     await repo.createAccount({
       name,
       type,
       currency,
       isDefault,
       initialBalance,
-      color
+      color,
     });
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error al crear cuenta" };

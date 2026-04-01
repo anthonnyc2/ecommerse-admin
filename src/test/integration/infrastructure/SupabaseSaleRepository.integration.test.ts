@@ -234,28 +234,32 @@ describe("SupabaseSaleRepository (Integración)", () => {
     });
 
     it("debería realizar rollback manual si falla la inserción de items", async () => {
-      // Causaremos el error usando un VARIANT_ID inexistente
+      // Usamos un total ÚNICO para no confundirnos con datos de la semilla (seed.sql)
+      const uniqueTotal = 999.88;
       const invalidVariantId = "00000000-0000-0000-0000-000000000000";
 
       const saleData: Omit<Sale, "id" | "createdAt"> = {
-        total: 100,
+        total: uniqueTotal,
         paymentMethod: "Efectivo",
         paymentStatus: "PENDING",
         amountPaid: 0,
-        tags: [],
+        tags: ["Rollback-Test-Unique"],
         items: [],
       };
 
-      const invalidItems = [{ variantId: invalidVariantId, quantity: 1, price: 100, costPrice: 0 }];
+      const invalidItems = [
+        { variantId: invalidVariantId, quantity: 1, price: uniqueTotal, costPrice: 0 },
+      ];
 
-      // 1. Ejecutar (esperamos que lance un Error por la Foreign Key)
+      // 1. Ejecutar (esperamos que lance un Error por la Foreign Key de variant_id)
       await expect(repository.createSale(saleData, invalidItems)).rejects.toThrow();
 
       // 2. Verificar que NO se haya quedado el registro de la venta en la BD
-      // Tu repositorio borra la venta si fallan los items
-      const { data: phantomSales } = await supabase.from("sales").select("id").eq("total", 100);
-      // No debería haber registros de este test (asumiendo que es un total único o DB limpia)
-      // Nota: Como usamos db reset antes de cada run, el estado es predecible.
+      const { data: phantomSales } = await supabase
+        .from("sales")
+        .select("id")
+        .eq("total", uniqueTotal);
+
       expect(phantomSales?.length).toBe(0);
     });
   });
