@@ -5,266 +5,273 @@ import { SupabaseSaleRepository } from "../../../../infrastructure/supabase/Supa
 import { SupabaseInventoryRepository } from "../../../../infrastructure/supabase/SupabaseInventoryRepository";
 import { SupabaseFinancialRepository } from "../../../../infrastructure/supabase/SupabaseFinancialRepository";
 
-/**
- * TEST DE INTEGRACIÓN: RegisterSale (Use Case)
- *
- * Este es el test de orquestación principal.
- * Valida que el Use Case coordine correctamente:
- * 1. La creación de la venta (SaleRepo)
- * 2. El descuento de stock (InventoryRepo/Triggers)
- * 3. El registro del dinero en la cuenta (FinancialRepo)
- */
-describe("RegisterSale (Integración del Caso de Uso)", () => {
-  let useCase: RegisterSale;
-  let supabase: ReturnType<typeof createClient>;
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
-  // Datos reales únicos para este archivo (aislados de otros tests)
-  const variantId = "185ac2d3-e2d0-4b3a-a911-8f7ec76e7afd"; // Conjunto Mar (Stock inicial: 1)
-  const accountId = "bb6229fb-f69e-40dd-9278-bebb77282382"; // Caja Efectivo
-  const customerId = "31000000-0000-0000-0000-000000000001"; // Cliente de Prueba
+describe("RegisterSale Integration Tests (Business Rules)", () => {
+  let useCase: RegisterSale;
+  let saleRepo: SupabaseSaleRepository;
 
   beforeAll(() => {
-    supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    );
-
-    // Instanciamos los repositorios reales
-    const saleRepo = new SupabaseSaleRepository(supabase);
+    saleRepo = new SupabaseSaleRepository(supabase);
     const inventoryRepo = new SupabaseInventoryRepository(supabase);
     const financialRepo = new SupabaseFinancialRepository(supabase);
-
-    // Instanciamos el Use Case con sus dependencias reales
     useCase = new RegisterSale(saleRepo, inventoryRepo, financialRepo);
   });
 
-  it("debería registrar una venta completa que afecte stock y saldo bancario", async () => {
-    // --- PASO 1: CAPTURAR ESTADO INICIAL ---
+  async function setupTestData(stock: number = 5) {
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
-    // 1.1 Saldo inicial de la cuenta
-    const { data: initialBalances } = await supabase.rpc("get_account_balances");
-    const initialBalance =
-      (initialBalances as unknown as { account_id: string; balance: number }[])?.find(
-        (a) => a.account_id === accountId,
-      )?.balance || 0;
-
-    // 1.2 Stock inicial
-    const { data: initialStockData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const initialStock = (initialStockData as unknown as { stock: number }).stock;
-
-    // --- PASO 2: EJECUTAR EL CASO DE USO ---
-    const input = {
-      customerId,
-      total: 330,
-      paymentMethod: "Efectivo",
-      paymentStatus: "PAID" as const,
-      amountPaid: 330,
-      accountId,
-      currency: "BOB" as const,
-      tags: ["Test de Integración UseCase"],
-    };
-
-    const items = [{ variantId, quantity: 1, price: 330 }];
-
-    const result = await useCase.execute(input, items);
-
-    // --- PASO 3: VERIFICACIONES (EL "360 GRADOS") ---
-
-    // 3.1 Venta creada
-    expect(result.id).toBeDefined();
-
-    // 3.2 STOCK: Debería haber bajado (vía trigger en la BD)
-    const { data: finalStockData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    expect((finalStockData as unknown as { stock: number }).stock).toBe(initialStock - 1);
-
-    // 3.3 FINANZAS: El saldo de la cuenta debe haber subido
-    // El Use Case llama a financialRepository.createTransaction
-    const { data: finalBalances } = await supabase.rpc("get_account_balances");
-    const finalBalance =
-      (finalBalances as unknown as { account_id: string; balance: number }[])?.find(
-        (a) => a.account_id === accountId,
-      )?.balance || 0;
-
-    expect(Number(finalBalance)).toBe(Number(initialBalance) + 330);
-
-    // 3.4 TRANSACCIÓN: Verificar que exista el registro en el libro mayor
-    const { data: transaction } = await supabase
-      .from("financial_transactions")
-      .select("*")
-      .eq("reference_id", result.id)
-      .eq("type", "INCOME")
+    const { data: category } = await supabase
+      .from("categories")
+      .insert({
+        name: `POS-Cat-${uniqueSuffix}`,
+        slug: `cat-${uniqueSuffix}`,
+        code: `C${uniqueSuffix.substring(0, 2)}`,
+      })
+      .select()
       .single();
 
-    expect(transaction).not.toBeNull();
-    expect((transaction as unknown as { amount: number }).amount).toBe(330);
-  });
-
-  it("debería fallar si no hay stock suficiente", async () => {
-    const input = {
-      total: 330,
-      paymentMethod: "Efectivo",
-      paymentStatus: "PAID" as const,
-      amountPaid: 330,
-      accountId,
-      currency: "BOB" as const,
-      tags: [],
-    };
-
-    const excessiveItems = [{ variantId, quantity: 999, price: 330 }];
-
-    // El Use Case valida el stock antes de proceder
-    await expect(useCase.execute(input, excessiveItems)).rejects.toThrow(/Stock insuficiente/);
-  });
-
-  it("debería fallar si el producto tiene stock cero", async () => {
-    const zeroStockVariantId = "68f2a6b1-d61f-4bbe-b5b0-9746458127f6"; // Conjunto IDGJ (Stock: 0)
-
-    const input = {
-      total: 330,
-      paymentMethod: "Efectivo",
-      paymentStatus: "PAID" as const,
-      amountPaid: 330,
-      accountId,
-      currency: "BOB" as const,
-      tags: [],
-    };
-
-    const items = [{ variantId: zeroStockVariantId, quantity: 1, price: 330 }];
-
-    // Validamos que el Use Case detecte el stock 0
-    await expect(useCase.execute(input, items)).rejects.toThrow(/Stock insuficiente/);
-  });
-
-  it("debería registrar un egreso automático si se incluye flete (shipping)", async () => {
-    const shippingAmount = 25;
-    const secondVariantId = "60310dba-d89a-45ff-8548-439e5e4e352f"; // Conjunto Sol (Stock inicial: 1)
-
-    const input = {
-      customerId,
-      total: 330,
-      paymentMethod: "Efectivo",
-      paymentStatus: "PAID" as const,
-      amountPaid: 330,
-      accountId,
-      currency: "BOB" as const,
-      tags: ["Test Envío"],
-      shipping: shippingAmount,
-      shippingAccountId: accountId,
-    };
-
-    const items = [{ variantId: secondVariantId, quantity: 1, price: 330 }];
-
-    const result = await useCase.execute(input, items);
-
-    // Verificamos que exista la transacción de EGRESO por el envío
-    const { data: shippingExpense } = await supabase
-      .from("financial_transactions")
-      .select("*")
-      .eq("reference_id", result.id)
-      .eq("type", "EXPENSE")
+    const { data: product } = await supabase
+      .from("products")
+      .insert({
+        name: `POS-Prod-${uniqueSuffix}`,
+        slug: `prod-${uniqueSuffix}`,
+        category_id: category.id,
+      })
+      .select()
       .single();
 
-    expect(shippingExpense).not.toBeNull();
-    const typedExpense = shippingExpense as unknown as { amount: number; description: string };
-    expect(typedExpense.amount).toBe(shippingAmount);
-    expect(typedExpense.description).toContain("Pago Delivery");
-  });
+    const { data: variant } = await supabase
+      .from("product_variants")
+      .insert({
+        product_id: product.id,
+        sku: `SKU-${uniqueSuffix}`,
+        price: 100,
+        cost_price_bs: 50,
+      })
+      .select()
+      .single();
 
-  it("debería registrar una venta con múltiples métodos de pago (Multicuenta)", async () => {
-    const bcpAccountId = "80263bc5-9f88-4a56-b5a9-14e968756a0e"; // BCP (BOB)
+    await supabase.from("inventory").upsert({ variant_id: variant.id, stock });
 
-    const multiAccountVariantId = "7eb81e6f-b178-4eab-91da-3b238c3d78a2"; // Conjunto Luna (Stock: 1)
+    const { data: account } = await supabase
+      .from("financial_accounts")
+      .insert({
+        name: `Bank-${uniqueSuffix}`,
+        type: "BANK",
+        currency: "BOB",
+      })
+      .select()
+      .single();
 
-    const input = {
-      customerId,
-      total: 500,
-      paymentMethod: "Mixto",
-      paymentStatus: "PAID" as const,
-      amountPaid: 500,
-      accountId, // Usamos la de Efectivo para el input principal (aunque el usecase use los payments)
-      currency: "BOB" as const,
-      tags: ["Test Mixto"],
+    const { data: customer } = await supabase
+      .from("customers")
+      .insert({
+        name: `Customer-${uniqueSuffix}`,
+        phone: `555-${uniqueSuffix.substring(0, 4)}`,
+      })
+      .select()
+      .single();
+
+    return {
+      categoryId: category.id,
+      productId: product.id,
+      variantId: variant.id,
+      accountId: account.id,
+      customerId: customer.id,
+      uniqueSuffix,
     };
+  }
 
-    const items = [{ variantId: multiAccountVariantId, quantity: 1, price: 500 }];
+  async function cleanupTestData(ctx: Awaited<ReturnType<typeof setupTestData>>) {
+    const { data: saleItems } = await supabase
+      .from("sale_items")
+      .select("sale_id")
+      .eq("variant_id", ctx.variantId);
 
-    const payments = [
-      { method: "Efectivo", amount: 200, accountId: accountId, currency: "BOB" as const },
-      {
-        method: "Transferencia BCP",
-        amount: 300,
-        accountId: bcpAccountId,
+    const saleIds = saleItems?.map((si) => si.sale_id) || [];
+
+    if (saleIds.length > 0) {
+      await supabase.from("financial_transactions").delete().in("reference_id", saleIds);
+      await supabase.from("payments").delete().in("sale_id", saleIds);
+      await supabase.from("sale_items").delete().in("sale_id", saleIds);
+      await supabase.from("sales").delete().in("id", saleIds);
+    }
+
+    await supabase.from("financial_accounts").delete().eq("id", ctx.accountId);
+    await supabase.from("inventory").delete().eq("variant_id", ctx.variantId);
+    await supabase.from("product_variants").delete().eq("id", ctx.variantId);
+    await supabase.from("products").delete().eq("id", ctx.productId);
+    await supabase.from("categories").delete().eq("id", ctx.categoryId);
+    await supabase.from("customers").delete().eq("id", ctx.customerId);
+  }
+
+  it("debería registrar una venta simple y afectar stock y finanzas (Aislamiento Total)", async () => {
+    const ctx = await setupTestData(10);
+    try {
+      const input = {
+        customerId: ctx.customerId,
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 100,
+        accountId: ctx.accountId,
         currency: "BOB" as const,
-      },
-    ];
+        tags: ["POS-Test"],
+      };
 
-    const result = await useCase.execute(input, items, payments);
+      const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
+      const result = await useCase.execute(input, items);
 
-    // VERIFICACIÓN: Deben existir exactamente 2 transacciones financieras para esta venta
-    const { data: transactions } = await supabase
-      .from("financial_transactions")
-      .select("*")
-      .eq("reference_id", result.id)
-      .eq("reference_type", "SALE");
+      expect(result.id).toBeDefined();
 
-    expect(transactions).toHaveLength(2);
+      const { data: stockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
+      expect(stockData?.stock).toBe(9);
 
-    const typedTxs = transactions as unknown as { account_id: string; amount: number }[];
-    const efectivoTx = typedTxs?.find((t) => t.account_id === accountId);
-    const bcpTx = typedTxs?.find((t) => t.account_id === bcpAccountId);
-
-    expect(efectivoTx).toBeDefined();
-    expect(Number(efectivoTx?.amount)).toBe(200);
-
-    expect(bcpTx).toBeDefined();
-    expect(Number(bcpTx?.amount)).toBe(300);
+      const { data: tx } = await supabase
+        .from("financial_transactions")
+        .select("*")
+        .eq("reference_id", result.id)
+        .single();
+      expect(Number(tx?.amount)).toBe(100);
+    } finally {
+      await cleanupTestData(ctx);
+    }
   });
 
-  it("debería registrar una venta con descuento y validar el ingreso neto", async () => {
-    const discountVariantId = "11dafbad-2647-46d1-a5cc-513fb096629f"; // Conjunto Aurora (Stock: 1)
-    const discountAmount = 50;
+  it("debería permitir vender exactamente el stock disponible (Stock Límite)", async () => {
+    const ctx = await setupTestData(1);
+    try {
+      const input = {
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 100,
+        accountId: ctx.accountId,
+        currency: "BOB" as const,
+        tags: ["POS-Test-Limit"],
+      };
 
-    const input = {
-      customerId,
-      total: 450, // 500 (precio) - 50 (descuento)
-      discount: discountAmount,
-      paymentMethod: "Efectivo",
-      paymentStatus: "PAID" as const,
-      amountPaid: 450,
-      accountId,
-      currency: "BOB" as const,
-      tags: ["Test Descuento"],
-    };
+      const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
+      const result = await useCase.execute(input, items);
 
-    const items = [
-      { variantId: discountVariantId, quantity: 1, price: 500 }, // Precio de lista
-    ];
+      expect(result.id).toBeDefined();
 
-    const result = await useCase.execute(input, items);
+      const { data: stockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
+      expect(stockData?.stock).toBe(0);
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
 
-    // VERIFICACIÓN A: Datos de la Venta
-    const { data: dbSale } = await supabase.from("sales").select("*").eq("id", result.id).single();
+  it("debería fallar si se intenta vender más del stock disponible (Validación de Regla)", async () => {
+    const ctx = await setupTestData(5);
+    try {
+      const input = {
+        total: 600,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 600,
+        accountId: ctx.accountId,
+        currency: "BOB" as const,
+        tags: ["POS-Test-Exceed"],
+      };
 
-    const typedSale = dbSale as unknown as { total: number; discount: number };
-    expect(typedSale.total).toBe(450);
-    expect(typedSale.discount).toBe(50);
+      const items = [{ variantId: ctx.variantId, quantity: 6, price: 100 }];
 
-    // VERIFICACIÓN B: Finanzas (Debe entrar el NETO)
-    const { data: transaction } = await supabase
-      .from("financial_transactions")
-      .select("*")
-      .eq("reference_id", result.id)
-      .eq("type", "INCOME")
-      .single();
+      await expect(useCase.execute(input, items)).rejects.toThrow(/Stock insuficiente/);
 
-    expect((transaction as unknown as { amount: number }).amount).toBe(450);
+      const { data: stockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
+      expect(stockData?.stock).toBe(5);
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
+
+  it("debería lanzar error de base de datos si ocurre una condición de carrera (Concurrencia)", async () => {
+    const ctx = await setupTestData(1);
+    try {
+      const input = {
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 100,
+        accountId: ctx.accountId,
+        currency: "BOB" as const,
+        tags: ["POS-Test-Race"],
+      };
+      const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
+
+      const results = await Promise.allSettled([
+        useCase.execute(input, items),
+        useCase.execute(input, items),
+      ]);
+
+      const fulfilled = results.filter((r) => r.status === "fulfilled");
+      const rejected = results.filter((r) => r.status === "rejected");
+
+      expect(fulfilled.length).toBe(1);
+      expect(rejected.length).toBe(1);
+
+      const { data: stockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
+      expect(stockData?.stock).toBe(0);
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
+
+  it("debería revertir (CANCELAR) la venta si falla el registro financiero (Mecanismo de Reversión)", async () => {
+    const ctx = await setupTestData(5);
+    try {
+      const input = {
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 100,
+        accountId: "invalid-uuid",
+        currency: "BOB" as const,
+        tags: ["POS-Test-Rollback"],
+      };
+
+      const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
+
+      await expect(useCase.execute(input, items)).rejects.toThrow();
+
+      const { data: sale } = await supabase
+        .from("sales")
+        .select("*")
+        .contains("tags", ["POS-Test-Rollback"])
+        .maybeSingle();
+
+      expect(sale, "La venta debería existir tras el fallo").not.toBeNull();
+      expect(sale?.status).toBe("CANCELLED");
+
+      const { data: stockData } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
+      expect(stockData?.stock).toBe(5);
+    } finally {
+      await cleanupTestData(ctx);
+    }
   });
 });

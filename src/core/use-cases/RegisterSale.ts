@@ -2,6 +2,7 @@ import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { CurrencyType } from "../domain/entities/Account";
+import { SaleWithDetails } from "../domain/entities/Sale";
 
 export interface RegisterSaleInput {
   customerId?: string | null;
@@ -80,43 +81,58 @@ export class RegisterSale {
     }
 
     // Create the sale with items and initial payments in one go
-    const sale = await this.saleRepository.createSale(
-      {
-        ...saleData,
-        items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })),
-      },
-      items.map((i) => ({ ...i, costPrice: 0 })),
-      initialPayments,
-    );
+    let sale: SaleWithDetails | null = null;
 
-    // Guardar los cobros inmediatos en el libro mayor financiero
-    for (const payment of initialPayments) {
-      if (payment.amount > 0) {
+    try {
+      sale = await this.saleRepository.createSale(
+        {
+          ...saleData,
+          items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })),
+        },
+        items.map((i) => ({ ...i, costPrice: 0 })),
+        initialPayments,
+      );
+
+      // Guardar los cobros inmediatos en el libro mayor financiero
+      for (const payment of initialPayments) {
+        if (payment.amount > 0) {
+          await this.financialRepository.createTransaction({
+            accountId: payment.accountId,
+            type: "INCOME",
+            amount: payment.amount,
+            currency: payment.currency,
+            referenceType: "SALE",
+            referenceId: sale.id,
+            description: `Cobro inicial de Venta (Método: ${payment.method})`,
+          });
+        }
+      }
+
+      // REGISTRAR GASTO DE ENVÍO AUTOMÁTICO (Si aplica)
+      if (saleData.shipping && saleData.shipping > 0 && saleData.shippingAccountId) {
         await this.financialRepository.createTransaction({
-          accountId: payment.accountId,
-          type: "INCOME",
-          amount: payment.amount,
-          currency: payment.currency,
+          accountId: saleData.shippingAccountId,
+          type: "EXPENSE",
+          amount: saleData.shipping,
+          currency: saleData.currency || "BOB",
           referenceType: "SALE",
           referenceId: sale.id,
-          description: `Cobro inicial de Venta (Método: ${payment.method})`,
+          description: `Pago Delivery (Venta #${sale.id})`,
         });
       }
-    }
 
-    // REGISTRAR GASTO DE ENVÍO AUTOMÁTICO (Si aplica)
-    if (saleData.shipping && saleData.shipping > 0 && saleData.shippingAccountId) {
-      await this.financialRepository.createTransaction({
-        accountId: saleData.shippingAccountId,
-        type: "EXPENSE",
-        amount: saleData.shipping,
-        currency: saleData.currency || "BOB",
-        referenceType: "SALE",
-        referenceId: sale.id,
-        description: `Pago Delivery (Venta #${sale.id})`,
-      });
+      return sale;
+    } catch (error) {
+      // SI ALGO FALLA TRAS CREAR LA VENTA, PROCEDEMOS A CANCELARLA (ROLLBACK)
+      // Esto devuelve el stock y marca la venta como CANCELLED para auditoría.
+      if (sale?.id) {
+        try {
+          await this.saleRepository.cancelSaleFull(sale.id);
+        } catch (rollbackError) {
+          console.error("Critical: Rollback failed for sale", sale.id, rollbackError);
+        }
+      }
+      throw error;
     }
-
-    return sale;
   }
 }
