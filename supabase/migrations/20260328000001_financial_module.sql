@@ -9,7 +9,7 @@ CREATE TYPE financial_reference_type AS ENUM ('SALE', 'OPEX', 'PURCHASE_ORDER', 
 
 -- 2. Create Accounts table
 CREATE TABLE public.financial_accounts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
     type financial_account_type NOT NULL DEFAULT 'BANK',
     currency TEXT NOT NULL CHECK (currency IN ('USD', 'BOB', 'EUR')),
@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX financial_accounts_default_idx ON public.financial_accounts 
 
 -- 3. Create Transactions table (Ledger)
 CREATE TABLE public.financial_transactions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES public.financial_accounts(id) ON DELETE RESTRICT,
     type financial_transaction_type NOT NULL,
     amount NUMERIC(15, 2) NOT NULL CHECK (amount > 0), -- Always positive, math dictated by 'type'
