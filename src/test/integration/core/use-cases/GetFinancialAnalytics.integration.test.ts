@@ -1,0 +1,185 @@
+import { describe, it, expect } from "vitest";
+import { createClient } from "@supabase/supabase-js";
+import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
+import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
+
+// Setup Supabase Client
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+describe("GetFinancialAnalytics Integration Test", () => {
+  const saleRepo = new SupabaseSaleRepository(supabase);
+  const expenseRepo = new SupabaseExpenseRepository(supabase);
+  const getAnalytics = new GetFinancialAnalytics(saleRepo, expenseRepo);
+
+  async function setupTestData() {
+    // 1. Create a Product with Cost
+    const { data: category, error: catError } = await supabase
+      .from("categories")
+      .insert({
+        name: `AnalytCat ${Date.now()}`,
+        slug: `acat-${Date.now()}`,
+        code: `A${Date.now().toString().slice(-2)}`,
+      })
+      .select()
+      .single();
+
+    if (catError) throw new Error(`Category setup failed: ${catError.message}`);
+
+    const { data: product, error: prodError } = await supabase
+      .from("products")
+      .insert({ name: "AnalytProd", slug: `aprod-${Date.now()}`, category_id: category.id })
+      .select()
+      .single();
+
+    if (prodError) throw new Error(`Product setup failed: ${prodError.message}`);
+
+    const { data: variant, error: varError } = await supabase
+      .from("product_variants")
+      .insert({
+        product_id: product.id,
+        sku: `SKU-A-${Date.now()}`,
+        price: 50,
+        cost_price_bs: 20, // COGS per unit = 20
+      })
+      .select()
+      .single();
+
+    if (varError) throw new Error(`Variant setup failed: ${varError.message}`);
+
+    // 2. Create Account for Expenses
+    const { data: account, error: accError } = await supabase
+      .from("financial_accounts")
+      .insert({ name: `Analyt Bank ${Date.now()}`, type: "BANK", currency: "BOB" })
+      .select()
+      .single();
+
+    if (accError) throw new Error(`Account setup failed: ${accError.message}`);
+
+    return {
+      categoryId: category.id,
+      productId: product.id,
+      variantId: variant.id,
+      accountId: account.id,
+    };
+  }
+
+  async function cleanupTestData(ctx: Awaited<ReturnType<typeof setupTestData>>) {
+    if (!ctx) return;
+    await supabase.from("financial_transactions").delete().eq("account_id", ctx.accountId);
+    await supabase.from("expenses").delete().eq("account_id", ctx.accountId);
+    await supabase.from("financial_accounts").delete().eq("id", ctx.accountId);
+    await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);
+    await supabase.from("sales").delete().or(`tags.cs.{"analyt-test"}`);
+    await supabase.from("product_variants").delete().eq("id", ctx.variantId);
+    await supabase.from("products").delete().eq("id", ctx.productId);
+    await supabase.from("categories").delete().eq("id", ctx.categoryId);
+  }
+
+  it("debería calcular correctamente la rentabilidad neta consolidando ventas y gastos", async () => {
+    const ctx = await setupTestData();
+    const testDate = "2099-01-01";
+
+    try {
+      // Venta 1: 2 unidades (Price 50, Total 100, Cost 40)
+      const sale1 = await saleRepo.createSale(
+        {
+          total: 100,
+          paymentMethod: "Efectivo",
+          tags: ["analyt-test"],
+          amountPaid: 100,
+          paymentStatus: "PAID",
+          items: [],
+        },
+        [{ variantId: ctx.variantId, quantity: 2, price: 50, costPrice: 20 }],
+      );
+      await supabase
+        .from("sales")
+        .update({ created_at: `${testDate}T10:00:00Z` })
+        .eq("id", sale1.id);
+
+      // Venta 2: 1 unidad con Descuento (Price 50, Discount 10, Total 40, Cost 20)
+      const sale2 = await saleRepo.createSale(
+        {
+          total: 40,
+          discount: 10,
+          paymentMethod: "Efectivo",
+          tags: ["analyt-test"],
+          amountPaid: 40,
+          paymentStatus: "PAID",
+          items: [],
+        },
+        [{ variantId: ctx.variantId, quantity: 1, price: 50, costPrice: 20 }],
+      );
+      await supabase
+        .from("sales")
+        .update({ created_at: `${testDate}T11:00:00Z` })
+        .eq("id", sale2.id);
+
+      // Gasto Operativo (OPEX): 15
+      await expenseRepo.create({
+        description: "Publicidad",
+        amount: 15,
+        category: "Marketing",
+        date: new Date(testDate),
+      });
+
+      // Venta Cancelada (No debería sumar)
+      const cancelledSale = await saleRepo.createSale(
+        {
+          total: 500,
+          paymentMethod: "Efectivo",
+          tags: ["analyt-test"],
+          amountPaid: 0,
+          paymentStatus: "PENDING",
+          items: [],
+        },
+        [{ variantId: ctx.variantId, quantity: 1, price: 500, costPrice: 400 }],
+      );
+      await supabase
+        .from("sales")
+        .update({
+          status: "CANCELLED",
+          created_at: `${testDate}T12:00:00Z`,
+        })
+        .eq("id", cancelledSale.id);
+
+      // Ejecutar Analíticas
+      const result = await getAnalytics.execute(testDate, testDate);
+
+      /**
+       * Cálculos Esperados:
+       * totalGrossRevenue: (2*50) + (1*50) = 150
+       * totalCost: (2*20) + (1*20) = 60
+       * totalDiscounts: 10
+       * totalOpex: 15
+       * totalGrossProfit: 150 - 60 = 90
+       * totalFinancialDrains: 10 + 15 = 25
+       * netUtility: 90 - 25 = 65
+       */
+      expect(result.totalGrossRevenue).toBe(150);
+      expect(result.totalCost).toBe(60);
+      expect(result.totalDiscounts).toBe(10);
+      expect(result.totalOpex).toBe(15);
+      expect(result.totalGrossProfit).toBe(90);
+      expect(result.netUtility).toBe(65);
+      expect(result.salesCount).toBe(2); // La cancelada no cuenta
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
+
+  it("debería retornar 0 si no hay operaciones en el rango de fechas", async () => {
+    const ctx = await setupTestData();
+    const pastDate = "2020-01-01";
+    try {
+      const result = await getAnalytics.execute(pastDate, pastDate);
+      expect(result.netUtility).toBe(0);
+      expect(result.salesCount).toBe(0);
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
+});

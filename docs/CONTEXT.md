@@ -161,10 +161,17 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
     - `https://rb-admin-panel.vercel.app` (Admin)
     - `https://raquelboutique.vercel.app` (Frontend)
   - Cualquier solicitud externa (ej. Postman sin headers correctos u otros sitios) recibe un error **403 Forbidden**.
-- **Caché de API (ISR Nativa)**:
-  - Los endpoints de catálogo (`/api/products`, `/api/products/[slug]`, `/api/products/filters`) utilizan la directiva `export const revalidate = 86400` (24 horas).
-  - Se utilizan valores literales para garantizar la compatibilidad con el análisis estático de Next.js durante el build.
-  - La revalidación bajo demanda está integrada en las Server Actions de productos e inventario.
+
+### 11. Auditoría y Analíticas Financieras (`/dashboard`)
+
+- **Centralización de Lógica**: La lógica matemática para el cálculo de rentabilidad se ha extraído de los componentes de la interfaz hacia el caso de uso `GetFinancialAnalytics`.
+- **Fórmulas de Rentabilidad**:
+  - **Utilidad Bruta**: `Ingresos Brutos - Costo de Mercadería (COGS)`.
+  - **Utilidad Neta**: `Utilidad Bruta - (Gastos Operativos + Descuentos en Ventas)`.
+- **Integridad de Reportes**:
+  - Exclusión automática de ventas con estado `CANCELLED`.
+  - Validación mediante tests de integración que aseguran la precisión de los márgenes porcentuales y montos totales.
+  - Sincronización entre el Libro Mayor (Ledger) y las métricas de rendimiento operativo.
 
 ## Protocolos de Integridad y Consistencia
 

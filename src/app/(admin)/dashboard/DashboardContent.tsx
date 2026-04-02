@@ -2,6 +2,7 @@ import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRe
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { GetProductCount } from "@/core/use-cases/GetProductCount";
+import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
 import { createClient } from "@/infrastructure/supabase/server";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
@@ -33,68 +34,34 @@ export default async function DashboardContent({
   const expenseRepo = new SupabaseExpenseRepository(supabase);
 
   // Obtenemos datos para el dashboard con filtros
-  const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
+  const analyticsTask = new GetFinancialAnalytics(saleRepo, expenseRepo).execute(start, end);
   const productCountTask = new GetProductCount(productRepo).execute().catch(() => 0);
   const customersTask = saleRepo.getAllCustomers().catch(() => []);
-  const expensesTask = expenseRepo.findByDateRange(new Date(start), new Date(end)).catch(() => []);
+  // Necesitamos las ventas completas para la lista de "Últimas Ventas"
+  const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
 
-  const [sales, productCount, customers, expenses] = await Promise.all([
-    salesTask,
+  const [analytics, productCount, customers, allSales] = await Promise.all([
+    analyticsTask,
     productCountTask,
     customersTask,
-    expensesTask,
+    salesTask,
   ]);
 
-  // Only consider COMPLETED sales for all metrics and the recent list
-  const completedSales = sales.filter((sale) => sale.status !== "CANCELLED");
+  const completedSales = allSales.filter((sale) => sale.status !== "CANCELLED");
 
-  // Cálculos básicos
-  const totalCollected = completedSales.reduce(
-    (acc, sale) => acc + Number(sale.amountPaid || 0),
-    0,
-  );
-  const totalReceivable = completedSales.reduce(
-    (acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)),
-    0,
-  );
-  const totalBilled = completedSales.reduce((acc, sale) => acc + Number(sale.total), 0);
-
-  // Ingresos Netos (Sin Envío)
-  const totalShipping = completedSales.reduce((acc, sale) => acc + Number(sale.shipping || 0), 0);
-  const totalCollectedNet = totalCollected - totalShipping;
-
-  // Cálculos de Utilidad
-  const totalCost = completedSales.reduce((acc, sale) => {
-    const saleCost = sale.items.reduce(
-      (itemAcc, item) => itemAcc + Number(item.costPrice || 0) * item.quantity,
-      0,
-    );
-    return acc + saleCost;
-  }, 0);
-
-  // Cálculos Básicos de Rentabilidad
-  const totalGrossRevenue = completedSales.reduce((acc, sale) => {
-    const subtotal = sale.items.reduce((itemAcc, item) => itemAcc + item.price * item.quantity, 0);
-    return acc + subtotal;
-  }, 0);
-
-  const totalDiscounts = completedSales.reduce(
-    (acc, sale) => acc + (Number(sale.discount) || 0),
-    0,
-  );
-  const totalOpex = expenses.reduce((acc, exp) => acc + exp.amount, 0);
-
-  // Utilidad Bruta: (Ingresos antes de descuentos - Costos de mercadería)
-  const totalGrossProfit = totalGrossRevenue - totalCost;
-  const grossMarginPercentage =
-    totalGrossRevenue > 0 ? (totalGrossProfit / totalGrossRevenue) * 100 : 0;
-
-  // Gastos Totales: (OPEX Manual + Descuentos en Ventas)
-  const totalFinancialDrains = totalOpex + totalDiscounts;
-
-  // Utilidad Neta: (Utilidad Bruta - Gastos Totales)
-  const netUtility = totalGrossProfit - totalFinancialDrains;
-  const netMarginPercentage = totalGrossRevenue > 0 ? (netUtility / totalGrossRevenue) * 100 : 0;
+  // Si analytics falla o no hay datos, usamos valores por defecto
+  const {
+    totalCollected = 0,
+    totalCollectedNet = 0,
+    totalGrossProfit = 0,
+    grossMarginPercentage = 0,
+    totalFinancialDrains = 0,
+    totalDiscounts = 0,
+    netUtility = 0,
+    netMarginPercentage = 0,
+    totalBilled = 0,
+    totalReceivable = 0,
+  } = analytics || {};
 
   return (
     <div className="space-y-6">
