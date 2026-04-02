@@ -73,14 +73,19 @@ describe("RegisterPayment (Integración de Cobros)", () => {
 
     if (accError) throw new Error(`Account setup failed: ${accError.message}`);
 
-    const { data: customer } = await supabase
+    const { data: customer, error: custError } = await supabase
       .from("customers")
       .insert({
         name: `Cust-P-${uniqueSuffix}`,
-        phone: `555-${uniqueSuffix.substring(0, 4)}`,
+        phone: `555-${uniqueSuffix.slice(-6)}`,
       })
       .select()
       .single();
+
+    if (custError) {
+      console.error("Customer setup failed:", custError);
+      throw new Error(`Customer setup failed: ${custError.message}`);
+    }
 
     return {
       categoryId: category.id,

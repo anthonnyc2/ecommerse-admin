@@ -3,103 +3,133 @@ import { createClient } from "@supabase/supabase-js";
 import { UpdateStock } from "../../../../core/use-cases/UpdateStock";
 import { SupabaseInventoryRepository } from "../../../../infrastructure/supabase/SupabaseInventoryRepository";
 
-/**
- * TEST DE INTEGRACIÓN: UpdateStock (Ajustes de Inventario)
- *
- * Este test valida que:
- * 1. Los ajustes manuales (Positivos/Negativos) actualicen el stock real.
- * 2. Se registre un movimiento en 'inventory_movements' para auditoría.
- * 3. Se respete el constraint SQL que impide stock negativo.
- */
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
 describe("UpdateStock (Integración Inventario)", () => {
   let useCase: UpdateStock;
-  let supabase: ReturnType<typeof createClient>;
-
-  // Conjunto Estelar - SM - Negro (ID real del seed.sql)
-  const variantId = "e5b4918e-05d8-4b5d-8b9f-2f4f7d91ade6";
 
   beforeAll(() => {
-    supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    );
-
     const inventoryRepo = new SupabaseInventoryRepository(supabase);
     useCase = new UpdateStock(inventoryRepo);
   });
 
+  async function setupTestData(initialStock: number = 0) {
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
+    // Create Category
+    const { data: category } = await supabase
+      .from("categories")
+      .insert({
+        name: `StockCat-${uniqueSuffix}`,
+        slug: `stock-cat-${uniqueSuffix}`,
+        code: `S${uniqueSuffix.slice(-4)}`,
+      })
+      .select()
+      .single();
+
+    // Create Product
+    const { data: product } = await supabase
+      .from("products")
+      .insert({
+        name: `StockProd-${uniqueSuffix}`,
+        slug: `stock-prod-${uniqueSuffix}`,
+        category_id: category.id,
+      })
+      .select()
+      .single();
+
+    // Create Variant
+    const { data: variant } = await supabase
+      .from("product_variants")
+      .insert({
+        product_id: product.id,
+        sku: `SKU-S-${uniqueSuffix}`,
+        price: 100,
+      })
+      .select()
+      .single();
+
+    // Set Initial Stock
+    await supabase.from("inventory").upsert({ variant_id: variant.id, stock: initialStock });
+
+    return {
+      categoryId: category.id,
+      productId: product.id,
+      variantId: variant.id,
+      uniqueSuffix,
+    };
+  }
+
+  async function cleanupTestData(ctx: Awaited<ReturnType<typeof setupTestData>>) {
+    await supabase.from("inventory_movements").delete().eq("variant_id", ctx.variantId);
+    await supabase.from("inventory").delete().eq("variant_id", ctx.variantId);
+    await supabase.from("product_variants").delete().eq("id", ctx.variantId);
+    await supabase.from("products").delete().eq("id", ctx.productId);
+    await supabase.from("categories").delete().eq("id", ctx.categoryId);
+  }
+
   it("debería incrementar el stock manualmente (Auditoría Positiva)", async () => {
-    // 1. Obtener stock inicial
-    const { data: initialData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const typedInitialData = initialData as unknown as { stock: number } | null;
-    const initialStock = typedInitialData?.stock || 0;
+    const ctx = await setupTestData(5);
+    try {
+      // 1. Aumentar 10 unidades
+      await useCase.execute(ctx.variantId, 10, "ADJUSTMENT");
 
-    // 2. Aumentar 10 unidades
-    await useCase.execute(variantId, 10, "ADJUSTMENT");
+      // 2. Verificar stock final
+      const { data: inventory } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
 
-    // 3. Verificar stock final
-    const { data: finalData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const typedFinalData = finalData as unknown as { stock: number } | null;
-    expect(typedFinalData?.stock).toBe(initialStock + 10);
+      expect(inventory?.stock).toBe(15); // 5 inicial + 10
 
-    // 4. Verificar existencia del movimiento
-    const { data: movement } = await supabase
-      .from("inventory_movements")
-      .select("*")
-      .eq("variant_id", variantId)
-      .eq("type", "ADJUSTMENT")
-      .eq("quantity", 10)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+      // 3. Verificar existencia del movimiento
+      const { data: movement } = await supabase
+        .from("inventory_movements")
+        .select("*")
+        .eq("variant_id", ctx.variantId)
+        .eq("type", "ADJUSTMENT")
+        .eq("quantity", 10)
+        .single();
 
-    expect(movement).not.toBeNull();
+      expect(movement).not.toBeNull();
+    } finally {
+      await cleanupTestData(ctx);
+    }
   });
 
   it("debería disminuir el stock manualmente (Merma/Dañado)", async () => {
-    const { data: initialData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const typedInitialData = initialData as unknown as { stock: number } | null;
-    const initialStock = typedInitialData?.stock || 0;
+    const ctx = await setupTestData(20);
+    try {
+      // Disminuir 5 unidades
+      await useCase.execute(ctx.variantId, -5, "ADJUSTMENT");
 
-    // Disminuir 5 unidades
-    await useCase.execute(variantId, -5, "ADJUSTMENT");
+      const { data: inventory } = await supabase
+        .from("inventory")
+        .select("stock")
+        .eq("variant_id", ctx.variantId)
+        .single();
 
-    const { data: finalData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const typedFinalData = finalData as unknown as { stock: number } | null;
-    expect(typedFinalData?.stock).toBe(initialStock - 5);
+      expect(inventory?.stock).toBe(15); // 20 inicial - 5
+    } finally {
+      await cleanupTestData(ctx);
+    }
   });
 
   it("debería fallar si el ajuste resulta en stock negativo (Constraint SQL)", async () => {
-    const { data: currentData } = await supabase
-      .from("inventory")
-      .select("stock")
-      .eq("variant_id", variantId)
-      .single();
-    const typedCurrentData = currentData as unknown as { stock: number } | null;
-    const currentStock = typedCurrentData?.stock || 0;
+    const ctx = await setupTestData(10);
+    try {
+      // Intentar quitar 11 unidades (cuando solo hay 10)
+      const illegalAdjustment = -11;
 
-    // Intentar quitar más de lo que hay (ej. current + 100)
-    const illegalAdjustment = -(currentStock + 100);
-
-    // Debe fallar por el CHECK CONSTRAINT: check_stock_not_negative
-    await expect(useCase.execute(variantId, illegalAdjustment, "ADJUSTMENT")).rejects.toThrow(
-      /check_stock_not_negative/,
-    );
+      // Debe fallar por el CHECK CONSTRAINT: check_stock_not_negative
+      await expect(useCase.execute(ctx.variantId, illegalAdjustment, "ADJUSTMENT")).rejects.toThrow(
+        /check_stock_not_negative/,
+      );
+    } finally {
+      await cleanupTestData(ctx);
+    }
   });
 });

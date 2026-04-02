@@ -1,10 +1,6 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { IInventoryRepository } from "@/core/domain/repositories/IInventoryRepository";
-import {
-  Inventory,
-  InventoryMovement,
-  MovementType,
-} from "@/core/domain/entities/Inventory";
+import { Inventory, InventoryMovement, MovementType } from "@/core/domain/entities/Inventory";
 import { DbInventoryWithRelations, DbMovement } from "./types";
 
 export class SupabaseInventoryRepository implements IInventoryRepository {
@@ -37,7 +33,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
         size: string | null;
         color: string | null;
       } | null;
-      productData: { name: string } | null;
+      productData: { name: string; imageUrl?: string | null } | null;
     })[]
   > {
     const supabase = this.supabase;
@@ -131,14 +127,12 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     if (inventoryError) throw new Error(inventoryError.message);
 
     // Registramos el movimiento
-    const { error: movementError } = await supabase
-      .from("inventory_movements")
-      .insert({
-        variant_id: variantId,
-        type: type,
-        quantity: quantity, // La diferencia, no el stock final
-        reference_id: referenceId,
-      });
+    const { error: movementError } = await supabase.from("inventory_movements").insert({
+      variant_id: variantId,
+      type: type,
+      quantity: quantity, // La diferencia, no el stock final
+      reference_id: referenceId,
+    });
 
     if (movementError) throw new Error(movementError.message);
 

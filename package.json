@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "prepare": "husky install",
     "release": "bash scripts/release.sh",
-    "test:integration": "supabase db reset && vitest run --config vitest.config.integration.ts"
+    "test:integration": "supabase db reset && vitest run --config vitest.config.integration.ts --no-file-parallelism",
+    "test:cov": "supabase db reset && vitest run --config vitest.config.integration.ts --coverage --no-file-parallelism"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [

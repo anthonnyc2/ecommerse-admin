@@ -26,9 +26,11 @@ describe("Purchase Manual Flow Integration Test", () => {
 
   // Helper para crear datos de prueba aislados
   async function setupTestData() {
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
     // 1. Crear Colección
     const collection = await collectionRepo.create({
-      name: `Test Coll ${Date.now()}`,
+      name: `Test Coll ${uniqueSuffix}`,
       season: "2026-TEST",
     });
 
@@ -36,15 +38,18 @@ describe("Purchase Manual Flow Integration Test", () => {
     const { data: account, error: accError } = await supabase
       .from("financial_accounts")
       .insert({
-        name: `Test Bank ${Date.now()}`,
+        name: `Test Bank ${uniqueSuffix}`,
         type: "BANK",
         currency: "BOB",
       })
       .select()
       .single();
 
-    if (accError || !account)
+    if (accError || !account) {
+      console.error("Account setup failed:", accError);
       throw new Error("Error al crear la cuenta de prueba: " + accError?.message);
+    }
+
     const accountId = account.id;
     await supabase.from("financial_transactions").insert({
       account_id: accountId,
@@ -57,15 +62,24 @@ describe("Purchase Manual Flow Integration Test", () => {
     });
 
     // 3. Crear Categoría, Producto y Variante
-    const category = await productRepo.createCategory({
-      name: `Test Cat ${Date.now()}`,
-      slug: `test-cat-${Date.now()}`,
-      code: `T${Date.now().toString().slice(-4)}`,
-    });
+    const { data: category, error: catError } = await supabase
+      .from("categories")
+      .insert({
+        name: `Test Cat ${uniqueSuffix}`,
+        slug: `test-cat-${uniqueSuffix}`,
+        code: `T${uniqueSuffix.slice(-4)}`,
+      })
+      .select()
+      .single();
+
+    if (catError || !category) {
+      console.error("Category setup failed:", catError);
+      throw new Error("Error al crear categoría: " + catError?.message);
+    }
 
     const product = await productRepo.createProduct({
-      name: `Test Product ${Date.now()}`,
-      slug: `test-prod-${Date.now()}`,
+      name: `Test Product ${uniqueSuffix}`,
+      slug: `test-prod-${uniqueSuffix}`,
       category: category.name,
       categoryId: category.id,
       description: "Description",
@@ -76,7 +90,7 @@ describe("Purchase Manual Flow Integration Test", () => {
     const variants = await productRepo.createProductVariants([
       {
         productId: product.id,
-        sku: `SKU-${Date.now()}`,
+        sku: `SKU-${uniqueSuffix}`,
         price: 100,
         compareAtPrice: null,
         costEur: 10,
@@ -94,6 +108,7 @@ describe("Purchase Manual Flow Integration Test", () => {
       categoryId: category.id,
       productId: product.id,
       variantId: variants[0].id,
+      uniqueSuffix,
     };
   }
 

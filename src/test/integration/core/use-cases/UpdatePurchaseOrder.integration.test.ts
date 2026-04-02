@@ -20,9 +20,11 @@ describe("UpdatePurchaseOrder Integration Test", () => {
   const updatePurchaseOrder = new UpdatePurchaseOrder(collectionRepo, financialRepo);
 
   async function setupTestData() {
+    const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
     // 1. Create Collection
     const collection = await collectionRepo.create({
-      name: `Update Test Coll ${Date.now()}`,
+      name: `Update Test Coll ${uniqueSuffix}`,
       season: "2026-UPDT",
     });
 
@@ -30,14 +32,17 @@ describe("UpdatePurchaseOrder Integration Test", () => {
     const { data: account, error: accError } = await supabase
       .from("financial_accounts")
       .insert({
-        name: `Update Test Bank ${Date.now()}`,
+        name: `Update Test Bank ${uniqueSuffix}`,
         type: "BANK",
         currency: "BOB",
       })
       .select()
       .single();
 
-    if (accError || !account) throw new Error("Error al crear cuenta: " + accError?.message);
+    if (accError || !account) {
+      console.error("Account setup failed:", accError);
+      throw new Error("Error al crear cuenta: " + accError?.message);
+    }
 
     await financialRepo.createTransaction({
       accountId: account.id,
@@ -49,16 +54,25 @@ describe("UpdatePurchaseOrder Integration Test", () => {
     });
 
     // 3. Create Category, Product and Variant
-    const categoryName = `Cat Update ${Date.now()}`;
-    const category = await productRepo.createCategory({
-      name: categoryName,
-      slug: `cat-updt-${Date.now()}`,
-      code: "UPD",
-    });
+    const categoryName = `Cat Update ${uniqueSuffix}`;
+    const { data: category, error: catError } = await supabase
+      .from("categories")
+      .insert({
+        name: categoryName,
+        slug: `cat-updt-${uniqueSuffix}`,
+        code: `U${uniqueSuffix.slice(-4)}`,
+      })
+      .select()
+      .single();
+
+    if (catError || !category) {
+      console.error("Category setup failed:", catError);
+      throw new Error("Error al crear categoría: " + catError?.message);
+    }
 
     const product = await productRepo.createProduct({
-      name: `Prod Update ${Date.now()}`,
-      slug: `prod-updt-${Date.now()}`,
+      name: `Prod Update ${uniqueSuffix}`,
+      slug: `prod-updt-${uniqueSuffix}`,
       category: categoryName,
       categoryId: category.id,
       active: true,
@@ -69,7 +83,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
     const variants = await productRepo.createProductVariants([
       {
         productId: product.id,
-        sku: `SKU-UPDT-${Date.now()}`,
+        sku: `SKU-UPDT-${uniqueSuffix}`,
         price: 150,
         compareAtPrice: null,
         costEur: 10,
@@ -87,6 +101,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
       categoryId: category.id,
       productId: product.id,
       variantId: variants[0].id,
+      uniqueSuffix,
     };
   }
 
