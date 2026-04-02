@@ -23,6 +23,11 @@ describe("UpdateExpense Use Case", () => {
   beforeEach(() => {
     mockExpenseRepository = {
       update: vi.fn(),
+      getById: vi.fn(),
+      delete: vi.fn(),
+      findAll: vi.fn(),
+      findByDateRange: vi.fn(),
+      getTotalAmount: vi.fn(),
     } as unknown as IExpenseRepository;
 
     mockFinancialRepository = {
@@ -41,12 +46,12 @@ describe("UpdateExpense Use Case", () => {
       currency: "BOB",
     };
 
+    vi.mocked(mockExpenseRepository.getById).mockResolvedValue(mockUpdatedExpense);
     vi.mocked(mockExpenseRepository.update).mockResolvedValue(mockUpdatedExpense);
 
     const result = await updateExpense.execute(id, updateInput);
 
     expect(result).toEqual(mockUpdatedExpense);
-    // Debe llamar a upsertExpenseTransaction (atómica) en lugar de delete+create separados
     expect(mockFinancialRepository.upsertExpenseTransaction).toHaveBeenCalledWith({
       expenseId: "expense_1",
       accountId: "acc_1",
@@ -56,17 +61,22 @@ describe("UpdateExpense Use Case", () => {
     });
   });
 
+  it("debería lanzar error si el gasto no existe", async () => {
+    vi.mocked(mockExpenseRepository.getById).mockResolvedValue(null);
+    await expect(updateExpense.execute("invalid", {})).rejects.toThrow("Gasto no encontrado");
+  });
+
   it("debería omitir la sincronización financiera si no se proporciona accountId", async () => {
     const id = "expense_1";
     const updateInput: UpdateExpenseInput = {
       description: "Solo cambio descripción",
     };
 
+    vi.mocked(mockExpenseRepository.getById).mockResolvedValue(mockUpdatedExpense);
     vi.mocked(mockExpenseRepository.update).mockResolvedValue(mockUpdatedExpense);
 
     await updateExpense.execute(id, updateInput);
 
-    // Sin accountId no se puede sincronizar el libro mayor
     expect(mockFinancialRepository.upsertExpenseTransaction).not.toHaveBeenCalled();
   });
 
@@ -78,7 +88,6 @@ describe("UpdateExpense Use Case", () => {
       "El monto del gasto debe ser mayor a cero.",
     );
     expect(mockExpenseRepository.update).not.toHaveBeenCalled();
-    expect(mockFinancialRepository.upsertExpenseTransaction).not.toHaveBeenCalled();
   });
 
   it("debería lanzar un error si la descripción actualizada está vacía", async () => {

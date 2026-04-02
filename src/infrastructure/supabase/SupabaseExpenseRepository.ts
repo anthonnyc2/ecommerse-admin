@@ -1,10 +1,10 @@
-import { type SupabaseClient } from '@supabase/supabase-js';
+import { type SupabaseClient } from "@supabase/supabase-js";
 import { IExpenseRepository } from "@/core/domain/repositories/IExpenseRepository";
 import { Expense } from "@/core/domain/entities/Expense";
 
 export class SupabaseExpenseRepository implements IExpenseRepository {
   constructor(private supabase: SupabaseClient) {}
-  
+
   async create(expense: Omit<Expense, "id" | "createdAt" | "updatedAt">): Promise<Expense> {
     const supabase = this.supabase;
     const { data, error } = await supabase
@@ -20,6 +20,17 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
       .single();
 
     if (error) throw new Error(error.message);
+    return this.mapToDomain(data);
+  }
+
+  async getById(id: string): Promise<Expense | null> {
+    const supabase = this.supabase;
+    const { data, error } = await supabase.from("expenses").select("*").eq("id", id).single();
+
+    if (error) {
+      if (error.code === "PGRST116") return null;
+      throw new Error(error.message);
+    }
 
     return this.mapToDomain(data);
   }
@@ -50,7 +61,10 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     return data.map(this.mapToDomain);
   }
 
-  async update(id: string, expense: Partial<Omit<Expense, "id" | "createdAt" | "updatedAt">>): Promise<Expense> {
+  async update(
+    id: string,
+    expense: Partial<Omit<Expense, "id" | "createdAt" | "updatedAt">>,
+  ): Promise<Expense> {
     const supabase = this.supabase;
     const updateData: {
       description?: string;

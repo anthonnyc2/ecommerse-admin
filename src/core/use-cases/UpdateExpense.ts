@@ -11,16 +11,10 @@ export interface UpdateExpenseInput extends Partial<
 }
 
 /**
- * UpdateExpense Use Case — Opción C (Atomicidad Real)
+ * UpdateExpense Use Case
  *
  * Al editar un gasto, es necesario sincronizar la entrada del libro mayor financiero.
- * El enfoque anterior hacía dos llamadas separadas:
- *   1. deleteTransactionByReference(...)  ← podía quedar sin par si el paso 2 fallaba
- *   2. createTransaction(...)
- *
- * Ahora delegamos a la función PostgreSQL `upsert_expense_transaction`, que ejecuta
- * ambos pasos dentro de la misma transacción implícita. Si cualquier paso falla,
- * ningún cambio queda en la BD.
+ * Implementa un rollback manual restaurando el estado anterior si la parte financiera falla.
  */
 export class UpdateExpense {
   constructor(
@@ -37,19 +31,34 @@ export class UpdateExpense {
       throw new Error("La descripción del gasto es obligatoria.");
     }
 
-    // 1. Actualizar el registro del gasto en la tabla expenses.
+    // 1. Guardamos el estado anterior por si necesitamos hacer rollback
+    const oldExpense = await this.expenseRepository.getById(id);
+    if (!oldExpense) throw new Error("Gasto no encontrado");
+
+    // 2. Actualizar el registro del gasto en la tabla expenses.
     const updatedExpense = await this.expenseRepository.update(id, expense);
 
-    // 2. Sincronizar el libro mayor de forma atómica (si aplica).
-    //    upsert_expense_transaction = DELETE old + INSERT new, en una sola transacción DB.
+    // 3. Sincronizar el libro mayor de forma atómica (si aplica).
     if (expense.accountId) {
-      await this.financialRepository.upsertExpenseTransaction({
-        expenseId: updatedExpense.id,
-        accountId: expense.accountId,
-        amount: updatedExpense.amount,
-        currency: expense.currency || "BOB",
-        description: `Gasto Operativo (Editado): ${updatedExpense.description}`,
-      });
+      try {
+        await this.financialRepository.upsertExpenseTransaction({
+          expenseId: updatedExpense.id,
+          accountId: expense.accountId,
+          amount: updatedExpense.amount,
+          currency: expense.currency || "BOB",
+          description: `Gasto Operativo (Editado): ${updatedExpense.description}`,
+        });
+      } catch (error) {
+        // ROLLBACK: Restauramos el gasto a su estado original si falla la parte financiera
+        await this.expenseRepository.update(id, {
+          description: oldExpense.description,
+          amount: oldExpense.amount,
+          category: oldExpense.category,
+          date: oldExpense.date,
+          note: oldExpense.note,
+        });
+        throw error;
+      }
     }
 
     return updatedExpense;

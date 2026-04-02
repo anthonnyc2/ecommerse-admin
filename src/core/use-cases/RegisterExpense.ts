@@ -11,7 +11,7 @@ export interface RegisterExpenseInput extends Omit<Expense, "id" | "createdAt" |
 export class RegisterExpense {
   constructor(
     private expenseRepository: IExpenseRepository,
-    private financialRepository: IFinancialRepository
+    private financialRepository: IFinancialRepository,
   ) {}
 
   async execute(expenseInput: RegisterExpenseInput): Promise<Expense> {
@@ -29,19 +29,26 @@ export class RegisterExpense {
       amount: expenseInput.amount,
       category: expenseInput.category,
       date: expenseInput.date,
-      note: expenseInput.note
+      note: expenseInput.note,
     });
 
-    // 2. Registrar la salida de dinero en el módulo financiero.
-    await this.financialRepository.createTransaction({
-      accountId: expenseInput.accountId,
-      type: 'EXPENSE',
-      amount: expenseInput.amount,
-      currency: expenseInput.currency,
-      referenceType: 'OPEX',
-      referenceId: createdExpense.id,
-      description: `Gasto Operativo: ${expenseInput.description}`
-    });
+    try {
+      // 2. Registrar la salida de dinero en el módulo financiero.
+      await this.financialRepository.createTransaction({
+        accountId: expenseInput.accountId,
+        type: "EXPENSE",
+        amount: expenseInput.amount,
+        currency: expenseInput.currency,
+        referenceType: "OPEX",
+        referenceId: createdExpense.id,
+        description: `Gasto Operativo: ${expenseInput.description}`,
+      });
+    } catch (error) {
+      // ROLLBACK: Si falla la transacción financiera (ej: Fondos insuficientes),
+      // borramos el gasto creado para mantener la integridad.
+      await this.expenseRepository.delete(createdExpense.id);
+      throw error;
+    }
 
     return createdExpense;
   }
