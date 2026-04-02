@@ -6,7 +6,7 @@ import {
   PurchaseOrderWithItems,
   CreatePurchaseOrderInput,
   ReceivePurchaseOrderInput,
-} from '../entities/Collection';
+} from "../entities/Collection";
 
 export interface ICollectionRepository {
   // --- Collections ---
@@ -30,7 +30,10 @@ export interface ICollectionRepository {
    * Marca la orden como RECEIVED o PARTIAL.
    * El trigger de BD incrementa el stock automáticamente.
    */
-  receivePurchaseOrder(orderId: string, data: ReceivePurchaseOrderInput): Promise<PurchaseOrderWithItems>;
+  receivePurchaseOrder(
+    orderId: string,
+    data: ReceivePurchaseOrderInput,
+  ): Promise<PurchaseOrderWithItems>;
 
   /**
    * Cancela una orden PENDING. No afecta inventario.
@@ -38,7 +41,16 @@ export interface ICollectionRepository {
   cancelPurchaseOrder(orderId: string): Promise<boolean>;
 
   /**
+   * Elimina físicamente una orden de compra y sus items.
+   * Uso exclusivo para rollback o limpiezas de sistema.
+   */
+  deletePurchaseOrder(orderId: string): Promise<boolean>;
+
+  /**
    * Actualiza una orden PENDING y sus líneas.
    */
-  updatePurchaseOrder(orderId: string, data: CreatePurchaseOrderInput): Promise<PurchaseOrderWithItems>;
+  updatePurchaseOrder(
+    orderId: string,
+    data: CreatePurchaseOrderInput,
+  ): Promise<PurchaseOrderWithItems>;
 }

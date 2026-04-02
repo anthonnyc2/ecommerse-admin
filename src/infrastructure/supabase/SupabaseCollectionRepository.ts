@@ -27,7 +27,7 @@ interface DbCollection {
 
 // The collection_roi VIEW uses different column names than the base table
 interface DbCollectionRoi {
-  collection_id: string;   // c.id aliased as collection_id
+  collection_id: string; // c.id aliased as collection_id
   collection_name: string; // c.name aliased as collection_name
   season: string | null;
   status: "OPEN" | "CLOSED";
@@ -107,7 +107,7 @@ function mapPurchaseOrderItem(row: DbPurchaseOrderItem): PurchaseOrderItemWithVa
 
 function mapPurchaseOrder(
   order: DbPurchaseOrder,
-  items: DbPurchaseOrderItem[]
+  items: DbPurchaseOrderItem[],
 ): PurchaseOrderWithItems {
   return {
     id: order.id,
@@ -266,7 +266,7 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     }
 
     return (orders as DbPurchaseOrder[]).map((o) =>
-      mapPurchaseOrder(o, itemsByOrder.get(o.id) ?? [])
+      mapPurchaseOrder(o, itemsByOrder.get(o.id) ?? []),
     );
   }
 
@@ -340,7 +340,7 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
 
   async receivePurchaseOrder(
     orderId: string,
-    data: ReceivePurchaseOrderInput
+    data: ReceivePurchaseOrderInput,
   ): Promise<PurchaseOrderWithItems> {
     // 1. Update each item's quantity_received
     for (const receivedItem of data.receivedItems) {
@@ -349,7 +349,8 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
         .update({ quantity_received: receivedItem.quantityReceived })
         .eq("id", receivedItem.itemId);
 
-      if (error) throw new Error(`Error al actualizar item ${receivedItem.itemId}: ${error.message}`);
+      if (error)
+        throw new Error(`Error al actualizar item ${receivedItem.itemId}: ${error.message}`);
     }
 
     // 2. Determine new status: PARTIAL if any item received < ordered, else RECEIVED
@@ -394,9 +395,30 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     return true;
   }
 
+  async deletePurchaseOrder(orderId: string): Promise<boolean> {
+    // 1. Borrar los items primero (por integridad referencial si no hay cascada)
+    const { error: itemsError } = await this.supabase
+      .from("purchase_order_items")
+      .delete()
+      .eq("purchase_order_id", orderId);
+
+    if (itemsError)
+      throw new Error("Error al eliminar los productos del pedido: " + itemsError.message);
+
+    // 2. Borrar la cabecera del pedido
+    const { error: orderError } = await this.supabase
+      .from("purchase_orders")
+      .delete()
+      .eq("id", orderId);
+
+    if (orderError) throw new Error("Error al eliminar el pedido: " + orderError.message);
+
+    return true;
+  }
+
   async updatePurchaseOrder(
     orderId: string,
-    data: CreatePurchaseOrderInput
+    data: CreatePurchaseOrderInput,
   ): Promise<PurchaseOrderWithItems> {
     // 1. Update the purchase order header
     const { error: orderError } = await this.supabase
@@ -419,7 +441,8 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
       .delete()
       .eq("purchase_order_id", orderId);
 
-    if (deleteError) throw new Error("Error al limpiar los items anteriores: " + deleteError.message);
+    if (deleteError)
+      throw new Error("Error al limpiar los items anteriores: " + deleteError.message);
 
     // 3. Insert new items
     const itemsToInsert = data.items.map((item) => ({
@@ -435,7 +458,8 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
       .from("purchase_order_items")
       .insert(itemsToInsert);
 
-    if (itemsError) throw new Error("Error al actualizar los productos del pedido: " + itemsError.message);
+    if (itemsError)
+      throw new Error("Error al actualizar los productos del pedido: " + itemsError.message);
 
     // 4. Return updated order
     const result = await this.getPurchaseOrderById(orderId);

@@ -1,0 +1,230 @@
+import { describe, it, expect } from "vitest";
+import { createClient } from "@supabase/supabase-js";
+import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
+import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
+import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
+import { RegisterPurchaseOrder } from "@/core/use-cases/RegisterPurchaseOrder";
+import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt";
+import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
+import { CurrencyType } from "@/core/domain/entities/Account";
+
+// Configuración de Supabase
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+describe("Purchase Manual Flow Integration Test", () => {
+  const collectionRepo = new SupabaseCollectionRepository(supabase);
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  const inventoryRepo = new SupabaseInventoryRepository(supabase);
+  const productRepo = new SupabaseProductRepository(supabase);
+
+  const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo, financialRepo);
+  const confirmPurchaseReceipt = new ConfirmPurchaseReceipt(collectionRepo, financialRepo);
+  const cancelPurchaseOrder = new CancelPurchaseOrder(collectionRepo, financialRepo);
+
+  // Helper para crear datos de prueba aislados
+  async function setupTestData() {
+    // 1. Crear Colección
+    const collection = await collectionRepo.create({
+      name: `Test Coll ${Date.now()}`,
+      season: "2026-TEST",
+    });
+
+    // 2. Crear Cuenta y Saldo inicial
+    const { data: account, error: accError } = await supabase
+      .from("financial_accounts")
+      .insert({
+        name: `Test Bank ${Date.now()}`,
+        type: "BANK",
+        currency: "BOB",
+      })
+      .select()
+      .single();
+
+    if (accError || !account)
+      throw new Error("Error al crear la cuenta de prueba: " + accError?.message);
+    const accountId = account.id;
+    await supabase.from("financial_transactions").insert({
+      account_id: accountId,
+      type: "INCOME",
+      amount: 10000,
+      running_balance: 10000,
+      currency: "BOB",
+      reference_type: "INITIAL_BALANCE",
+      description: "Saldo inicial para test",
+    });
+
+    // 3. Crear Categoría, Producto y Variante
+    const category = await productRepo.createCategory({
+      name: `Test Cat ${Date.now()}`,
+      slug: `test-cat-${Date.now()}`,
+      code: `T${Date.now().toString().slice(-4)}`,
+    });
+
+    const product = await productRepo.createProduct({
+      name: `Test Product ${Date.now()}`,
+      slug: `test-prod-${Date.now()}`,
+      category: category.name,
+      categoryId: category.id,
+      description: "Description",
+      active: true,
+      brand: "Test",
+    });
+
+    const variants = await productRepo.createProductVariants([
+      {
+        productId: product.id,
+        sku: `SKU-${Date.now()}`,
+        price: 100,
+        compareAtPrice: null,
+        costEur: 10,
+        shippingEur: 0,
+        exchangeRate: 8,
+        costPriceBs: 80,
+        color: "Azul",
+        size: "M",
+      },
+    ]);
+
+    return {
+      collectionId: collection.id,
+      accountId,
+      categoryId: category.id,
+      productId: product.id,
+      variantId: variants[0].id,
+    };
+  }
+
+  async function cleanupTestData(ids: {
+    collectionId: string;
+    accountId: string;
+    categoryId: string;
+    productId: string;
+    variantId: string;
+  }) {
+    await supabase.from("purchase_order_items").delete().eq("variant_id", ids.variantId);
+    await supabase.from("purchase_orders").delete().eq("collection_id", ids.collectionId);
+    await supabase.from("collections").delete().eq("id", ids.collectionId);
+    await supabase.from("financial_transactions").delete().eq("account_id", ids.accountId);
+    await supabase.from("financial_accounts").delete().eq("id", ids.accountId);
+    await supabase.from("product_variants").delete().eq("id", ids.variantId);
+    await supabase.from("products").delete().eq("id", ids.productId);
+    await productRepo.deleteCategory(ids.categoryId);
+  }
+
+  it("debería completar un flujo manual: Crear y Recibir", async () => {
+    const ids = await setupTestData();
+    try {
+      // --- ESCENARIO 1: FLUJO DE RECEPCIÓN ---
+      const orderData = {
+        collectionId: ids.collectionId,
+        orderDate: new Date().toISOString().split("T")[0],
+        exchangeRate: 8.5,
+        items: [{ variantId: ids.variantId, quantityOrdered: 10, costEur: 15 }],
+        supplier: "Proveedor Recibir",
+        registrarPago: true,
+        accountId: ids.accountId,
+        accountCurrency: "BOB" as CurrencyType,
+      };
+
+      const order = await registerPurchaseOrder.execute(orderData);
+      expect(order.status).toBe("PENDING");
+
+      const receiptData = {
+        orderId: order.id,
+        collectionId: ids.collectionId,
+        shippingEur: 50,
+        receivedItems: [{ itemId: order.items[0].id, quantityReceived: 10 }],
+        registrarEnvio: true,
+        accountId: ids.accountId,
+        accountCurrency: "BOB" as CurrencyType,
+      };
+
+      const receivedOrder = await confirmPurchaseReceipt.execute(receiptData);
+      expect(receivedOrder.status).toBe("RECEIVED");
+
+      // Verificar Stock
+      const stockInfo = await inventoryRepo.getStockByVariant(ids.variantId);
+      expect(stockInfo?.stock).toBe(10);
+    } finally {
+      await cleanupTestData(ids);
+    }
+  });
+
+  it("debería permitir cancelar un pedido PENDING y limpiar finanzas", async () => {
+    const ids = await setupTestData();
+    try {
+      // --- ESCENARIO 2: CANCELACIÓN ---
+      const orderData = {
+        collectionId: ids.collectionId,
+        orderDate: new Date().toISOString().split("T")[0],
+        exchangeRate: 8.5,
+        items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
+        supplier: "Proveedor Cancelar",
+        registrarPago: true,
+        accountId: ids.accountId,
+        accountCurrency: "BOB" as CurrencyType,
+      };
+
+      const order = await registerPurchaseOrder.execute(orderData);
+
+      // Verificar que existe la transacción
+      const { count: txCountBefore } = await supabase
+        .from("financial_transactions")
+        .select("*", { count: "exact", head: true })
+        .eq("reference_id", order.id);
+      expect(txCountBefore).toBe(1);
+
+      // Cancelar
+      await cancelPurchaseOrder.execute(order.id);
+
+      // Verificar estado
+      const { data: cancelledOrder } = await supabase
+        .from("purchase_orders")
+        .select("status")
+        .eq("id", order.id)
+        .single();
+      expect(cancelledOrder?.status).toBe("CANCELLED");
+
+      // Verificar que las finanzas se limpiaron
+      const { count: txCountAfter } = await supabase
+        .from("financial_transactions")
+        .select("*", { count: "exact", head: true })
+        .eq("reference_id", order.id);
+      expect(txCountAfter).toBe(0);
+    } finally {
+      await cleanupTestData(ids);
+    }
+  });
+
+  it("debería borrar el pedido (rollback) si la transacción financiera falla", async () => {
+    const ids = await setupTestData();
+    try {
+      const orderData = {
+        collectionId: ids.collectionId,
+        orderDate: new Date().toISOString().split("T")[0],
+        exchangeRate: 8.5,
+        items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
+        supplier: "Proveedor Fallido",
+        registrarPago: true,
+        accountId: "00000000-0000-0000-0000-000000000000", // Cuenta inexistente
+        accountCurrency: "BOB" as CurrencyType,
+      };
+
+      // Debe lanzar error
+      await expect(registerPurchaseOrder.execute(orderData)).rejects.toThrow();
+
+      // Verificar que NO existe ningún pedido en esa colección
+      const { data: orders } = await supabase
+        .from("purchase_orders")
+        .select("*")
+        .eq("collection_id", ids.collectionId);
+
+      expect(orders).toHaveLength(0);
+    } finally {
+      await cleanupTestData(ids);
+    }
+  });
+});

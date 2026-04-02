@@ -8,6 +8,10 @@ import { ProductVariant } from "@/core/domain/entities/Product";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { CurrencyType } from "@/core/domain/entities/Account";
+import { RegisterPurchaseOrder } from "@/core/use-cases/RegisterPurchaseOrder";
+import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt";
+import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
+import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
   return new SupabaseCollectionRepository(supabase);
@@ -32,55 +36,52 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
   const shippingEur = shippingEurStr ? parseFloat(shippingEurStr) : null;
   const notes = (formData.get("notes") as string) || null;
   const itemsJson = formData.get("items") as string;
-  const items = JSON.parse(itemsJson) as { variantId: string; quantityOrdered: number; costEur: number }[];
+  const items = JSON.parse(itemsJson) as {
+    variantId: string;
+    quantityOrdered: number;
+    costEur: number;
+  }[];
 
   if (!items || items.length === 0) {
     return { error: "Debes agregar al menos un producto al pedido." };
   }
 
   try {
-    const order = await repo.createPurchaseOrder({ collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, items });
-    
-    // REGISTRO FINANCIERO (PRODUCTOS)
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const useCase = new RegisterPurchaseOrder(repo, financialRepo);
+
     const registrarPago = formData.get("registrarPago") === "true";
     const accountId = formData.get("accountId") as string;
-    
-    if (registrarPago && accountId && accountId !== "none") {
-      const financialRepo = new SupabaseFinancialRepository(supabase);
-      const accCurrency = formData.get("accountCurrency") as CurrencyType;
-      const customRate = formData.get("customRate") ? parseFloat(formData.get("customRate") as string) : null;
-      
-      const totalItemsEur = items.reduce((sum, item) => sum + (item.quantityOrdered * item.costEur), 0);
-      
-      if (totalItemsEur > 0) {
-        // Usar tasa personalizada si existe, de lo contrario la del pedido
-        const rateToUse = customRate || exchangeRate;
-        const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-        
-        await financialRepo.createTransaction({
-          accountId,
-          type: "EXPENSE",
-          amount,
-          currency: accCurrency,
-          referenceType: "PURCHASE_ORDER",
-          referenceId: order.id,
-          description: `Pago de productos - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
-          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
-        });
-      }
-    }
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRate = formData.get("customRate")
+      ? parseFloat(formData.get("customRate") as string)
+      : undefined;
+
+    await useCase.execute({
+      collectionId,
+      supplier,
+      orderDate,
+      exchangeRate,
+      shippingEur,
+      notes,
+      items,
+      registrarPago,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
+    });
+
+    revalidatePath(`/collections/${collectionId}`);
+    return { success: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
-
-  revalidatePath(`/collections/${collectionId}`);
-  return { success: true };
 }
 
 export async function updatePurchaseOrderAction(
   orderId: string,
   collectionId: string,
-  formData: FormData
+  formData: FormData,
 ) {
   const supabase = await createClient();
   const repo = getRepo(supabase);
@@ -92,14 +93,28 @@ export async function updatePurchaseOrderAction(
   const shippingEur = shippingEurStr ? parseFloat(shippingEurStr) : null;
   const notes = (formData.get("notes") as string) || null;
   const itemsJson = formData.get("items") as string;
-  const items = JSON.parse(itemsJson) as { variantId: string; quantityOrdered: number; costEur: number }[];
+  const items = JSON.parse(itemsJson) as {
+    variantId: string;
+    quantityOrdered: number;
+    costEur: number;
+  }[];
 
   if (!items || items.length === 0) {
     return { error: "Debes agregar al menos un producto al pedido." };
   }
 
   try {
-    const order = await repo.updatePurchaseOrder(orderId, {
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const useCase = new UpdatePurchaseOrder(repo, financialRepo);
+
+    const registrarPago = formData.get("registrarPago") === "true";
+    const accountId = formData.get("accountId") as string;
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRateStr = formData.get("customRate") as string | null;
+    const customRate = customRateStr ? parseFloat(customRateStr) : undefined;
+
+    await useCase.execute({
+      orderId,
       collectionId,
       supplier,
       orderDate,
@@ -107,51 +122,23 @@ export async function updatePurchaseOrderAction(
       shippingEur,
       notes,
       items,
+      registrarPago,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
     });
 
-    // REGISTRO FINANCIERO (Si se solicitó)
-    const registrarPago = formData.get("registrarPago") === "true";
-    const accountId = formData.get("accountId") as string;
-    const customRateStr = formData.get("customRate") as string | null;
-
-    if (registrarPago && accountId && accountId !== "none") {
-      const financialRepo = new SupabaseFinancialRepository(supabase);
-      const accCurrency = formData.get("accountCurrency") as CurrencyType;
-      const customRate = customRateStr ? parseFloat(customRateStr) : null;
-      
-      const totalItemsEur = items.reduce((sum, item) => sum + (item.quantityOrdered * item.costEur), 0);
-      
-      if (totalItemsEur > 0) {
-        // Lógica de Reemplazo: Eliminar transacciones previas de este pedido antes de crear la nueva
-        await financialRepo.deleteTransactionByReference("PURCHASE_ORDER", orderId);
-
-        const rateToUse = customRate || exchangeRate;
-        const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-        
-        await financialRepo.createTransaction({
-          accountId,
-          type: "EXPENSE",
-          amount,
-          currency: accCurrency,
-          referenceType: "PURCHASE_ORDER",
-          referenceId: order.id,
-          description: `Pago de productos (Editado) - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
-          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
-        });
-      }
-    }
+    revalidatePath(`/collections/${collectionId}`);
+    return { success: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
-
-  revalidatePath(`/collections/${collectionId}`);
-  return { success: true };
 }
 
 export async function receivePurchaseOrderAction(
   orderId: string,
   collectionId: string,
-  formData: FormData
+  formData: FormData,
 ) {
   const supabase = await createClient();
   const repo = getRepo(supabase);
@@ -161,40 +148,32 @@ export async function receivePurchaseOrderAction(
   const receivedItems = JSON.parse(itemsJson) as { itemId: string; quantityReceived: number }[];
 
   try {
-    await repo.receivePurchaseOrder(orderId, { shippingEur, receivedItems });
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const useCase = new ConfirmPurchaseReceipt(repo, financialRepo);
 
-    // REGISTRO FINANCIERO (ENVÍO)
     const registrarEnvio = formData.get("registrarEnvio") === "true";
     const accountId = formData.get("accountId") as string;
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRate = formData.get("customRate")
+      ? parseFloat(formData.get("customRate") as string)
+      : undefined;
 
-    if (registrarEnvio && accountId && accountId !== "none") {
-      const financialRepo = new SupabaseFinancialRepository(supabase);
-      const accCurrency = formData.get("accountCurrency") as CurrencyType;
-      const customRate = formData.get("customRate") ? parseFloat(formData.get("customRate") as string) : null;
-      
-      if (shippingEur > 0) {
-        const order = await repo.getPurchaseOrderById(orderId);
-        const rateToUse = customRate || order?.exchangeRate || 1;
-        const amount = accCurrency === "EUR" ? shippingEur : shippingEur * rateToUse;
+    await useCase.execute({
+      orderId,
+      collectionId,
+      shippingEur,
+      receivedItems,
+      registrarEnvio,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
+    });
 
-        await financialRepo.createTransaction({
-          accountId,
-          type: "EXPENSE",
-          amount,
-          currency: accCurrency,
-          referenceType: "PURCHASE_ORDER",
-          referenceId: orderId,
-          description: `Pago de envío - Pedido de ${order?.supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
-          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
-        });
-      }
-    }
+    revalidatePath(`/collections/${collectionId}`);
+    return { success: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
-
-  revalidatePath(`/collections/${collectionId}`);
-  return { success: true };
 }
 
 export async function cancelPurchaseOrderAction(orderId: string, collectionId: string) {
@@ -202,17 +181,15 @@ export async function cancelPurchaseOrderAction(orderId: string, collectionId: s
   const repo = getRepo(supabase);
 
   try {
-    await repo.cancelPurchaseOrder(orderId);
-    
-    // REVERSIÓN FINANCIERA (Eliminar transacciones de este pedido)
     const financialRepo = new SupabaseFinancialRepository(supabase);
-    await financialRepo.deleteTransactionByReference("PURCHASE_ORDER", orderId);
+    const useCase = new CancelPurchaseOrder(repo, financialRepo);
+    await useCase.execute(orderId);
+
+    revalidatePath(`/collections/${collectionId}`);
+    return { success: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido" };
   }
-
-  revalidatePath(`/collections/${collectionId}`);
-  return { success: true };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -291,7 +268,8 @@ export async function importCsvAction(payload: CsvImportPayload) {
       if (row.productName.trim().length < 3) {
         validationErrors.push(`Fila ${rowNum}: El nombre "${row.productName}" es demasiado corto.`);
       }
-      if (row.quantity <= 0) validationErrors.push(`Fila ${rowNum}: La cantidad debe ser mayor a 0.`);
+      if (row.quantity <= 0)
+        validationErrors.push(`Fila ${rowNum}: La cantidad debe ser mayor a 0.`);
       if (row.price <= 0) validationErrors.push(`Fila ${rowNum}: El precio debe ser mayor a 0.`);
       if (row.costEur <= 0) validationErrors.push(`Fila ${rowNum}: El costo debe ser mayor a 0.`);
 
@@ -299,7 +277,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
       const variantKey = `${normalize(row.productName)}|${normalize(row.color)}|${normalize(row.size)}`;
       if (internalDuplicates.has(variantKey)) {
         validationErrors.push(
-          `Fila ${rowNum}: Fila duplicada. La variante "${row.productName} (${row.color}) [${row.size}]" ya está en la fila ${internalDuplicates.get(variantKey)}.`
+          `Fila ${rowNum}: Fila duplicada. La variante "${row.productName} (${row.color}) [${row.size}]" ya está en la fila ${internalDuplicates.get(variantKey)}.`,
         );
       } else {
         internalDuplicates.set(variantKey, rowNum);
@@ -307,9 +285,12 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
       // C. Brand Consistency
       const productKey = normalize(row.productName);
-      if (productBrandMap.has(productKey) && productBrandMap.get(productKey) !== (row.brand || "")) {
+      if (
+        productBrandMap.has(productKey) &&
+        productBrandMap.get(productKey) !== (row.brand || "")
+      ) {
         validationErrors.push(
-          `Fila ${rowNum}: Marca inconsistente para el producto "${row.productName}". Se esperaba "${productBrandMap.get(productKey)}".`
+          `Fila ${rowNum}: Marca inconsistente para el producto "${row.productName}". Se esperaba "${productBrandMap.get(productKey)}".`,
         );
       } else {
         productBrandMap.set(productKey, row.brand || "");
@@ -317,7 +298,9 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
       // D. Existence Checks
       if (!categoryMap.has(normalize(row.category))) {
-        validationErrors.push(`Fila ${rowNum}: La categoría "${row.category}" no existe en el sistema.`);
+        validationErrors.push(
+          `Fila ${rowNum}: La categoría "${row.category}" no existe en el sistema.`,
+        );
       }
       if (!colorMap.has(normalize(row.color))) {
         validationErrors.push(`Fila ${rowNum}: El color "${row.color}" no existe en el sistema.`);
@@ -329,7 +312,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
         const ownerName = skuToProductMap.get(normSku);
         if (ownerName && normalize(ownerName) !== productKey) {
           validationErrors.push(
-            `Fila ${rowNum}: El SKU "${row.sku}" ya está en uso por otro producto: "${ownerName}".`
+            `Fila ${rowNum}: El SKU "${row.sku}" ya está en uso por otro producto: "${ownerName}".`,
           );
         }
       }
@@ -356,9 +339,9 @@ export async function importCsvAction(payload: CsvImportPayload) {
       const categoryName = categoryEntry.name;
       const categoryId = categoryEntry.id;
       const catCode = categoryEntry.code || stripAccents(categoryName).slice(0, 3).toUpperCase();
-      
+
       const productCode = generateProductCode();
-      
+
       let productId: string;
       if (existingProductMap.has(productKey)) {
         productId = existingProductMap.get(productKey)!.id;
@@ -388,10 +371,13 @@ export async function importCsvAction(payload: CsvImportPayload) {
 
       // 5. Process variants for this product
       const existingVariants = existingProductMap.get(productKey)?.variants || [];
-      const variantsToCreateMap = new Map<string, {
-        variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">;
-        rows: CsvImportRow[];
-      }>();
+      const variantsToCreateMap = new Map<
+        string,
+        {
+          variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">;
+          rows: CsvImportRow[];
+        }
+      >();
 
       for (const row of productRows) {
         const colorEntry = colorMap.get(normalize(row.color))!; // Guaranteed to exist
@@ -400,9 +386,10 @@ export async function importCsvAction(payload: CsvImportPayload) {
         const variantKey = `${normalize(colorName)}|${normalize(size || "")}`;
 
         // A. Try to find in DB
-        const existing = existingVariants.find(v => 
-          (normalize(v.color || "") === normalize(colorName)) && 
-          ((normalize(v.size || "")) === normalize(size || ""))
+        const existing = existingVariants.find(
+          (v) =>
+            normalize(v.color || "") === normalize(colorName) &&
+            normalize(v.size || "") === normalize(size || ""),
         );
 
         if (existing) {
@@ -417,9 +404,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
             variantsToCreateMap.get(variantKey)!.rows.push(row);
           } else {
             // Use standard SKU formatting identical to manual registration
-            const sku =
-              row.sku.trim() ||
-              formatSKU(catCode, productCode, colorName, size || "");
+            const sku = row.sku.trim() || formatSKU(catCode, productCode, colorName, size || "");
 
             const costPriceBs = row.costEur * exchangeRate;
 
@@ -437,7 +422,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
                 exchangeRate,
                 costPriceBs,
               },
-              rows: [row]
+              rows: [row],
             });
           }
         }
@@ -446,8 +431,10 @@ export async function importCsvAction(payload: CsvImportPayload) {
       // 6. Create all pending variants in one go
       if (variantsToCreateMap.size > 0) {
         const batch = Array.from(variantsToCreateMap.values());
-        const createdVariants = await productRepo.createProductVariants(batch.map(b => b.variant));
-        
+        const createdVariants = await productRepo.createProductVariants(
+          batch.map((b) => b.variant),
+        );
+
         for (let i = 0; i < createdVariants.length; i++) {
           const cv = createdVariants[i];
           const originalRows = batch[i].rows;
@@ -478,12 +465,12 @@ export async function importCsvAction(payload: CsvImportPayload) {
     if (payload.registrarPago && payload.accountId && payload.accountId !== "none") {
       const financialRepo = new SupabaseFinancialRepository(supabase);
       const accCurrency = payload.accountCurrency || "BOB";
-      const totalItemsEur = rows.reduce((sum, r) => sum + (r.quantity * r.costEur), 0);
-      
+      const totalItemsEur = rows.reduce((sum, r) => sum + r.quantity * r.costEur, 0);
+
       if (totalItemsEur > 0) {
         const rateToUse = payload.customRate || exchangeRate;
         const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-        
+
         await financialRepo.createTransaction({
           accountId: payload.accountId,
           type: "EXPENSE",
@@ -492,14 +479,14 @@ export async function importCsvAction(payload: CsvImportPayload) {
           referenceType: "PURCHASE_ORDER",
           referenceId: order.id,
           description: `Pago de productos (CSV) - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
-          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse
+          exchangeRate: accCurrency === "EUR" ? undefined : rateToUse,
         });
       }
     }
 
     revalidatePath(`/collections/${collectionId}`);
-    return { 
-      success: true, 
+    return {
+      success: true,
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Error desconocido al importar." };
