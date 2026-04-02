@@ -652,6 +652,7 @@ export class SupabaseProductRepository implements IProductRepository {
       slug: data.slug,
       description: data.description,
       category: data.category,
+      categoryId: data.category_id,
       brand: data.brand,
       active: data.active,
       createdAt: data.created_at,
