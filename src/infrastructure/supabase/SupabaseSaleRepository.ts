@@ -423,4 +423,20 @@ export class SupabaseSaleRepository implements ISaleRepository {
       throw new Error(`Failed to update sale customer: ${error.message}`);
     }
   }
+
+  async getCustomerBalance(customerId: string): Promise<number> {
+    const supabase = this.supabase;
+    const { data, error } = await supabase
+      .from("sales")
+      .select("total, amount_paid")
+      .eq("customer_id", customerId)
+      .neq("status", "CANCELLED");
+
+    if (error) throw new Error(error.message);
+
+    return (data || []).reduce((sum, sale) => {
+      const debt = Number(sale.total) - Number(sale.amount_paid || 0);
+      return sum + (debt > 0 ? debt : 0);
+    }, 0);
+  }
 }

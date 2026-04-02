@@ -13,6 +13,7 @@ export interface ISaleRepository {
   /** Cancels a sale AND removes its financial transactions atomically via a single DB RPC. */
   cancelSaleFull(saleId: string): Promise<boolean>;
   updateSaleCustomer(saleId: string, customerId: string | null): Promise<void>;
+  getCustomerBalance(customerId: string): Promise<number>;
 
   // Payments
   getPaymentsBySaleId(saleId: string): Promise<Payment[]>;
