@@ -21,7 +21,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
       .insert({
         name: `AnalytCat ${Date.now()}`,
         slug: `acat-${Date.now()}`,
-        code: `A${Date.now().toString().slice(-2)}`,
+        code: `A${Date.now().toString().slice(-4)}`,
       })
       .select()
       .single();
@@ -72,7 +72,10 @@ describe("GetFinancialAnalytics Integration Test", () => {
     await supabase.from("expenses").delete().eq("account_id", ctx.accountId);
     await supabase.from("financial_accounts").delete().eq("id", ctx.accountId);
     await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);
-    await supabase.from("sales").delete().or(`tags.cs.{"analyt-test"}`);
+
+    // Cleanup sales with specific test tag
+    await supabase.from("sales").delete().contains("tags", ["analyt-test"]);
+
     await supabase.from("product_variants").delete().eq("id", ctx.variantId);
     await supabase.from("products").delete().eq("id", ctx.productId);
     await supabase.from("categories").delete().eq("id", ctx.categoryId);
@@ -80,7 +83,9 @@ describe("GetFinancialAnalytics Integration Test", () => {
 
   it("debería calcular correctamente la rentabilidad neta consolidando ventas y gastos", async () => {
     const ctx = await setupTestData();
-    const testDate = "2099-01-01";
+    // Usamos una fecha aleatoria en el futuro para evitar colisiones si el cleanup falla
+    const day = Math.floor(Math.random() * 28) + 1;
+    const testDate = `2099-12-${day.toString().padStart(2, "0")}`;
 
     try {
       // Venta 1: 2 unidades (Price 50, Total 100, Cost 40)

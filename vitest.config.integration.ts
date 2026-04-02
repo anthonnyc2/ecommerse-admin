@@ -25,6 +25,12 @@ export default defineConfig(({ mode }) => {
       env: {
         NODE_ENV: "test",
       },
+      coverage: {
+        provider: "v8",
+        reporter: ["text", "json", "html"],
+        include: ["src/core/**", "src/infrastructure/**"],
+        exclude: ["src/test/**", "**/*.test.ts", "src/infrastructure/supabase/types.ts"],
+      },
     },
   };
 });
