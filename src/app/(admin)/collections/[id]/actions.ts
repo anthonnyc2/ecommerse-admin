@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
-import {
-  ImportPurchaseOrderCsv,
+import { ImportPurchaseOrderCsv } from "@/core/use-cases/ImportPurchaseOrderCsv";
+import type {
   CsvImportRow,
   ImportPurchaseOrderCsvInput,
 } from "@/core/use-cases/ImportPurchaseOrderCsv";
