@@ -6,7 +6,13 @@ import { formatCurrency } from "@/lib/utils/currency";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { seedInitialAccountsAction, deleteAccountAction } from "./actions";
-import { PlusIcon, TrashIcon, BuildingLibraryIcon, BanknotesIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
+import {
+  PlusIcon,
+  TrashIcon,
+  BuildingLibraryIcon,
+  BanknotesIcon,
+  DevicePhoneMobileIcon,
+} from "@heroicons/react/24/outline";
 import NewTransactionModal from "./components/NewTransactionModal";
 import AccountModal from "./components/AccountModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -25,7 +31,11 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
   const handleDeleteAccount = async (id: string, name: string) => {
-    if (!confirm(`¿Estás seguro de eliminar la cuenta "${name}"? Esta acción solo se permitirá si NO tiene transacciones asociadas.`)) {
+    if (
+      !confirm(
+        `¿Estás seguro de eliminar la cuenta "${name}"? Esta acción solo se permitirá si NO tiene transacciones asociadas.`,
+      )
+    ) {
       return;
     }
 
@@ -164,24 +174,26 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {accounts.map((acc) => {
-              const Icon = 
-                acc.type === "BANK" ? BuildingLibraryIcon :
-                acc.type === "CASH" ? BanknotesIcon :
-                DevicePhoneMobileIcon;
+              const Icon =
+                acc.type === "BANK"
+                  ? BuildingLibraryIcon
+                  : acc.type === "CASH"
+                    ? BanknotesIcon
+                    : DevicePhoneMobileIcon;
 
               return (
                 <div key={acc.id} className="relative group">
                   <Link
                     href={`/finances/${acc.id}`}
                     className="bg-card p-5 rounded-2xl border border-card-border shadow-sm hover:-translate-y-1 hover:shadow-md transition-all cursor-pointer block overflow-hidden"
-                    style={{ 
+                    style={{
                       borderColor: acc.color ? `${acc.color}40` : undefined,
-                      borderLeftWidth: acc.color ? '4px' : '1px',
-                      borderLeftColor: acc.color
+                      borderLeftWidth: acc.color ? "4px" : "1px",
+                      borderLeftColor: acc.color,
                     }}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <div 
+                      <div
                         className="w-10 h-10 rounded-xl flex items-center justify-center bg-neutral-100 dark:bg-neutral-800"
                         style={{ color: acc.color }}
                       >
@@ -196,7 +208,7 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="text-2xl font-black tracking-tight mt-4">
                       {acc.currency === "BOB"
                         ? formatCurrency(acc.balance)
@@ -226,8 +238,14 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
 
       {/* SECCIÓN 2: El Historial (Ledger) */}
       <div className="bg-card rounded-2xl border border-card-border/50 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-card-border">
+        <div className="p-5 border-b border-card-border flex items-center justify-between">
           <h2 className="font-bold text-lg">Libro Mayor (Últimos Movimientos)</h2>
+          <Link
+            href="/finances/ledger"
+            className="text-xs font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-80 transition-opacity"
+          >
+            Ver Historial Completo →
+          </Link>
         </div>
 
         {ledger.length === 0 ? (
@@ -339,10 +357,7 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
         accounts={accounts}
       />
 
-      <AccountModal 
-        isOpen={isAccountModalOpen}
-        onClose={() => setIsAccountModalOpen(false)}
-      />
+      <AccountModal isOpen={isAccountModalOpen} onClose={() => setIsAccountModalOpen(false)} />
     </div>
   );
 }

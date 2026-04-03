@@ -3,7 +3,22 @@ import {
   FinancialTransaction,
   CreateTransactionInput,
   ReferenceType,
+  TransactionType,
 } from "../entities/Transaction";
+
+export interface TransactionFilterParams {
+  accountId?: string;
+  type?: TransactionType;
+  startDate?: string;
+  endDate?: string;
+  page: number;
+  limit: number;
+}
+
+export interface PaginatedTransactions {
+  data: FinancialTransaction[];
+  total: number;
+}
 
 export interface AccountBalance {
   accountId: string;
@@ -26,6 +41,7 @@ export interface IFinancialRepository {
 
   /** TRANSACTIONS */
   getTransactions(accountId?: string, limit?: number): Promise<FinancialTransaction[]>;
+  getPaginatedTransactions(params: TransactionFilterParams): Promise<PaginatedTransactions>;
   getTransactionById(id: string): Promise<FinancialTransaction | null>;
   getTransactionByReference(
     referenceType: ReferenceType,

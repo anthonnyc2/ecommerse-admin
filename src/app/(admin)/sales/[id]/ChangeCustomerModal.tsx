@@ -31,11 +31,14 @@ export default function ChangeCustomerModal({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  const hasChanged = selectedCustomerId !== (currentCustomerId || "");
+
   const handleSave = () => {
+    if (!hasChanged) return;
     setError(null);
     startTransition(async () => {
       const result = await updateSaleCustomerAction(saleId, selectedCustomerId || null);
-      
+
       if (result.error) {
         setError(result.error);
       } else {
@@ -100,7 +103,7 @@ export default function ChangeCustomerModal({
                     <label className="block text-[10px] font-black uppercase text-muted mb-4 tracking-widest ml-1">
                       Seleccionar Cliente
                     </label>
-                    <CustomerSearch 
+                    <CustomerSearch
                       customers={customers}
                       selectedId={selectedCustomerId}
                       onSelect={setSelectedCustomerId}
@@ -109,7 +112,8 @@ export default function ChangeCustomerModal({
 
                   <div className="bg-neutral-50 dark:bg-neutral-900/50 p-4 rounded-xl border border-dashed border-card-border">
                     <p className="text-[10px] text-muted leading-relaxed italic text-center">
-                      * El cambio de cliente se reflejará inmediatamente en el recibo y en el historial de compras de ambos clientes.
+                      * El cambio de cliente se reflejará inmediatamente en el recibo y en el
+                      historial de compras de ambos clientes.
                     </p>
                   </div>
 
@@ -123,11 +127,11 @@ export default function ChangeCustomerModal({
                     </button>
                     <button
                       type="button"
-                      disabled={isPending}
+                      disabled={isPending || !hasChanged}
                       onClick={handleSave}
                       className="rounded-xl bg-foreground text-background px-8 py-3 text-[10px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-95 flex items-center gap-2"
                     >
-                        {isPending ? (
+                      {isPending ? (
                         <>
                           <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
                           <span>Guardando...</span>

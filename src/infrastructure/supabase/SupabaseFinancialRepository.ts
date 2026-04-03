@@ -2,6 +2,8 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import {
   IFinancialRepository,
   AccountBalance,
+  TransactionFilterParams,
+  PaginatedTransactions,
 } from "@/core/domain/repositories/IFinancialRepository";
 import {
   Account,
@@ -145,6 +147,44 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     if (error) throw new Error(error.message);
 
     return data.map(this.mapToTransaction);
+  }
+
+  async getPaginatedTransactions(params: TransactionFilterParams): Promise<PaginatedTransactions> {
+    const { accountId, type, startDate, endDate, page, limit } = params;
+    const from = (page - 1) * limit;
+    const to = page * limit - 1;
+
+    let query = this.supabase
+      .from("financial_transactions")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (accountId && accountId !== "all") {
+      query = query.eq("account_id", accountId);
+    }
+
+    if (type) {
+      query = query.eq("type", type);
+    }
+
+    if (startDate) {
+      query = query.gte("created_at", startDate);
+    }
+
+    if (endDate) {
+      // Append time to include the entire end day
+      query = query.lte("created_at", `${endDate}T23:59:59.999Z`);
+    }
+
+    const { data, error, count } = await query;
+
+    if (error) throw new Error(error.message);
+
+    return {
+      data: (data || []).map(this.mapToTransaction),
+      total: count || 0,
+    };
   }
 
   async createTransaction(input: CreateTransactionInput): Promise<FinancialTransaction> {

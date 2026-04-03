@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetAccounts } from "@/core/use-cases/financial/GetAccounts";
 import { RegisterInternalTransfer } from "@/core/use-cases/financial/RegisterInternalTransfer";
-import { ReferenceType } from "@/core/domain/entities/Transaction";
+import { ReferenceType, TransactionType } from "@/core/domain/entities/Transaction";
 
 export async function seedInitialAccountsAction() {
   const supabase = await createClient();
@@ -80,7 +80,20 @@ export async function getAccountByIdAction(accountId: string) {
 export async function getLedgerTransactionsAction(accountId?: string) {
   const supabase = await createClient();
   const repo = new SupabaseFinancialRepository(supabase);
-  return await repo.getTransactions(accountId, 100);
+  return await repo.getTransactions(accountId, 10);
+}
+
+export async function getPaginatedTransactionsAction(params: {
+  accountId?: string;
+  type?: TransactionType;
+  startDate?: string;
+  endDate?: string;
+  page: number;
+  limit: number;
+}) {
+  const supabase = await createClient();
+  const repo = new SupabaseFinancialRepository(supabase);
+  return await repo.getPaginatedTransactions(params);
 }
 
 export async function createManualTransactionAction(formData: FormData) {
