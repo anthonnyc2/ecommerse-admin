@@ -10,12 +10,20 @@ import { ProductWithDetails, Color } from "@/core/domain/entities/Product";
 interface AddVariantFormProps {
   productId: string;
   product: ProductWithDetails;
+  action?: (
+    prevState: { success?: boolean; error?: string } | null | undefined,
+    formData: FormData,
+  ) => Promise<{ success?: boolean; error?: string } | null | undefined>;
 }
 
-export default function AddVariantForm({ productId, product }: AddVariantFormProps) {
+export default function AddVariantForm({
+  productId,
+  product,
+  action = addVariantAction,
+}: AddVariantFormProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [state, formAction, pending] = useActionState(
-    addVariantAction,
+    action,
     null as { success?: boolean; error?: string } | null,
   );
   const [sku, setSku] = useState("");
@@ -113,6 +121,7 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
   return (
     <form
       action={formAction}
+      role="form"
       className="rounded-2xl border border-card-border p-6 space-y-6 bg-card shadow-xl animate-in zoom-in-95 duration-200"
     >
       <div className="flex items-center justify-between border-b border-card-border/50 pb-4 mb-2">
@@ -142,10 +151,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {/* SKU */}
         <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+          <label
+            htmlFor="variant-sku"
+            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+          >
             SKU *
           </label>
           <input
+            id="variant-sku"
             type="text"
             name="sku"
             placeholder="Ej. CAM-01-M"
@@ -158,10 +171,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
         {/* Price */}
         <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+          <label
+            htmlFor="variant-price"
+            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+          >
             Precio *
           </label>
           <input
+            id="variant-price"
             type="number"
             name="price"
             min="0.01"
@@ -174,10 +191,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
         {/* Compare At Price */}
         <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+          <label
+            htmlFor="variant-compare-price"
+            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+          >
             Original
           </label>
           <input
+            id="variant-compare-price"
             type="number"
             name="compareAtPrice"
             min="0.01"
@@ -189,18 +210,29 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
         {/* Size */}
         <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+          <label
+            htmlFor="variant-size"
+            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+          >
             Talla
           </label>
-          <SizeSelect name="size" value={size} onChange={updateSize} required />
+          <SizeSelect id="variant-size" name="size" value={size} onChange={updateSize} required />
         </div>
 
         {/* Color */}
         <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+          <label
+            htmlFor="variant-color"
+            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+          >
             Color
           </label>
-          <ColorSelect value={colorId || color} onSelect={updateColor} required />
+          <ColorSelect
+            id="variant-color"
+            value={colorId || color}
+            onSelect={updateColor}
+            required
+          />
           <input type="hidden" name="color" value={color} />
           <input type="hidden" name="colorId" value={colorId} />
         </div>
@@ -231,10 +263,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
+            <label
+              htmlFor="variant-cost-eur"
+              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
+            >
               Items (€)
             </label>
             <input
+              id="variant-cost-eur"
               type="number"
               name="costEur"
               step="0.01"
@@ -245,10 +281,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
             />
           </div>
           <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
+            <label
+              htmlFor="variant-ship-eur"
+              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
+            >
               Envío (€)
             </label>
             <input
+              id="variant-ship-eur"
               type="number"
               name="shippingEur"
               step="0.01"
@@ -259,10 +299,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
             />
           </div>
           <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
+            <label
+              htmlFor="variant-rate-eur"
+              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
+            >
               Cambio (Bs/€)
             </label>
             <input
+              id="variant-rate-eur"
               type="number"
               name="exchangeRate"
               step="0.01"
@@ -273,10 +317,14 @@ export default function AddVariantForm({ productId, product }: AddVariantFormPro
             />
           </div>
           <div>
-            <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1">
+            <label
+              htmlFor="variant-total-bs"
+              className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1"
+            >
               Costo (Bs)
             </label>
             <input
+              id="variant-total-bs"
               type="number"
               name="costPriceBs"
               value={costs.totalBs.toFixed(2)}

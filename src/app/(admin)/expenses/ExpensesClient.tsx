@@ -112,6 +112,7 @@ export default function ExpensesClient({
           <Link
             href="/expenses/stats"
             className="inline-flex items-center justify-center rounded-xl border border-card-border bg-card px-4 py-2.5 text-sm font-black uppercase tracking-widest text-muted hover:text-foreground hover:bg-neutral-50 transition-all active:scale-95"
+            aria-label="Ver estadísticas"
           >
             <ChartBarIcon className="-ml-1 mr-2 h-5 w-5" />
             Estadísticas
@@ -123,6 +124,7 @@ export default function ExpensesClient({
         <button
           onClick={handleAddNew}
           className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+          aria-label="Nuevo Gasto"
         >
           <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
           Nuevo Gasto
@@ -186,12 +188,14 @@ export default function ExpensesClient({
                       <button
                         onClick={() => handleEdit(expense)}
                         className="text-muted hover:text-foreground p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                        aria-label={`Editar ${expense.description}`}
                       >
                         <PencilSquareIcon className="h-5 w-5" />
                       </button>
                       <button
                         onClick={() => handleDelete(expense.id)}
                         className="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                        aria-label={`Eliminar ${expense.description}`}
                       >
                         <TrashIcon className="h-5 w-5" />
                       </button>
@@ -251,6 +255,7 @@ export default function ExpensesClient({
                       value={selectedAccountId}
                       onChange={(e) => setSelectedAccountId(e.target.value)}
                       required
+                      aria-label="Cuenta de Origen"
                       className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3.5 px-4 text-foreground font-black focus:ring-2 focus:ring-foreground transition-all appearance-none cursor-pointer"
                     >
                       <option value="">Selecciona una cuenta...</option>
@@ -359,6 +364,7 @@ export default function ExpensesClient({
                 <button
                   type="submit"
                   disabled={isPending}
+                  aria-label="Guardar Gasto"
                   className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
                 >
                   {isPending ? "Guardando..." : "Guardar Cambios"}

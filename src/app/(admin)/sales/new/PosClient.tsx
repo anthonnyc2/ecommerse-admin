@@ -27,11 +27,17 @@ interface CartItem {
   imageUrl: string | null;
 }
 
-export default function PosClient({ customers, availableVariants }: PosClientProps) {
-  const [state, formAction, pending] = useActionState(
-    processSaleAction,
-    null as { error?: string } | null,
-  );
+export default function PosClient({
+  customers,
+  availableVariants,
+  action = processSaleAction,
+}: PosClientProps & {
+  action?: (
+    prevState: { error?: string } | null | undefined,
+    formData: FormData,
+  ) => Promise<{ error?: string } | null | undefined>;
+}) {
+  const [state, formAction, pending] = useActionState(action, null as { error?: string } | null);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
@@ -158,7 +164,11 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
         <div className="md:col-span-8 bg-card shadow-sm sm:rounded-lg border border-card-border flex flex-col h-[calc(100vh-200px)] min-h-[500px]">
           {/* Add Product Section */}
           <div className="p-4 border-b border-card-border bg-neutral-50 dark:bg-neutral-900/50">
-            <ProductSearch variants={availableVariants} onSelect={handleAddToCart} />
+            <ProductSearch
+              id="pos-product-search"
+              variants={availableVariants}
+              onSelect={handleAddToCart}
+            />
           </div>
 
           {/* Cart Items */}
@@ -282,7 +292,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
 
           <h2 className="text-lg font-bold text-foreground mb-6">Resumen de Venta</h2>
 
-          <form action={formAction} className="flex flex-col flex-1">
+          <form action={formAction} className="flex flex-col flex-1" aria-label="pos-form">
             {/* Hidden field to pass cart data to server action */}
             <input type="hidden" name="items" value={JSON.stringify(cartForSubmit)} />
 
@@ -312,6 +322,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                   <div className="flex gap-2">
                     <div className="flex-1">
                       <CustomerSearch
+                        id="pos-customer-search"
                         customers={localCustomers}
                         selectedId={selectedCustomerId}
                         onSelect={setSelectedCustomerId}
@@ -385,7 +396,9 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
               <div className="border-t border-card-border/50 pt-4 space-y-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted font-medium">Subtotal</span>
-                  <span className="font-bold text-foreground">{formatCurrency(subtotal)}</span>
+                  <span className="font-bold text-foreground" aria-label="subtotal-value">
+                    {formatCurrency(subtotal)}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between text-sm">
@@ -408,6 +421,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                           : "text-foreground focus:ring-foreground"
                       }`}
                       placeholder="0.00"
+                      aria-label="discount-input"
                     />
                     {discount > subtotal && (
                       <span className="text-xs text-red-500">Excede el subtotal</span>
@@ -437,7 +451,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                   <span className="text-base font-black text-foreground uppercase tracking-tight">
                     Total
                   </span>
-                  <span className="text-2xl font-black text-foreground">
+                  <span className="text-2xl font-black text-foreground" aria-label="total-value">
                     {formatCurrency(total)}
                   </span>
                 </div>
@@ -502,6 +516,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                             }
                             className="w-full rounded-lg border-card-border bg-card py-1.5 pl-8 pr-3 text-right text-sm font-black text-foreground focus:ring-2 focus:ring-foreground"
                             placeholder="0.00"
+                            aria-label={`amount-${p.method}`}
                           />
                         </div>
                         <button
@@ -559,6 +574,7 @@ export default function PosClient({ customers, availableVariants }: PosClientPro
                     type="button"
                     disabled={totalPaid >= total}
                     onClick={() => setIsCreditManual(!isCreditManual)}
+                    aria-label="credit-toggle"
                     className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-foreground focus:ring-offset-2 ${
                       isCredit
                         ? "bg-green-600 dark:bg-green-500"

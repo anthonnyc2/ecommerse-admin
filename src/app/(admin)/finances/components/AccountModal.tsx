@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { XMarkIcon, BanknotesIcon, BuildingLibraryIcon, DevicePhoneMobileIcon } from "@heroicons/react/24/outline";
+import {
+  XMarkIcon,
+  BanknotesIcon,
+  BuildingLibraryIcon,
+  DevicePhoneMobileIcon,
+} from "@heroicons/react/24/outline";
 import { createAccountAction } from "../actions";
 
 type AccountModalProps = {
@@ -61,7 +66,9 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
       <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50">
-          <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">Nueva Cuenta</h3>
+          <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
+            Nueva Cuenta
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -74,11 +81,15 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
         <form onSubmit={handleCreate} className="p-6 space-y-5">
           {/* Nombre */}
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+            <label
+              htmlFor="name"
+              className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
+            >
               Nombre de la Cuenta *
             </label>
             <input
               type="text"
+              id="name"
               name="name"
               required
               className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-semibold focus:ring-2 focus:ring-foreground transition-all"
@@ -107,9 +118,18 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
                           : "bg-neutral-50 dark:bg-neutral-900 border-card-border text-muted hover:border-foreground/50 hover:text-foreground"
                       }`}
                     >
-                      <input type="radio" name="type" value={t.id} checked={isSelected} className="hidden" readOnly />
+                      <input
+                        type="radio"
+                        name="type"
+                        value={t.id}
+                        checked={isSelected}
+                        className="hidden"
+                        readOnly
+                      />
                       <Icon className="w-5 h-5 mb-1" />
-                      <span className="text-[9px] font-black uppercase tracking-tighter">{t.label}</span>
+                      <span className="text-[9px] font-black uppercase tracking-tighter">
+                        {t.label}
+                      </span>
                     </button>
                   );
                 })}
@@ -120,26 +140,36 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
           <div className="grid grid-cols-2 gap-4">
             {/* Moneda */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+              <label
+                htmlFor="currency"
+                className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
+              >
                 Moneda
               </label>
               <select
                 name="currency"
+                id="currency"
                 required
                 className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all text-sm appearance-none cursor-pointer"
               >
                 {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
               </select>
             </div>
             {/* Saldo Inicial */}
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+              <label
+                htmlFor="initialBalance"
+                className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
+              >
                 Saldo Inicial
               </label>
               <input
                 type="number"
+                id="initialBalance"
                 step="0.01"
                 name="initialBalance"
                 min="0"
@@ -162,9 +192,7 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
                   type="button"
                   onClick={() => setSelectedColor(c.hex)}
                   className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 ${
-                    selectedColor === c.hex
-                      ? "border-foreground p-0.5"
-                      : "border-transparent"
+                    selectedColor === c.hex ? "border-foreground p-0.5" : "border-transparent"
                   }`}
                   title={c.label}
                 >

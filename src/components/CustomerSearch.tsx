@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from "@headlessui/react";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
+  Transition,
+} from "@headlessui/react";
 import { CheckIcon, UserIcon } from "@heroicons/react/20/solid";
 
 interface Customer {
@@ -14,9 +20,15 @@ interface CustomerSearchProps {
   customers: Customer[];
   selectedId: string;
   onSelect: (id: string) => void;
+  id?: string;
 }
 
-export default function CustomerSearch({ customers, selectedId, onSelect }: CustomerSearchProps) {
+export default function CustomerSearch({
+  customers,
+  selectedId,
+  onSelect,
+  id,
+}: CustomerSearchProps) {
   const [query, setQuery] = useState("");
 
   const filteredCustomers =
@@ -27,12 +39,12 @@ export default function CustomerSearch({ customers, selectedId, onSelect }: Cust
           return searchStr.includes(query.toLowerCase());
         });
 
-  const selectedCustomer = customers.find(c => c.id === selectedId) || null;
+  const selectedCustomer = customers.find((c) => c.id === selectedId) || null;
 
   return (
     <div className="w-full">
-      <Combobox 
-        value={selectedCustomer} 
+      <Combobox
+        value={selectedCustomer}
         onChange={(customer: Customer | null) => {
           onSelect(customer?.id || "");
         }}
@@ -43,6 +55,7 @@ export default function CustomerSearch({ customers, selectedId, onSelect }: Cust
               <UserIcon className="h-4 w-4 text-muted" aria-hidden="true" />
             </div>
             <ComboboxInput
+              id={id}
               className="w-full border-none py-2.5 pl-10 pr-10 text-sm leading-5 text-foreground bg-card focus:ring-0 placeholder:text-muted/50 font-medium"
               displayValue={(c: Customer) => c?.name || "Consumidor Final (Anónimo)"}
               onChange={(event) => setQuery(event.target.value)}
@@ -71,49 +84,49 @@ export default function CustomerSearch({ customers, selectedId, onSelect }: Cust
                       Consumidor Final (Anónimo)
                     </span>
                     {selected ? (
-                      <span
-                        className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground"
-                      >
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground">
                         <CheckIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
                     ) : null}
                   </>
                 )}
               </ComboboxOption>
-              
-                {filteredCustomers.map((customer) => (
-                  <ComboboxOption
-                    key={customer.id}
-                    className={({ focus }) =>
-                      `relative cursor-default select-none py-3 pl-10 pr-4 transition-colors ${
-                        focus ? "bg-neutral-100 dark:bg-neutral-900 text-foreground" : "text-foreground"
-                      }`
-                    }
-                    value={customer}
-                  >
-                    {({ selected }) => (
-                      <>
-                        <div className="flex justify-between items-center">
-                          <span className={`block truncate ${selected ? "font-bold" : "font-medium"}`}>
-                            {customer.name}
+
+              {filteredCustomers.map((customer) => (
+                <ComboboxOption
+                  key={customer.id}
+                  className={({ focus }) =>
+                    `relative cursor-default select-none py-3 pl-10 pr-4 transition-colors ${
+                      focus
+                        ? "bg-neutral-100 dark:bg-neutral-900 text-foreground"
+                        : "text-foreground"
+                    }`
+                  }
+                  value={customer}
+                >
+                  {({ selected }) => (
+                    <>
+                      <div className="flex justify-between items-center">
+                        <span
+                          className={`block truncate ${selected ? "font-bold" : "font-medium"}`}
+                        >
+                          {customer.name}
+                        </span>
+                        {customer.phone && (
+                          <span className="text-[10px] font-black uppercase text-muted tracking-widest">
+                            {customer.phone}
                           </span>
-                          {customer.phone && (
-                            <span className="text-[10px] font-black uppercase text-muted tracking-widest">
-                              {customer.phone}
-                            </span>
-                          )}
-                        </div>
-                        {selected ? (
-                          <span
-                            className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground"
-                          >
-                            <CheckIcon className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                        ) : null}
-                      </>
-                    )}
-                  </ComboboxOption>
-                ))}
+                        )}
+                      </div>
+                      {selected ? (
+                        <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground">
+                          <CheckIcon className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                </ComboboxOption>
+              ))}
             </ComboboxOptions>
           </Transition>
         </div>
