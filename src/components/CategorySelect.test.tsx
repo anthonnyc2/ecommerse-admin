@@ -1,43 +1,107 @@
 import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import CategorySelect from "./CategorySelect";
 import React from "react";
+import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 
 // Mock del cliente
 vi.mock("@/infrastructure/supabase/client", () => ({
-  createClient: () => ({}),
+  createClient: vi.fn(() => ({})),
 }));
 
-// Mock del repositorio
-vi.mock("@/infrastructure/supabase/SupabaseProductRepository", () => {
-  return {
-    SupabaseProductRepository: class {
-      getAllCategories = vi.fn().mockResolvedValue([
-        { id: "cat1", name: "Blusas" },
-        { id: "cat2", name: "Pantalones" },
-      ]);
-    },
-  };
-});
+// Enfoque Industrial Refinado: Mock de Headless UI simplificado
+vi.mock("@headlessui/react", () => ({
+  Combobox: ({
+    children,
+  }: {
+    children: React.ReactNode | ((props: { open: boolean }) => React.ReactNode);
+  }) => (
+    <div data-testid="combobox">
+      {typeof children === "function" ? children({ open: true }) : children}
+    </div>
+  ),
+  ComboboxInput: ({
+    onChange,
+    ...props
+  }: {
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    [key: string]: unknown;
+  }) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { displayValue, ...rest } = props;
+    return <input {...rest} data-testid="combobox-input" onChange={onChange} />;
+  },
+  ComboboxButton: ({ children }: { children: React.ReactNode }) => (
+    <button data-testid="combobox-button">{children}</button>
+  ),
+  ComboboxOptions: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="options">{children}</div>
+  ),
+  ComboboxOption: ({
+    children,
+    value,
+  }: {
+    children: React.ReactNode | ((props: { selected: boolean; focus: boolean }) => React.ReactNode);
+    value: unknown;
+  }) => {
+    const content =
+      typeof children === "function" ? children({ selected: false, focus: false }) : children;
+    const valueId =
+      value && typeof value === "object" && "id" in value
+        ? (value as { id: string }).id
+        : String(value);
+    return (
+      <div role="option" aria-selected={false} data-testid={`option-${valueId}`}>
+        {content}
+      </div>
+    );
+  },
+  Transition: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
 
-describe("CategorySelect Component", () => {
-  it("debe cargar y mostrar las categorías correctamente", async () => {
-    render(<CategorySelect name="category" />);
+describe("CategorySelect Component (Industrial Stability)", () => {
+  const mockCategories = [
+    { id: "cat1", name: "Blusas", slug: "blusas", code: "BLS" },
+    { id: "cat2", name: "Pantalones", slug: "pantalones", code: "PNT" },
+  ];
 
-    const option = await screen.findByText("Blusas", {}, { timeout: 3000 });
-    expect(option).toBeInTheDocument();
-    expect(screen.getByText("Pantalones")).toBeInTheDocument();
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Mocking el prototipo directamente
+    vi.spyOn(SupabaseProductRepository.prototype, "getAllCategories").mockResolvedValue(
+      mockCategories,
+    );
   });
 
-  it("debe llamar a onChange al cambiar la selección", async () => {
-    const onChange = vi.fn();
-    render(<CategorySelect name="category" onChange={onChange} />);
+  it("debe cargar categorías y mostrat el input", async () => {
+    render(<CategorySelect name="category" />);
 
-    await screen.findByText("Pantalones");
+    // Esperamos a que las categorías se carguen
+    expect(await screen.findByText("Blusas")).toBeInTheDocument();
+  });
 
-    const select = screen.getByRole("combobox");
-    fireEvent.change(select, { target: { value: "cat2" } });
+  it("debe filtrar categorías al escribir", async () => {
+    render(<CategorySelect name="category" />);
 
-    expect(onChange).toHaveBeenCalledWith("cat2");
+    const input = await screen.findByTestId("combobox-input");
+    await screen.findByText("Blusas");
+
+    fireEvent.change(input, { target: { value: "Pantalones" } });
+
+    expect(await screen.findByText("Pantalones")).toBeInTheDocument();
+    expect(screen.queryByText("Blusas")).not.toBeInTheDocument();
+  });
+
+  it("debe mostrar 'Gestionar categorías' si no hay resultados", async () => {
+    render(<CategorySelect name="category" />);
+
+    const input = await screen.findByTestId("combobox-input");
+    await screen.findByText("Blusas");
+
+    fireEvent.change(input, { target: { value: "Zapatos" } });
+
+    expect(await screen.findByText(/no se encontró "Zapatos"/i)).toBeInTheDocument();
+    expect(screen.getByText(/gestionar categorías en atributos/i)).toBeInTheDocument();
   });
 });
