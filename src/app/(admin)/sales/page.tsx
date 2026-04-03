@@ -4,6 +4,8 @@ import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRe
 import Link from "next/link";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Pagination } from "@/components/Pagination";
+import { SaleWithDetails } from "@/core/domain/entities/Sale";
 
 export const dynamic = "force-dynamic";
 
@@ -17,33 +19,43 @@ const STATUS_FILTERS = [
   { label: "Canceladas", value: "CANCELLED" },
 ];
 
+const ITEMS_PER_PAGE = 15;
+
 export default async function SalesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
   const resolvedSearch = await searchParams;
   const statusFilter = resolvedSearch.status || "";
+  const currentPage = Number(resolvedSearch.page) || 1;
 
   const supabase = await createClient();
   const repository = new SupabaseSaleRepository(supabase);
-  const allSales = await repository.getAllSales().catch(() => []);
 
-  // Apply status filter client-side to avoid adding a parameter to the repository
-  const sales = statusFilter
-    ? allSales.filter((s) => s.status === statusFilter)
-    : allSales;
+  const [paginatedResult, counts] = await Promise.all([
+    repository.getPaginatedSales({
+      page: currentPage,
+      limit: ITEMS_PER_PAGE,
+      status: statusFilter || null,
+    }),
+    repository.getSalesCounts(),
+  ]).catch(() => [
+    { sales: [], total: 0 },
+    { total: 0, completed: 0, cancelled: 0 },
+  ]);
+
+  const { sales, total } = paginatedResult as { sales: SaleWithDetails[]; total: number };
+  const salesCounts = counts as { total: number; completed: number; cancelled: number };
+  const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
 
   return (
     <div className="space-y-6">
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Historial de Ventas
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Historial de Ventas</h1>
           <p className="mt-2 text-sm text-muted">
-            Registra nuevas ventas físicas y visualiza el historial de
-            transacciones.
+            Registra nuevas ventas físicas y visualiza el historial de transacciones.
           </p>
         </div>
         <div className="mt-6 sm:mt-0 flex items-center gap-4">
@@ -61,12 +73,15 @@ export default async function SalesPage({
         <nav className="-mb-px flex gap-8" aria-label="Filtros de estado">
           {STATUS_FILTERS.map((filter) => {
             const isActive = statusFilter === filter.value;
-            const href = filter.value
-              ? `/sales?status=${filter.value}`
-              : "/sales";
-            const count = filter.value
-              ? allSales.filter((s) => s.status === filter.value).length
-              : allSales.length;
+            const href = filter.value ? `/sales?status=${filter.value}` : "/sales";
+
+            const count =
+              filter.value === "COMPLETED"
+                ? salesCounts.completed
+                : filter.value === "CANCELLED"
+                  ? salesCounts.cancelled
+                  : salesCounts.total;
+
             return (
               <Link
                 key={filter.value || "all"}
@@ -100,10 +115,7 @@ export default async function SalesPage({
               <table className="min-w-full divide-y divide-card-border/50">
                 <thead className="bg-neutral-50 dark:bg-neutral-900/50">
                   <tr className="text-[10px] font-black uppercase tracking-widest text-muted">
-                    <th
-                      scope="col"
-                      className="py-4 pl-4 pr-3 text-left sm:pl-8"
-                    >
+                    <th scope="col" className="py-4 pl-4 pr-3 text-left sm:pl-8">
                       ID Venta
                     </th>
                     <th scope="col" className="px-3 py-4 text-left">
@@ -146,9 +158,7 @@ export default async function SalesPage({
                       <td className="whitespace-nowrap px-3 py-5 text-sm text-foreground">
                         {sale.customer?.name ? (
                           <div className="flex flex-col">
-                            <span className="font-bold capitalize">
-                              {sale.customer.name}
-                            </span>
+                            <span className="font-bold capitalize">{sale.customer.name}</span>
                             {sale.customer.email && (
                               <span className="text-[10px] text-muted tracking-tight lowercase">
                                 {sale.customer.email}
@@ -163,7 +173,7 @@ export default async function SalesPage({
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-xs text-muted font-bold uppercase tracking-tighter">
                         {sale.items.reduce(
-                          (acc, item) => acc + item.quantity,
+                          (acc: number, item: { quantity: number }) => acc + item.quantity,
                           0,
                         )}{" "}
                         items
@@ -189,8 +199,7 @@ export default async function SalesPage({
 
                           {sale.paymentStatus !== "PAID" && (
                             <span className="text-[10px] font-bold text-red-600 px-1">
-                              Faltan:{" "}
-                              {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}
+                              Faltan: {formatCurrency(Number(sale.total) - Number(sale.amountPaid))}
                             </span>
                           )}
                         </div>
@@ -219,16 +228,18 @@ export default async function SalesPage({
 
                   {sales.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={7}
-                        className="py-8 text-center text-sm text-neutral-500"
-                      >
+                      <td colSpan={7} className="py-8 text-center text-sm text-neutral-500">
                         No hay ventas con ese estado.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+
+              {/* Pagination component */}
+              <div className="bg-neutral-50/50 dark:bg-neutral-900/30 border-t border-card-border/50 px-4 py-3 sm:px-8">
+                <Pagination totalPages={totalPages} currentPage={currentPage} />
+              </div>
             </div>
           </div>
         </div>

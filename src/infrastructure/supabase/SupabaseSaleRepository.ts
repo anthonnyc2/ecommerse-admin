@@ -37,6 +37,59 @@ export class SupabaseSaleRepository implements ISaleRepository {
     return (data as unknown as DbSaleWithRelations[]).map(this.mapSale);
   }
 
+  async getPaginatedSales(options: {
+    page: number;
+    limit: number;
+    status?: string | null;
+  }): Promise<{ sales: SaleWithDetails[]; total: number }> {
+    const from = (options.page - 1) * options.limit;
+    const to = from + options.limit - 1;
+
+    let query = this.supabase.from("sales").select(
+      `
+        *,
+        customers (*),
+        sale_items (*)
+      `,
+      { count: "exact" },
+    );
+
+    if (options.status) {
+      query = query.eq("status", options.status);
+    }
+
+    const { data, error, count } = await query
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) throw new Error(error.message);
+
+    return {
+      sales: (data as unknown as DbSaleWithRelations[]).map(this.mapSale),
+      total: count || 0,
+    };
+  }
+
+  async getSalesCounts(): Promise<{ total: number; completed: number; cancelled: number }> {
+    const [totalRes, completedRes, cancelledRes] = await Promise.all([
+      this.supabase.from("sales").select("*", { count: "exact", head: true }),
+      this.supabase
+        .from("sales")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "COMPLETED"),
+      this.supabase
+        .from("sales")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "CANCELLED"),
+    ]);
+
+    return {
+      total: totalRes.count || 0,
+      completed: completedRes.count || 0,
+      cancelled: cancelledRes.count || 0,
+    };
+  }
+
   async getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]> {
     const supabase = this.supabase;
     const { data, error } = await supabase
