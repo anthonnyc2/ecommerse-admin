@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useActionState } from "react";
+import { useState, useActionState } from "react";
 import { createProductAction } from "./actions";
 import Link from "next/link";
 import { Category } from "@/core/domain/entities/Product";
@@ -12,19 +11,17 @@ import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
-export default function NewProductClient() {
-  const [state, formAction, pending] = useActionState(
-    createProductAction,
-    null as { error?: string } | null,
-  );
+interface NewProductClientProps {
+  action?: (
+    prevState: { error?: string } | null,
+    formData: FormData,
+  ) => Promise<{ error?: string } | null>;
+}
 
-  const [productCode, setProductCode] = useState("");
-  useEffect(() => {
-    // Generate code on mount and defer setState to avoid "cascading renders" warning
-    const code = generateProductCode();
-    const frameId = requestAnimationFrame(() => setProductCode(code));
-    return () => cancelAnimationFrame(frameId);
-  }, []);
+export default function NewProductClient({ action = createProductAction }: NewProductClientProps) {
+  const [state, formAction, pending] = useActionState(action, null as { error?: string } | null);
+
+  const [productCode] = useState(() => generateProductCode());
   const [category, setCategory] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categoryCode, setCategoryCode] = useState("");
@@ -124,7 +121,7 @@ export default function NewProductClient() {
       </div>
 
       <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border animate-in fade-in slide-in-from-bottom-2 duration-500">
-        <form action={formAction} className="space-y-8">
+        <form action={formAction} className="space-y-8" aria-label="product-form">
           {state?.error && (
             <div className="rounded-xl bg-red-50 dark:bg-red-950/20 p-4 border border-red-100 dark:border-red-900/50">
               <div className="flex">
@@ -168,6 +165,7 @@ export default function NewProductClient() {
               </label>
               <div className="mt-1">
                 <CategorySelect
+                  id="category"
                   value={categoryId || category}
                   onSelect={handleCategoryChange}
                   required
@@ -266,12 +264,16 @@ export default function NewProductClient() {
                   )}
 
                   <div className="sm:col-span-4">
-                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                    <label
+                      htmlFor={`sku-${variant.id}`}
+                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+                    >
                       SKU *
                     </label>
                     <input
                       readOnly
                       type="text"
+                      id={`sku-${variant.id}`}
                       name="variant_sku"
                       value={variant.sku}
                       onChange={(e) => updateVariant(variant.id, { sku: e.target.value })}
@@ -281,10 +283,14 @@ export default function NewProductClient() {
                   </div>
 
                   <div className="sm:col-span-3">
-                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                    <label
+                      htmlFor={`size-${variant.id}`}
+                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+                    >
                       Talla
                     </label>
                     <SizeSelect
+                      id={`size-${variant.id}`}
                       name="variant_size"
                       value={variant.size}
                       onChange={(val) => updateVariant(variant.id, { size: val })}
@@ -310,11 +316,15 @@ export default function NewProductClient() {
                     <input type="hidden" name="variant_color_id" value={variant.colorId} />
                   </div>
                   <div className="sm:col-span-6">
-                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                    <label
+                      htmlFor={`price-${variant.id}`}
+                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+                    >
                       Precio de Venta *
                     </label>
                     <input
                       type="number"
+                      id={`price-${variant.id}`}
                       min={1}
                       name="variant_price"
                       required
@@ -324,11 +334,15 @@ export default function NewProductClient() {
                   </div>
 
                   <div className="sm:col-span-6">
-                    <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
+                    <label
+                      htmlFor={`compare-price-${variant.id}`}
+                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+                    >
                       Precio Original
                     </label>
                     <input
                       type="number"
+                      id={`compare-price-${variant.id}`}
                       min={0}
                       step="0.01"
                       name="variant_compare_at_price"
@@ -362,11 +376,15 @@ export default function NewProductClient() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                        <label
+                          htmlFor={`cost-eur-${variant.id}`}
+                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
+                        >
                           Costo en proveedor(€)
                         </label>
                         <input
                           type="number"
+                          id={`cost-eur-${variant.id}`}
                           step="0.01"
                           name="variant_cost_eur"
                           value={variant.costEur}
@@ -386,11 +404,15 @@ export default function NewProductClient() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                        <label
+                          htmlFor={`ship-eur-${variant.id}`}
+                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
+                        >
                           Envío (€)
                         </label>
                         <input
                           type="number"
+                          id={`ship-eur-${variant.id}`}
                           step="0.01"
                           name="variant_shipping_eur"
                           value={variant.shippingEur}
@@ -410,11 +432,15 @@ export default function NewProductClient() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1">
+                        <label
+                          htmlFor={`rate-eur-${variant.id}`}
+                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
+                        >
                           Cambio (Bs/€)
                         </label>
                         <input
                           type="number"
+                          id={`rate-eur-${variant.id}`}
                           step="0.01"
                           name="variant_exchange_rate"
                           value={variant.exchangeRate}
@@ -434,11 +460,15 @@ export default function NewProductClient() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1">
+                        <label
+                          htmlFor={`total-bs-${variant.id}`}
+                          className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1"
+                        >
                           Costo Total (Bs)
                         </label>
                         <input
                           type="number"
+                          id={`total-bs-${variant.id}`}
                           name="variant_cost_price_bs"
                           value={variant.costPriceBs}
                           readOnly

@@ -1,11 +1,4 @@
-export const PRODUCT_SIZES = [
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
-  "UNICA"
-];
+export const PRODUCT_SIZES = ["S", "M", "L", "XL", "XXL", "UNICA"];
 
 interface SizeSelectProps {
   name?: string;
@@ -15,6 +8,7 @@ interface SizeSelectProps {
   className?: string;
   disabled?: boolean;
   required?: boolean;
+  id?: string;
 }
 
 export default function SizeSelect({
@@ -24,10 +18,12 @@ export default function SizeSelect({
   onChange,
   className = "",
   disabled = false,
-  required = false
+  required = false,
+  id,
 }: SizeSelectProps) {
   return (
     <select
+      id={id || name}
       name={name}
       value={value}
       defaultValue={defaultValue}

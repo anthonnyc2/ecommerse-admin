@@ -12,6 +12,7 @@ interface CategorySelectProps {
   onChange?: (value: string) => void;
   onSelect?: (category: Category | null) => void;
   required?: boolean;
+  id?: string;
 }
 
 export default function CategorySelect({
@@ -19,7 +20,8 @@ export default function CategorySelect({
   value,
   onChange,
   onSelect,
-  required = false
+  required = false,
+  id,
 }: CategorySelectProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,11 +45,11 @@ export default function CategorySelect({
   return (
     <select
       name={name}
-      id={name}
-      value={categories.find(c => c.id === value || c.name === value)?.id || ""}
+      id={id || name}
+      value={categories.find((c) => c.id === value || c.name === value)?.id || ""}
       onChange={(e) => {
         const val = e.target.value;
-        const cat = categories.find(c => c.id === val) || null;
+        const cat = categories.find((c) => c.id === val) || null;
         onChange?.(val);
         onSelect?.(cat);
       }}

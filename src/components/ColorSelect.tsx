@@ -15,6 +15,7 @@ interface ColorSelectProps {
   size?: "sm" | "md";
   disabled?: boolean;
   required?: boolean;
+  id?: string;
 }
 
 /**
@@ -30,6 +31,7 @@ export default function ColorSelect({
   size = "md",
   disabled = false,
   required = false,
+  id,
 }: ColorSelectProps) {
   const [colors, setColors] = useState<Color[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,15 +56,18 @@ export default function ColorSelect({
   const baseClass = `block w-full rounded-xl border border-card-border ${padding} text-foreground shadow-sm focus:ring-2 focus:ring-foreground sm:text-sm transition-all`;
 
   const finalValue = value || defaultValue || "";
-  const selectedColor = colors.find(c => c.id === finalValue || c.name.toUpperCase() === finalValue.toUpperCase());
+  const selectedColor = colors.find(
+    (c) => c.id === finalValue || c.name.toUpperCase() === finalValue.toUpperCase(),
+  );
 
   return (
     <select
+      id={id || name}
       name={name}
       value={selectedColor?.id || ""}
       onChange={(e) => {
         const val = e.target.value;
-        const color = colors.find(c => c.id === val) || null;
+        const color = colors.find((c) => c.id === val) || null;
         onChange?.(val);
         onSelect?.(color);
       }}
@@ -70,7 +75,9 @@ export default function ColorSelect({
       required={required}
       className={`${baseClass} ${className} ${disabled || loading ? "opacity-60 cursor-not-allowed bg-neutral-100/50 dark:bg-neutral-900/50" : "bg-card"}`}
     >
-      <option value="">{loading ? "Cargando colores..." : (required ? "— Seleccionar color * —" : "— Sin color —")}</option>
+      <option value="">
+        {loading ? "Cargando colores..." : required ? "— Seleccionar color * —" : "— Sin color —"}
+      </option>
       {colors.map((color) => {
         const isPrint = color.name.toUpperCase() === "PRINT";
         return (
