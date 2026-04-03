@@ -61,7 +61,7 @@ describe("NewTransactionModal Component", () => {
   it("debe cambiar entre la pestaña Manual y Traspaso", () => {
     render(<NewTransactionModal isOpen={true} onClose={mockOnClose} accounts={mockAccounts} />);
 
-    const manualTab = screen.getByRole("button", { name: /Manual/i });
+    screen.getByRole("button", { name: /Manual/i });
     const transferTab = screen.getByRole("button", { name: /Traspaso/i });
 
     // Por defecto es Manual

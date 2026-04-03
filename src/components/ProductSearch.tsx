@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Transition } from "@headlessui/react";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
+  Transition,
+} from "@headlessui/react";
 import { CheckIcon, MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 import { formatCurrency } from "@/lib/utils/currency";
 
@@ -22,22 +28,25 @@ export interface Variant {
 interface ProductSearchProps {
   variants: Variant[];
   onSelect: (variant: Variant) => void;
+  id?: string;
 }
 
-export default function ProductSearch({ variants, onSelect }: ProductSearchProps) {
+export default function ProductSearch({ variants, onSelect, id }: ProductSearchProps) {
   const [query, setQuery] = useState("");
 
   const filteredVariants =
     query === ""
       ? []
-      : variants.filter((v) => {
-          const searchStr = `${v.name} ${v.sku} ${v.color || ""} ${v.size || ""}`.toLowerCase();
-          return searchStr.includes(query.toLowerCase());
-        }).slice(0, 10); // Limit results for performance
+      : variants
+          .filter((v) => {
+            const searchStr = `${v.name} ${v.sku} ${v.color || ""} ${v.size || ""}`.toLowerCase();
+            return searchStr.includes(query.toLowerCase());
+          })
+          .slice(0, 10); // Limit results for performance
 
   return (
     <div className="w-full">
-      <Combobox 
+      <Combobox
         onChange={(variant: Variant | null) => {
           if (variant) {
             onSelect(variant);
@@ -51,6 +60,7 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
               <MagnifyingGlassIcon className="h-4 w-4 text-muted" aria-hidden="true" />
             </div>
             <ComboboxInput
+              id={id}
               className="w-full border-none py-2.5 pl-10 pr-10 text-sm leading-5 text-foreground bg-card focus:ring-0 placeholder:text-muted/50 font-medium"
               displayValue={(v: Variant) => v?.name || ""}
               onChange={(event) => setQuery(event.target.value)}
@@ -75,7 +85,9 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                     key={variant.variantId}
                     className={({ focus }) =>
                       `relative cursor-default select-none py-3 pl-10 pr-4 transition-colors ${
-                        focus ? "bg-neutral-100 dark:bg-neutral-900 text-foreground" : "text-foreground"
+                        focus
+                          ? "bg-neutral-100 dark:bg-neutral-900 text-foreground"
+                          : "text-foreground"
                       }`
                     }
                     value={variant}
@@ -85,12 +97,12 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                         <div className="flex items-center gap-3">
                           {variant.imageUrl ? (
                             <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg border border-card-border">
-                              <Image 
-                                src={variant.imageUrl} 
-                                alt="" 
+                              <Image
+                                src={variant.imageUrl}
+                                alt=""
                                 width={40}
                                 height={40}
-                                className="h-full w-full object-cover" 
+                                className="h-full w-full object-cover"
                               />
                             </div>
                           ) : (
@@ -100,9 +112,14 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                           )}
                           <div className="flex-1 overflow-hidden">
                             <div className="flex justify-between items-center">
-                              <span className={`block truncate ${selected ? "font-bold" : "font-medium"}`}>
-                                <span className="font-black mr-2 text-[10px] opacity-40 uppercase tracking-tighter">[{variant.sku}]</span>
-                                {variant.name} {variant.color ? `(${variant.color})` : ""} {variant.size ? `[${variant.size}]` : ""}
+                              <span
+                                className={`block truncate ${selected ? "font-bold" : "font-medium"}`}
+                              >
+                                <span className="font-black mr-2 text-[10px] opacity-40 uppercase tracking-tighter">
+                                  [{variant.sku}]
+                                </span>
+                                {variant.name} {variant.color ? `(${variant.color})` : ""}{" "}
+                                {variant.size ? `[${variant.size}]` : ""}
                               </span>
                               <span className="ml-2 text-[10px] font-black uppercase text-muted tracking-widest">
                                 {formatCurrency(variant.price)} | Stock: {variant.stock}
@@ -111,9 +128,7 @@ export default function ProductSearch({ variants, onSelect }: ProductSearchProps
                           </div>
                         </div>
                         {selected ? (
-                          <span
-                            className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground"
-                          >
+                          <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground">
                             <CheckIcon className="h-5 w-5" aria-hidden="true" />
                           </span>
                         ) : null}
