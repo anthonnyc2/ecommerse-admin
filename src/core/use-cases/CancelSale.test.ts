@@ -8,6 +8,10 @@ describe("CancelSale Use Case", () => {
 
   beforeEach(() => {
     mockSaleRepo = {
+      getSaleById: vi.fn(),
+      updateSaleStatus: vi.fn(),
+      getPaginatedSales: vi.fn(),
+      getSalesCounts: vi.fn(),
       cancelSaleFull: vi.fn(),
     } as unknown as ISaleRepository;
 

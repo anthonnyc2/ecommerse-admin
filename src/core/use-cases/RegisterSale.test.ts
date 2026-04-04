@@ -17,6 +17,8 @@ describe("RegisterSale Use Case", () => {
       getAllSales: vi.fn(),
       getAllCustomers: vi.fn(),
       createCustomer: vi.fn(),
+      getPaginatedSales: vi.fn(),
+      getSalesCounts: vi.fn(),
     } as unknown as ISaleRepository;
 
     mockInventoryRepo = {

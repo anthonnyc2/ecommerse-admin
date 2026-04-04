@@ -13,6 +13,8 @@ describe("RegisterPayment Use Case", () => {
     mockSaleRepo = {
       getSaleById: vi.fn(),
       registerPayment: vi.fn(),
+      getPaginatedSales: vi.fn(),
+      getSalesCounts: vi.fn(),
     } as unknown as ISaleRepository;
 
     mockFinancialRepo = {

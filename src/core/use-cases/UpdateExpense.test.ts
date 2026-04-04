@@ -22,12 +22,14 @@ describe("UpdateExpense Use Case", () => {
 
   beforeEach(() => {
     mockExpenseRepository = {
-      update: vi.fn(),
+      create: vi.fn(),
       getById: vi.fn(),
-      delete: vi.fn(),
       findAll: vi.fn(),
       findByDateRange: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
       getTotalAmount: vi.fn(),
+      getPaginatedExpenses: vi.fn(),
     } as unknown as IExpenseRepository;
 
     mockFinancialRepository = {

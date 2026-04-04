@@ -1,29 +1,59 @@
 import { createClient } from "@/infrastructure/supabase/server";
 import ExpensesClient from "./ExpensesClient";
 import { getAccountsWithBalancesAction } from "../finances/actions";
+import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { Expense } from "@/core/domain/entities/Expense";
+import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 
 export const dynamic = "force-dynamic";
 
-export default async function ExpensesPage() {
+const ITEMS_PER_PAGE = 15;
+
+export default async function ExpensesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const currentPage = Number(resolvedSearch.page) || 1;
+
   const supabase = await createClient();
+  const repository = new SupabaseExpenseRepository(supabase);
 
-  // Fetch accounts for the selector
-  const accounts = await getAccountsWithBalancesAction();
+  // Fetch data in parallel with proper error handling
+  let accounts: AccountWithBalance[] = [];
+  let paginatedResult: { expenses: Expense[]; total: number } = { expenses: [], total: 0 };
+  let totalAmount = 0;
 
-  const { data: expenses, error } = await supabase
-    .from("expenses")
-    .select("*")
-    .order("date", { ascending: false });
+  try {
+    const results = await Promise.all([
+      getAccountsWithBalancesAction(),
+      repository.getPaginatedExpenses({
+        page: currentPage,
+        limit: ITEMS_PER_PAGE,
+      }),
+      repository.getTotalAmount(),
+    ]);
 
-  if (error) {
-    console.error("Error fetching expenses:", error);
+    accounts = results[0];
+    paginatedResult = results[1];
+    totalAmount = results[2];
+  } catch (error) {
+    console.error("Error loading expenses page data:", error);
   }
+
+  const { expenses, total } = paginatedResult;
+  const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
 
   return (
     <div className="space-y-6">
-      <ExpensesClient 
-        initialExpenses={expenses || []} 
+      <ExpensesClient
+        initialExpenses={expenses || []}
         accounts={accounts}
+        totalCount={total}
+        totalPages={totalPages}
+        currentPage={currentPage}
+        totalAmount={totalAmount as number}
       />
     </div>
   );

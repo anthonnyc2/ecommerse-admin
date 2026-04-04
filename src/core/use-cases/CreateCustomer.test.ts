@@ -9,7 +9,10 @@ describe("CreateCustomer Use Case", () => {
 
   beforeEach(() => {
     mockSaleRepo = {
+      getAllCustomers: vi.fn(),
       createCustomer: vi.fn(),
+      getPaginatedSales: vi.fn(),
+      getSalesCounts: vi.fn(),
     } as unknown as ISaleRepository;
 
     createCustomer = new CreateCustomer(mockSaleRepo);

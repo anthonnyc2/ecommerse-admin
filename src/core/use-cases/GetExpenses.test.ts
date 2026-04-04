@@ -1,19 +1,19 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GetExpenses } from './GetExpenses';
-import { IExpenseRepository } from '../domain/repositories/IExpenseRepository';
-import { Expense } from '../domain/entities/Expense';
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { GetExpenses } from "./GetExpenses";
+import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
+import { Expense } from "../domain/entities/Expense";
 
-describe('GetExpenses Use Case', () => {
+describe("GetExpenses Use Case", () => {
   let getExpenses: GetExpenses;
   let mockExpenseRepository: IExpenseRepository;
 
   const mockExpenses: Expense[] = [
     {
-      id: '1',
-      description: 'Gasto 1',
+      id: "1",
+      description: "Gasto 1",
       amount: 100,
-      category: 'Otros',
-      date: new Date('2024-03-01'),
+      category: "Otros",
+      date: new Date("2024-03-01"),
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -27,12 +27,13 @@ describe('GetExpenses Use Case', () => {
       update: vi.fn(),
       delete: vi.fn(),
       getTotalAmount: vi.fn(),
+      getPaginatedExpenses: vi.fn(),
     } as unknown as IExpenseRepository;
 
     getExpenses = new GetExpenses(mockExpenseRepository);
   });
 
-  it('debería devolver todos los gastos si no se proporcionan filtros', async () => {
+  it("debería devolver todos los gastos si no se proporcionan filtros", async () => {
     vi.mocked(mockExpenseRepository.findAll).mockResolvedValue(mockExpenses);
 
     const result = await getExpenses.execute();
@@ -41,9 +42,9 @@ describe('GetExpenses Use Case', () => {
     expect(mockExpenseRepository.findAll).toHaveBeenCalled();
   });
 
-  it('debería llamar a findByDateRange si se proporcionan fechas correctas', async () => {
-    const start = new Date('2024-03-01');
-    const end = new Date('2024-03-31');
+  it("debería llamar a findByDateRange si se proporcionan fechas correctas", async () => {
+    const start = new Date("2024-03-01");
+    const end = new Date("2024-03-31");
     vi.mocked(mockExpenseRepository.findByDateRange).mockResolvedValue(mockExpenses);
 
     await getExpenses.execute(start, end);
@@ -51,20 +52,20 @@ describe('GetExpenses Use Case', () => {
     expect(mockExpenseRepository.findByDateRange).toHaveBeenCalledWith(start, end);
   });
 
-  it('debería lanzar un error si la fecha de inicio es mayor a la de fin', async () => {
-    const start = new Date('2024-03-31');
-    const end = new Date('2024-03-01');
+  it("debería lanzar un error si la fecha de inicio es mayor a la de fin", async () => {
+    const start = new Date("2024-03-31");
+    const end = new Date("2024-03-01");
 
     await expect(getExpenses.execute(start, end)).rejects.toThrow(
-      'La fecha de inicio no puede ser posterior a la fecha de fin.'
+      "La fecha de inicio no puede ser posterior a la fecha de fin.",
     );
-    
+
     // Verificamos que NI SIQUIERA se llamó al repositorio
     expect(mockExpenseRepository.findByDateRange).not.toHaveBeenCalled();
     expect(mockExpenseRepository.findAll).not.toHaveBeenCalled();
   });
 
-  it('debería manejar una lista vacía de resultados', async () => {
+  it("debería manejar una lista vacía de resultados", async () => {
     vi.mocked(mockExpenseRepository.findAll).mockResolvedValue([]);
 
     const result = await getExpenses.execute();

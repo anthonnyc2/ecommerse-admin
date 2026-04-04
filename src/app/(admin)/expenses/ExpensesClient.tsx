@@ -16,15 +16,8 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
-
-interface Expense {
-  id: string;
-  description: string;
-  amount: number;
-  category: string;
-  date: string;
-  note: string | null;
-}
+import { Expense } from "@/core/domain/entities/Expense";
+import { Pagination } from "@/components/Pagination";
 
 const CATEGORIES = [
   "Marketing & Publicidad",
@@ -44,9 +37,17 @@ const CATEGORIES = [
 export default function ExpensesClient({
   initialExpenses,
   accounts,
+  totalCount,
+  totalPages,
+  currentPage,
+  totalAmount,
 }: {
   initialExpenses: Expense[];
   accounts: AccountWithBalance[];
+  totalCount: number;
+  totalPages: number;
+  currentPage: number;
+  totalAmount: number;
 }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -83,8 +84,6 @@ export default function ExpensesClient({
     });
   };
 
-  const totalExpenses = initialExpenses.reduce((acc, curr) => acc + Number(curr.amount), 0);
-
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <Breadcrumbs
@@ -97,7 +96,7 @@ export default function ExpensesClient({
             Gestión de Gastos Operativos
           </h1>
           <p className="mt-2 text-sm text-muted">
-            Registra y controla los gastos fijos y variables de tu negocio.
+            Mostrando {initialExpenses.length} de {totalCount} gastos registrados.
           </p>
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 flex gap-3">
@@ -106,7 +105,7 @@ export default function ExpensesClient({
               Total Gastos
             </span>
             <span className="text-xl font-black text-red-600 dark:text-red-400">
-              {formatCurrency(totalExpenses)}
+              {formatCurrency(totalAmount)}
             </span>
           </div>
           <Link
@@ -133,79 +132,86 @@ export default function ExpensesClient({
 
       {/* Expenses Table */}
       <div className="bg-card shadow-sm ring-1 ring-card-border sm:rounded-2xl overflow-hidden">
-        <table className="min-w-full divide-y divide-card-border/50">
-          <thead className="bg-neutral-50 dark:bg-neutral-900/50">
-            <tr>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
-                Fecha
-              </th>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
-                Descripción
-              </th>
-              <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
-                Categoría
-              </th>
-              <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted">
-                Monto
-              </th>
-              <th className="relative px-6 py-4 text-right pr-10 text-[10px] font-black uppercase tracking-widest text-muted">
-                Acciones
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-card-border/50">
-            {initialExpenses.length === 0 ? (
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-card-border/50">
+            <thead className="bg-neutral-50 dark:bg-neutral-900/50">
               <tr>
-                <td colSpan={5} className="px-6 py-12 text-center text-sm text-muted">
-                  No hay gastos registrados.
-                </td>
+                <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                  Fecha
+                </th>
+                <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                  Descripción
+                </th>
+                <th className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted">
+                  Categoría
+                </th>
+                <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted">
+                  Monto
+                </th>
+                <th className="relative px-6 py-4 text-right pr-10 text-[10px] font-black uppercase tracking-widest text-muted">
+                  Acciones
+                </th>
               </tr>
-            ) : (
-              initialExpenses.map((expense) => (
-                <tr
-                  key={expense.id}
-                  className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors"
-                >
-                  <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
-                    {formatDate(expense.date)}
-                  </td>
-                  <td className="px-6 py-4 text-sm text-foreground">
-                    <div className="font-bold">{expense.description}</div>
-                    {expense.note && (
-                      <div className="text-[10px] text-muted italic">{expense.note}</div>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <span className="inline-flex items-center rounded-full bg-neutral-100 dark:bg-neutral-800 px-2.5 py-0.5 text-[10px] font-bold text-muted uppercase tracking-wider border border-card-border">
-                      {expense.category}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-black text-red-600 dark:text-red-400">
-                    {formatCurrency(Number(expense.amount))}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
-                    <div className="flex justify-end gap-2 pr-4">
-                      <button
-                        onClick={() => handleEdit(expense)}
-                        className="text-muted hover:text-foreground p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
-                        aria-label={`Editar ${expense.description}`}
-                      >
-                        <PencilSquareIcon className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(expense.id)}
-                        className="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
-                        aria-label={`Eliminar ${expense.description}`}
-                      >
-                        <TrashIcon className="h-5 w-5" />
-                      </button>
-                    </div>
+            </thead>
+            <tbody className="divide-y divide-card-border/50">
+              {initialExpenses.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-sm text-muted">
+                    No hay gastos registrados en esta página.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                initialExpenses.map((expense) => (
+                  <tr
+                    key={expense.id}
+                    className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors"
+                  >
+                    <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-foreground">
+                      {formatDate(expense.date)}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-foreground">
+                      <div className="font-bold">{expense.description}</div>
+                      {expense.note && (
+                        <div className="text-[10px] text-muted italic">{expense.note}</div>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4">
+                      <span className="inline-flex items-center rounded-full bg-neutral-100 dark:bg-neutral-800 px-2.5 py-0.5 text-[10px] font-bold text-muted uppercase tracking-wider border border-card-border">
+                        {expense.category}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-black text-red-600 dark:text-red-400">
+                      {formatCurrency(Number(expense.amount))}
+                    </td>
+                    <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
+                      <div className="flex justify-end gap-2 pr-4">
+                        <button
+                          onClick={() => handleEdit(expense)}
+                          className="text-muted hover:text-foreground p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                          aria-label={`Editar ${expense.description}`}
+                        >
+                          <PencilSquareIcon className="h-5 w-5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(expense.id)}
+                          className="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                          aria-label={`Eliminar ${expense.description}`}
+                        >
+                          <TrashIcon className="h-5 w-5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination component */}
+        <div className="bg-neutral-50/50 dark:bg-neutral-900/30 border-t border-card-border/50 px-6 py-4">
+          <Pagination totalPages={totalPages} currentPage={currentPage} />
+        </div>
       </div>
 
       {/* Modal for New/Edit Expense */}
@@ -314,7 +320,11 @@ export default function ExpensesClient({
                     type="date"
                     name="date"
                     required
-                    defaultValue={editingExpense?.date || new Date().toISOString().split("T")[0]}
+                    defaultValue={
+                      editingExpense?.date
+                        ? new Date(editingExpense.date).toISOString().split("T")[0]
+                        : new Date().toISOString().split("T")[0]
+                    }
                     className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
                   />
                 </div>
