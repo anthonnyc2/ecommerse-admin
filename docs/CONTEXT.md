@@ -10,6 +10,7 @@ El proyecto **admin-rb** nace para reemplazar la arquitectura anterior basada en
 - **Lenguaje**: TypeScript
 - **Estilos**: Tailwind CSS
 - **Base de Datos & Auth**: Supabase (PostgreSQL, Supabase Auth, Storage)
+- **Integraciones**: Notion API (Seguimiento de feedback y bugs)
 
 ## Arquitectura (Clean Architecture)
 
@@ -172,6 +173,15 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
   - Exclusión automática de ventas con estado `CANCELLED`.
   - Validación mediante tests de integración que aseguran la precisión de los márgenes porcentuales y montos totales.
   - Sincronización entre el Libro Mayor (Ledger) y las métricas de rendimiento operativo.
+
+### 12. Sistema de Feedback & Soporte (Notion)
+
+Módulo global para la captura de incidencias y sugerencias directamente desde el panel administrativo.
+
+- **Canal Directo**: Disponible en cualquier pantalla mediante un botón flotante ("¿Necesitas ayuda?").
+- **Integración con Notion**: Los reportes (`Error`, `Mejora`, `Soporte`) se envían automáticamente a una base de datos centralizada en Notion.
+- **Trazabilidad Automática**: Cada reporte captura el título, descripción, prioridad y la **ruta (URL)** desde donde se originó el reporte para facilitar la depuración.
+- **Arquitectura de Calidad**: El módulo está respaldado por una suite de pruebas unitarias que validan la lógica del caso de uso (`CreateTicket`), el mapeo de infraestructura (`NotionTicketRepository`) y la interactividad de la UI (`FeedbackButton`).
 
 ## Protocolos de Integridad y Consistencia
 
