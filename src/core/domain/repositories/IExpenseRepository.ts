@@ -4,6 +4,11 @@ export interface IExpenseRepository {
   create(expense: Omit<Expense, "id" | "createdAt" | "updatedAt">): Promise<Expense>;
   getById(id: string): Promise<Expense | null>;
   findAll(): Promise<Expense[]>;
+  getPaginatedExpenses(options: {
+    page: number;
+    limit: number;
+    category?: string | null;
+  }): Promise<{ expenses: Expense[]; total: number }>;
   findByDateRange(startDate: Date, endDate: Date): Promise<Expense[]>;
   update(
     id: string,

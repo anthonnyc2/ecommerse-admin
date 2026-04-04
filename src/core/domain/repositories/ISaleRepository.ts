@@ -3,6 +3,12 @@ import { Customer, Sale, SaleItem, SaleWithDetails, Payment } from "../entities/
 export interface ISaleRepository {
   // Sales
   getAllSales(filters?: { startDate?: string; endDate?: string }): Promise<SaleWithDetails[]>;
+  getPaginatedSales(options: {
+    page: number;
+    limit: number;
+    status?: string | null;
+  }): Promise<{ sales: SaleWithDetails[]; total: number }>;
+  getSalesCounts(): Promise<{ total: number; completed: number; cancelled: number }>;
   getSaleById(id: string): Promise<SaleWithDetails | null>;
   getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]>;
   createSale(

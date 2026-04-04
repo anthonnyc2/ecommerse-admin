@@ -11,6 +11,8 @@ describe("UpdateSaleCustomer Use Case", () => {
     mockSaleRepo = {
       getSaleById: vi.fn(),
       updateSaleCustomer: vi.fn(),
+      getPaginatedSales: vi.fn(),
+      getSalesCounts: vi.fn(),
     } as unknown as ISaleRepository;
 
     updateSaleCustomer = new UpdateSaleCustomer(mockSaleRepo);

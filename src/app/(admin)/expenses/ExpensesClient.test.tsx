@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({
     refresh: mockRefresh,
   }),
+  usePathname: () => "/expenses",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 // Mock de Actions
@@ -33,18 +35,29 @@ const mockExpenses = [
     description: "Alquiler Marzo",
     amount: 1000,
     category: "Alquiler / Servicios",
-    date: "2024-03-01",
+    date: new Date("2024-03-01"),
     note: "Local Central",
+    createdAt: new Date(),
+    updatedAt: new Date(),
   },
   {
     id: "exp2",
     description: "Bolsas",
     amount: 200,
     category: "Insumos / Packaging",
-    date: "2024-03-05",
+    date: new Date("2024-03-05"),
     note: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
   },
 ];
+
+const paginationProps = {
+  totalCount: 2,
+  totalPages: 1,
+  currentPage: 1,
+  totalAmount: 1200,
+};
 
 const mockAccounts: AccountWithBalance[] = [
   {
@@ -89,17 +102,29 @@ describe("ExpensesClient Component", () => {
   });
 
   it("debe renderizar la lista de gastos y calcular el total correctamente", () => {
-    render(<ExpensesClient initialExpenses={mockExpenses} accounts={mockAccounts} />);
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
 
     expect(screen.getByText("Alquiler Marzo")).toBeInTheDocument();
     expect(screen.getByText("Bolsas")).toBeInTheDocument();
 
-    // Total: 1000 + 200 = 1200
+    // Total: paginationProps.totalAmount = 1200
     expect(screen.getByText(/1.200/)).toBeInTheDocument();
   });
 
   it("debe mostrar solo las cuentas en BOB en el selector de cuenta de origen", () => {
-    render(<ExpensesClient initialExpenses={mockExpenses} accounts={mockAccounts} />);
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
 
     // Abrimos el modal de nuevo gasto usando aria-label
     fireEvent.click(screen.getByLabelText("Nuevo Gasto"));
@@ -115,7 +140,13 @@ describe("ExpensesClient Component", () => {
   it("debe llamar a createExpenseAction correctamente al registrar un nuevo gasto", async () => {
     vi.mocked(createExpenseAction).mockResolvedValue({ success: true });
 
-    render(<ExpensesClient initialExpenses={mockExpenses} accounts={mockAccounts} />);
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
 
     fireEvent.click(screen.getByLabelText("Nuevo Gasto"));
 
@@ -144,7 +175,13 @@ describe("ExpensesClient Component", () => {
   it("debe cargar los datos en el modal al editar un gasto", async () => {
     vi.mocked(updateExpenseAction).mockResolvedValue({ success: true });
 
-    render(<ExpensesClient initialExpenses={mockExpenses} accounts={mockAccounts} />);
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
 
     // Buscamos el botón de editar del primer gasto usando su aria-label único
     fireEvent.click(screen.getByLabelText("Editar Alquiler Marzo"));
@@ -154,7 +191,8 @@ describe("ExpensesClient Component", () => {
     expect(descriptionInput).toBeInTheDocument();
 
     // Cambiamos el monto
-    fireEvent.change(screen.getByDisplayValue("1000"), { target: { value: "1100" } });
+    const amountInput = screen.getByDisplayValue("1000");
+    fireEvent.change(amountInput, { target: { value: "1100" } });
 
     fireEvent.click(screen.getByLabelText("Guardar Gasto"));
 
@@ -166,7 +204,13 @@ describe("ExpensesClient Component", () => {
   it("debe llamar a deleteExpenseAction tras confirmar la eliminación", async () => {
     vi.mocked(deleteExpenseAction).mockResolvedValue({ success: true });
 
-    render(<ExpensesClient initialExpenses={mockExpenses} accounts={mockAccounts} />);
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
 
     // Buscamos el botón de eliminar usando su aria-label único
     fireEvent.click(screen.getByLabelText("Eliminar Alquiler Marzo"));

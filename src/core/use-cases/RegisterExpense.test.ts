@@ -19,6 +19,7 @@ describe("RegisterExpense Use Case", () => {
       update: vi.fn(),
       delete: vi.fn(),
       getTotalAmount: vi.fn(),
+      getPaginatedExpenses: vi.fn(),
     } as unknown as IExpenseRepository;
 
     // Creamos un Mock del repositorio financiero

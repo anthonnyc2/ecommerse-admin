@@ -47,6 +47,33 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     return data.map(this.mapToDomain);
   }
 
+  async getPaginatedExpenses(options: {
+    page: number;
+    limit: number;
+    category?: string | null;
+  }): Promise<{ expenses: Expense[]; total: number }> {
+    const from = (options.page - 1) * options.limit;
+    const to = from + options.limit - 1;
+
+    let query = this.supabase.from("expenses").select("*", { count: "exact" });
+
+    if (options.category) {
+      query = query.eq("category", options.category);
+    }
+
+    const { data, error, count } = await query
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) throw new Error(error.message);
+
+    return {
+      expenses: data.map(this.mapToDomain),
+      total: count || 0,
+    };
+  }
+
   async findByDateRange(startDate: Date, endDate: Date): Promise<Expense[]> {
     const supabase = this.supabase;
     const { data, error } = await supabase
