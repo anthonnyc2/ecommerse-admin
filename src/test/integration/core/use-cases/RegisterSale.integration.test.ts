@@ -274,4 +274,48 @@ describe("RegisterSale Integration Tests (Business Rules)", () => {
       await cleanupTestData(ctx);
     }
   });
+
+  it("debería registrar una venta con fecha retroactiva y propagar la fecha a finanzas (Ventas Pasadas)", async () => {
+    const ctx = await setupTestData(10);
+    try {
+      const pastDate = new Date();
+      pastDate.setDate(pastDate.getDate() - 3); // Hace 3 días
+      const createdAt = pastDate.toISOString();
+
+      const input = {
+        customerId: ctx.customerId,
+        total: 100,
+        paymentMethod: "Efectivo",
+        paymentStatus: "PAID" as const,
+        amountPaid: 100,
+        accountId: ctx.accountId,
+        currency: "BOB" as const,
+        tags: ["POS-Test-Retro"],
+        createdAt, // Fecha personalizada
+      };
+
+      const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
+      const result = await useCase.execute(input, items);
+
+      expect(result.id).toBeDefined();
+
+      // Verificar que la venta adquirió la fecha pasada
+      const { data: sale } = await supabase
+        .from("sales")
+        .select("created_at")
+        .eq("id", result.id)
+        .single();
+      expect(new Date(sale?.created_at).getTime()).toBe(new Date(createdAt).getTime());
+
+      // Verificar que la transacción financiera heredó la misma fecha y hora
+      const { data: tx } = await supabase
+        .from("financial_transactions")
+        .select("created_at")
+        .eq("reference_id", result.id)
+        .single();
+      expect(new Date(tx?.created_at).getTime()).toBe(new Date(createdAt).getTime());
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
 });

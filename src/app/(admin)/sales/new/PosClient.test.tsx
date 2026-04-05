@@ -164,4 +164,29 @@ describe("PosClient Component", () => {
     expect(items[0].variantId).toBe("v1");
     expect(formData.get("paymentMethod")).toBe(PAYMENT_METHODS[0]);
   });
+
+  it("debe enviar la fecha de creación personalizada si el usuario la modifica", async () => {
+    mockAction.mockResolvedValue({ error: undefined });
+    render(
+      <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
+    );
+
+    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByRole("button", { name: PAYMENT_METHODS[0] }));
+
+    // Cambiar la fecha de creación a un día anterior
+    const dateInput = screen.getByLabelText(/Fecha de la Venta/i);
+    fireEvent.change(dateInput, { target: { value: "2026-04-01" } });
+
+    const form = screen.getByLabelText("pos-form");
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(mockAction).toHaveBeenCalled();
+    });
+
+    const formData = mockAction.mock.calls[0][1] as FormData;
+    // Verificamos que se envía el field 'createdAt'
+    expect(formData.get("createdAt")).toBe("2026-04-01");
+  });
 });

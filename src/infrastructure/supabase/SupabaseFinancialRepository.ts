@@ -216,11 +216,20 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         reference_id: input.referenceId || null,
         exchange_rate: input.exchangeRate || null,
         description: input.description || null,
+        ...(input.createdAt ? { created_at: input.createdAt } : {}),
       })
       .select()
       .single();
 
     if (error) throw new Error(error.message);
+
+    // Si se especificó una fecha personalizada, es probable que se haya alterado el orden cronológico.
+    // Recalculamos balances para asegurar integridad.
+    if (input.createdAt) {
+      await this.recalculateRunningBalances(input.accountId);
+      const updatedTx = await this.getTransactionById(data.id);
+      return updatedTx || this.mapToTransaction(data);
+    }
 
     return this.mapToTransaction(data);
   }
