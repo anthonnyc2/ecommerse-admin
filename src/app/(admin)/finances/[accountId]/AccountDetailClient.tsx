@@ -4,12 +4,16 @@ import { useState, useTransition } from "react";
 import { formatCurrency } from "@/lib/utils/currency";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
-import {
-  updateTransactionAction,
-  adjustFinancialTransactionAction,
-} from "../actions";
+import { updateTransactionAction, adjustFinancialTransactionAction } from "../actions";
 import Link from "next/link";
-import { PlusIcon, XMarkIcon, PencilIcon } from "@heroicons/react/24/outline";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  PlusIcon,
+  XMarkIcon,
+  PencilIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "@heroicons/react/24/outline";
 import NewTransactionModal from "../components/NewTransactionModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
@@ -17,14 +21,31 @@ type Props = {
   account: AccountWithBalance;
   initialLedger: FinancialTransaction[];
   allAccounts: AccountWithBalance[];
+  totalCount: number;
+  currentPage: number;
+  pageSize: number;
 };
 
-export default function AccountDetailClient({ account, initialLedger, allAccounts }: Props) {
-  const ledger = initialLedger;
+export default function AccountDetailClient({
+  account,
+  initialLedger: ledger,
+  allAccounts,
+  totalCount,
+  currentPage,
+  pageSize,
+}: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<FinancialTransaction | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const handlePageChange = (newPage: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", newPage.toString());
+    router.push(`?${params.toString()}`);
+  };
 
   const handleUpdateTransaction = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -95,13 +116,12 @@ export default function AccountDetailClient({ account, initialLedger, allAccount
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-6 rounded-2xl border border-card-border shadow-sm">
         <div className="flex-1 min-w-0">
           <Breadcrumbs
-            items={[
-              { label: "Finanzas", href: "/finances" },
-              { label: account.name },
-            ]}
+            items={[{ label: "Finanzas", href: "/finances" }, { label: account.name }]}
           />
           <div className="flex items-center gap-3 mt-4">
-            <h1 className="text-2xl font-black tracking-tight text-foreground truncate">{account.name}</h1>
+            <h1 className="text-2xl font-black tracking-tight text-foreground truncate">
+              {account.name}
+            </h1>
             {account.isDefault && (
               <span className="text-[10px] uppercase font-black tracking-widest bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 px-2 py-1 rounded-md mb-1 shrink-0">
                 Default
@@ -115,14 +135,18 @@ export default function AccountDetailClient({ account, initialLedger, allAccount
 
         <div className="flex flex-col md:flex-row md:items-center gap-6">
           <div className="flex flex-col items-start md:items-end md:mr-6 md:pr-6 md:border-r border-card-border/50">
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted">Balance Actual</span>
-            <span className={`text-2xl font-black ${
-              account.currency === "USD"
-                ? "text-green-600 dark:text-green-400"
-                : account.currency === "EUR"
-                  ? "text-blue-600 dark:text-blue-400"
-                  : "text-foreground"
-            }`}>
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+              Balance Actual
+            </span>
+            <span
+              className={`text-2xl font-black ${
+                account.currency === "USD"
+                  ? "text-green-600 dark:text-green-400"
+                  : account.currency === "EUR"
+                    ? "text-blue-600 dark:text-blue-400"
+                    : "text-foreground"
+              }`}
+            >
               {account.currency === "BOB"
                 ? formatCurrency(account.balance)
                 : account.currency === "USD"
@@ -130,7 +154,7 @@ export default function AccountDetailClient({ account, initialLedger, allAccount
                   : `€${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </span>
           </div>
-          
+
           <button
             onClick={() => setIsModalOpen(true)}
             className="inline-flex items-center justify-center rounded-xl bg-foreground px-6 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95 shrink-0"
@@ -152,119 +176,151 @@ export default function AccountDetailClient({ account, initialLedger, allAccount
             No hay movimientos financieros registrados en esta cuenta todavía.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="text-[11px] uppercase tracking-widest text-muted bg-neutral-50/50 dark:bg-neutral-900/50">
-                <tr>
-                  <th className="px-6 py-4 font-bold border-b border-card-border">Fecha</th>
-                  <th className="px-6 py-4 font-bold border-b border-card-border">Tipo / Ref</th>
-                  <th className="px-6 py-4 font-bold border-b border-card-border">Concepto</th>
-                  <th className="px-6 py-4 font-bold border-b border-card-border text-right">
-                    Monto
-                  </th>
-                  <th className="px-6 py-4 font-bold border-b border-card-border text-right">
-                    Balance
-                  </th>
-                  <th className="px-6 py-4 font-bold border-b border-card-border text-center">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-card-border/50">
-                {ledger.map((tx) => {
-                  const dt = new Date(tx.createdAt);
-                  return (
-                    <tr
-                      key={tx.id}
-                      className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/30 transition-colors"
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap text-muted text-xs">
-                        {dt.getDate().toString().padStart(2, "0")}/
-                        {(dt.getMonth() + 1).toString().padStart(2, "0")}/{dt.getFullYear()}
-                        <span className="text-[10px] opacity-70 ml-1">
-                          {dt.getHours().toString().padStart(2, "0")}:
-                          {dt.getMinutes().toString().padStart(2, "0")}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex gap-2">
-                          <span
-                            className={`text-[10px] uppercase font-black px-2 py-0.5 rounded-md tracking-wider ${
-                              tx.type === "INCOME"
-                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                                : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                            }`}
-                          >
-                            {tx.type === "INCOME" ? "Ingreso" : "Egreso"}
-                          </span>
-                          <span className="text-[10px] uppercase font-bold text-muted bg-card-border/30 px-2 py-0.5 rounded-md">
-                            {tx.referenceType}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm truncate max-w-[200px] text-foreground font-medium">
-                          {tx.referenceType === "SALE" && tx.referenceId ? (
-                            <div className="flex flex-col">
-                              <span className="text-[11px] leading-tight block mb-0.5">
-                                {tx.description?.split("(Venta #")[0] || tx.description}
-                              </span>
-                              <Link
-                                href={`/sales/${tx.referenceId}`}
-                                className="inline-flex items-center text-[10px] font-black uppercase tracking-tighter text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors"
-                              >
-                                Venta #{tx.referenceId.substring(0, 5)}
-                              </Link>
-                            </div>
-                          ) : (
-                            tx.description || "-"
-                          )}
-                        </div>
-                      </td>
-                      <td
-                        className={`px-6 py-4 whitespace-nowrap text-right font-black ${
-                          tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
-                        }`}
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="text-[11px] uppercase tracking-widest text-muted bg-neutral-50/50 dark:bg-neutral-900/50">
+                  <tr>
+                    <th className="px-6 py-4 font-bold border-b border-card-border">Fecha</th>
+                    <th className="px-6 py-4 font-bold border-b border-card-border">Tipo / Ref</th>
+                    <th className="px-6 py-4 font-bold border-b border-card-border">Concepto</th>
+                    <th className="px-6 py-4 font-bold border-b border-card-border text-right">
+                      Monto
+                    </th>
+                    <th className="px-6 py-4 font-bold border-b border-card-border text-right">
+                      Balance
+                    </th>
+                    <th className="px-6 py-4 font-bold border-b border-card-border text-center">
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-card-border/50">
+                  {ledger.map((tx) => {
+                    const dt = new Date(tx.createdAt);
+                    return (
+                      <tr
+                        key={tx.id}
+                        className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/30 transition-colors"
                       >
-                        {tx.type === "INCOME" ? "+" : "-"}{" "}
-                        {tx.currency === "BOB"
-                          ? formatCurrency(tx.amount)
-                          : tx.currency === "USD"
-                            ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                            : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
-                        {tx.currency === "BOB"
-                          ? formatCurrency(tx.runningBalance)
-                          : tx.currency === "USD"
-                            ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                            : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            onClick={() => {
-                              setEditingTransaction(tx);
-                              setIsEditModalOpen(true);
-                            }}
-                            className="p-1.5 text-muted hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors"
-                            title="Editar"
-                          >
-                            <PencilIcon className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td className="px-6 py-4 whitespace-nowrap text-muted text-xs">
+                          {dt.getDate().toString().padStart(2, "0")}/
+                          {(dt.getMonth() + 1).toString().padStart(2, "0")}/{dt.getFullYear()}
+                          <span className="text-[10px] opacity-70 ml-1">
+                            {dt.getHours().toString().padStart(2, "0")}:
+                            {dt.getMinutes().toString().padStart(2, "0")}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex gap-2">
+                            <span
+                              className={`text-[10px] uppercase font-black px-2 py-0.5 rounded-md tracking-wider ${
+                                tx.type === "INCOME"
+                                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                  : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                              }`}
+                            >
+                              {tx.type === "INCOME" ? "Ingreso" : "Egreso"}
+                            </span>
+                            <span className="text-[10px] uppercase font-bold text-muted bg-card-border/30 px-2 py-0.5 rounded-md">
+                              {tx.referenceType}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm truncate max-w-[200px] text-foreground font-medium">
+                            {tx.referenceType === "SALE" && tx.referenceId ? (
+                              <div className="flex flex-col">
+                                <span className="text-[11px] leading-tight block mb-0.5">
+                                  {tx.description?.split("(Venta #")[0] || tx.description}
+                                </span>
+                                <Link
+                                  href={`/sales/${tx.referenceId}`}
+                                  className="inline-flex items-center text-[10px] font-black uppercase tracking-tighter text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors"
+                                >
+                                  Venta #{tx.referenceId.substring(0, 5)}
+                                </Link>
+                              </div>
+                            ) : (
+                              tx.description || "-"
+                            )}
+                          </div>
+                        </td>
+                        <td
+                          className={`px-6 py-4 whitespace-nowrap text-right font-black ${
+                            tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
+                          }`}
+                        >
+                          {tx.type === "INCOME" ? "+" : "-"}{" "}
+                          {tx.currency === "BOB"
+                            ? formatCurrency(tx.amount)
+                            : tx.currency === "USD"
+                              ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                              : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
+                          {tx.currency === "BOB"
+                            ? formatCurrency(tx.runningBalance)
+                            : tx.currency === "USD"
+                              ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                              : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              onClick={() => {
+                                setEditingTransaction(tx);
+                                setIsEditModalOpen(true);
+                              }}
+                              className="p-1.5 text-muted hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors"
+                              title="Editar"
+                            >
+                              <PencilIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* PAGINACIÓN */}
+            <div className="p-4 border-t border-card-border bg-neutral-50/30 dark:bg-neutral-900/10 flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="text-[10px] text-muted font-black uppercase tracking-widest">
+                Mostrando {ledger.length} de {totalCount} movimientos
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage <= 1 || isPending}
+                  className="inline-flex items-center justify-center px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-card-border bg-card rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  <ChevronLeftIcon className="w-4 h-4 mr-1" />
+                  Anterior
+                </button>
+                <div className="px-4 text-[10px] font-black text-foreground">
+                  Página {currentPage} de {Math.max(1, Math.ceil(totalCount / pageSize))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage >= Math.ceil(totalCount / pageSize) || isPending}
+                  className="inline-flex items-center justify-center px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-card-border bg-card rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                >
+                  Siguiente
+                  <ChevronRightIcon className="w-4 h-4 ml-1" />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
       {/* MODAL: Nueva Transacción Unificada */}
-      <NewTransactionModal 
+      <NewTransactionModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         accounts={allAccounts}
