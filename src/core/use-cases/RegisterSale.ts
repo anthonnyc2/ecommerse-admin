@@ -18,6 +18,7 @@ export interface RegisterSaleInput {
   accountId: string;
   currency: CurrencyType;
   shippingAccountId?: string; // NEW: Account to charge shipping expense
+  createdAt?: string; // NEW: Date of the sale
 }
 
 export class RegisterSale {
@@ -104,6 +105,7 @@ export class RegisterSale {
             referenceType: "SALE",
             referenceId: sale.id,
             description: `Cobro inicial de Venta (Método: ${payment.method})`,
+            createdAt: saleData.createdAt,
           });
         }
       }
@@ -118,6 +120,7 @@ export class RegisterSale {
           referenceType: "SALE",
           referenceId: sale.id,
           description: `Pago Delivery (Venta #${sale.id})`,
+          createdAt: saleData.createdAt,
         });
       }
 

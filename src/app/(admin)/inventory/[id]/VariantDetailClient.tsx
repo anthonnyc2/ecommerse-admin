@@ -5,12 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import InventoryActionModal from "./InventoryActionModal";
-import { 
-  ArrowTrendingUpIcon, 
+import {
+  ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
   ShoppingBagIcon,
   ArrowsRightLeftIcon,
-  PencilSquareIcon
+  PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
@@ -21,30 +21,54 @@ interface Props {
 }
 
 export default function VariantDetailClient({ detail }: Props) {
-  const [modalMode, setModalMode] = useState<'RESTOCK' | 'ADJUSTMENT' | null>(null);
+  const [modalMode, setModalMode] = useState<"RESTOCK" | "ADJUSTMENT" | null>(null);
 
-  const stockStatus = 
-    detail.stock > 10 ? { label: "Disponible", color: "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50" } :
-    detail.stock > 0 ? { label: "Stock Bajo", color: "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50" } :
-    { label: "Agotado", color: "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50" };
+  const stockStatus =
+    detail.stock > 10
+      ? {
+          label: "Disponible",
+          color:
+            "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50",
+        }
+      : detail.stock > 0
+        ? {
+            label: "Stock Bajo",
+            color:
+              "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50",
+          }
+        : {
+            label: "Agotado",
+            color:
+              "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
+          };
 
   const getMovementIcon = (type: string) => {
     switch (type) {
-      case 'SALE': return <ShoppingBagIcon className="h-4 w-4 text-neutral-400" />;
-      case 'RESTOCK': return <ArrowTrendingUpIcon className="h-4 w-4 text-green-500" />;
-      case 'RETURN': return <ArrowTrendingDownIcon className="h-4 w-4 text-blue-500" />;
-      case 'ADJUSTMENT': return <ArrowsRightLeftIcon className="h-4 w-4 text-neutral-400" />;
-      default: return null;
+      case "SALE":
+        return <ShoppingBagIcon className="h-4 w-4 text-neutral-400" />;
+      case "RESTOCK":
+        return <ArrowTrendingUpIcon className="h-4 w-4 text-green-500" />;
+      case "RETURN":
+        return <ArrowTrendingDownIcon className="h-4 w-4 text-blue-500" />;
+      case "ADJUSTMENT":
+        return <ArrowsRightLeftIcon className="h-4 w-4 text-neutral-400" />;
+      default:
+        return null;
     }
   };
 
   const getMovementLabel = (type: string) => {
     switch (type) {
-      case 'SALE': return 'Venta';
-      case 'RESTOCK': return 'Ingreso (Restock)';
-      case 'RETURN': return 'Devolución';
-      case 'ADJUSTMENT': return 'Ajuste Manual';
-      default: return type;
+      case "SALE":
+        return "Venta";
+      case "RESTOCK":
+        return "Ingreso (Restock)";
+      case "RETURN":
+        return "Devolución";
+      case "ADJUSTMENT":
+        return "Ajuste Manual";
+      default:
+        return type;
     }
   };
 
@@ -60,9 +84,7 @@ export default function VariantDetailClient({ detail }: Props) {
       {/* Title */}
       <div className="flex items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Kardex de Variante
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Kardex de Variante</h1>
           <p className="text-sm text-muted">
             Gestiona y audita el stock de esta variante específica.
           </p>
@@ -78,9 +100,9 @@ export default function VariantDetailClient({ detail }: Props) {
               {/* Product Image */}
               <div className="w-32 h-40 bg-neutral-100 dark:bg-neutral-900 rounded-lg overflow-hidden flex-shrink-0 border border-card-border">
                 {detail.productData.imageUrl ? (
-                  <Image 
-                    src={detail.productData.imageUrl} 
-                    alt={detail.productData.name} 
+                  <Image
+                    src={detail.productData.imageUrl}
+                    alt={detail.productData.name}
                     width={128}
                     height={160}
                     className="w-full h-full object-cover"
@@ -91,7 +113,7 @@ export default function VariantDetailClient({ detail }: Props) {
                   </div>
                 )}
               </div>
-              
+
               {/* Info */}
               <div className="flex-1 space-y-4">
                 <div className="flex justify-between items-start">
@@ -103,7 +125,7 @@ export default function VariantDetailClient({ detail }: Props) {
                       {detail.productData.name}
                     </h2>
                   </div>
-                  <Link 
+                  <Link
                     href={`/products/${detail.productData.id}`}
                     className="flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-foreground transition-colors"
                   >
@@ -115,21 +137,29 @@ export default function VariantDetailClient({ detail }: Props) {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 py-4 border-y border-card-border/50">
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase">Variante (SKU)</p>
-                    <p className="text-sm font-semibold text-foreground">{detail.variantData.sku}</p>
+                    <p className="text-sm font-semibold text-foreground">
+                      {detail.variantData.sku}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase">Talla</p>
-                    <p className="text-sm font-semibold text-foreground">{detail.variantData.size || "N/A"}</p>
+                    <p className="text-sm font-semibold text-foreground">
+                      {detail.variantData.size || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase">Color</p>
                     <div className="flex items-center gap-2 mt-1">
-                      <p className="text-sm font-semibold text-foreground">{detail.variantData.color || "N/A"}</p>
+                      <p className="text-sm font-semibold text-foreground">
+                        {detail.variantData.color || "N/A"}
+                      </p>
                     </div>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-muted uppercase">Precio</p>
-                    <p className="text-sm font-bold text-foreground">{formatCurrency(detail.variantData.price)}</p>
+                    <p className="text-sm font-bold text-foreground">
+                      {formatCurrency(detail.variantData.price)}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -146,7 +176,10 @@ export default function VariantDetailClient({ detail }: Props) {
             <div className="divide-y divide-card-border/30 max-h-[500px] overflow-y-auto">
               {detail.movements.length > 0 ? (
                 detail.movements.map((mov) => (
-                  <div key={mov.id} className="p-4 flex items-center justify-between hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors">
+                  <div
+                    key={mov.id}
+                    className="p-4 flex items-center justify-between hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors"
+                  >
                     <div className="flex items-center gap-4">
                       <div className="p-2 bg-neutral-100 dark:bg-neutral-900 rounded-lg">
                         {getMovementIcon(mov.type)}
@@ -155,14 +188,15 @@ export default function VariantDetailClient({ detail }: Props) {
                         <p className="text-sm font-bold text-foreground">
                           {getMovementLabel(mov.type)}
                         </p>
-                        <p className="text-xs text-muted">
-                          {formatDate(mov.createdAt)}
-                        </p>
+                        <p className="text-xs text-muted">{formatDate(mov.createdAt)}</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`text-sm font-black ${mov.quantity > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                        {mov.quantity > 0 ? '+' : ''}{mov.quantity}
+                      <p
+                        className={`text-sm font-black ${mov.quantity > 0 ? "text-green-600" : "text-red-600"}`}
+                      >
+                        {mov.quantity > 0 ? "+" : ""}
+                        {mov.quantity}
                       </p>
                       {mov.referenceId && (
                         <p className="text-[10px] text-muted font-mono">
@@ -194,7 +228,9 @@ export default function VariantDetailClient({ detail }: Props) {
                 <span className="text-xl font-medium opacity-70">unid.</span>
               </div>
               <div className="mt-6">
-                <span className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${stockStatus.color}`}>
+                <span
+                  className={`inline-flex items-center rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${stockStatus.color}`}
+                >
                   {stockStatus.label}
                 </span>
                 <p className="mt-4 text-[10px] opacity-40 font-medium">
@@ -211,10 +247,10 @@ export default function VariantDetailClient({ detail }: Props) {
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
               Acciones de Inventario
             </h3>
-            
+
             <button
               className="w-full flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
-              onClick={() => setModalMode('RESTOCK')}
+              onClick={() => setModalMode("RESTOCK")}
             >
               <ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />
               Ingresar Mercadería
@@ -222,7 +258,7 @@ export default function VariantDetailClient({ detail }: Props) {
 
             <button
               className="w-full flex items-center justify-center gap-2 bg-neutral-100 dark:bg-neutral-900/50 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-foreground border border-card-border px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
-              onClick={() => setModalMode('ADJUSTMENT')}
+              onClick={() => setModalMode("ADJUSTMENT")}
             >
               <ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />
               Ajuste Manual

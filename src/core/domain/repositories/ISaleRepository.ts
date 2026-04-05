@@ -12,8 +12,8 @@ export interface ISaleRepository {
   getSaleById(id: string): Promise<SaleWithDetails | null>;
   getSalesByCustomerId(customerId: string): Promise<SaleWithDetails[]>;
   createSale(
-    saleData: Omit<Sale, "id" | "createdAt">,
-    items: Omit<SaleItem, "id" | "saleId" | "createdAt">[],
+    saleData: Omit<Sale, "id">,
+    items: Omit<SaleItem, "id" | "saleId">[],
     initialPayments?: { method: string; amount: number; note?: string | null }[],
   ): Promise<SaleWithDetails>;
   /** Cancels a sale AND removes its financial transactions atomically via a single DB RPC. */

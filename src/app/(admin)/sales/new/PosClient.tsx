@@ -50,6 +50,13 @@ export default function PosClient({
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [localCustomers, setLocalCustomers] = useState(customers);
 
+  // Obtenemos la fecha local exacta (evita cambios de día por usar ISO UTC directamente)
+  const [localISODate] = useState(() => {
+    const tzOffset = new Date().getTimezoneOffset() * 60000;
+    return new Date(Date.now() - tzOffset).toISOString().split("T")[0];
+  });
+  const [createdAt, setCreatedAt] = useState(localISODate);
+
   const toggleTag = (tag: string) => {
     setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   };
@@ -372,6 +379,32 @@ export default function PosClient({
                     Debes seleccionar al menos una categoría para la estadística.
                   </p>
                 )}
+              </div>
+
+              {/* Date Selector */}
+              <div>
+                <label
+                  htmlFor="createdAt"
+                  className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1.5 ml-1"
+                >
+                  Fecha de la Venta (Opcional)
+                </label>
+                <div className="mt-1">
+                  <input
+                    type="date"
+                    id="createdAt"
+                    value={createdAt}
+                    onChange={(e) => setCreatedAt(e.target.value)}
+                    max={localISODate}
+                    className="block w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-3 text-foreground focus:ring-2 focus:ring-foreground sm:text-sm transition-all font-bold"
+                  />
+                  {createdAt !== localISODate && (
+                    <input type="hidden" name="createdAt" value={createdAt} />
+                  )}
+                  <p className="mt-1 text-[9px] text-muted italic ml-1">
+                    Cambiar solo si estás registrando una venta de un día anterior.
+                  </p>
+                </div>
               </div>
 
               {/* Internal Notes */}
