@@ -218,7 +218,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         payment_status: saleData.paymentStatus || "PAID",
         amount_paid: saleData.amountPaid || 0,
         note: saleData.note || null,
-        created_at: saleData.createdAt || undefined,
+        ...(saleData.createdAt ? { created_at: saleData.createdAt } : {}),
       })
       .select()
       .single();
@@ -243,7 +243,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       quantity: item.quantity,
       price: item.price,
       cost_price: costMap.get(item.variantId) || 0,
-      created_at: saleData.createdAt || undefined,
+      ...(saleData.createdAt ? { created_at: saleData.createdAt } : {}),
     }));
 
     const { error: itemsError } = await supabase.from("sale_items").insert(saleItemsToInsert);
@@ -260,7 +260,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         amount: p.amount,
         method: p.method,
         note: p.note || null,
-        date: saleData.createdAt || undefined,
+        ...(saleData.createdAt ? { date: saleData.createdAt } : {}),
       }));
 
       const { error: paymentsError } = await supabase.from("payments").insert(paymentsToInsert);

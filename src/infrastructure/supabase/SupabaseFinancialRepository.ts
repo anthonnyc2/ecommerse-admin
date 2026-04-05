@@ -216,7 +216,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         reference_id: input.referenceId || null,
         exchange_rate: input.exchangeRate || null,
         description: input.description || null,
-        created_at: input.createdAt || undefined,
+        ...(input.createdAt ? { created_at: input.createdAt } : {}),
       })
       .select()
       .single();
