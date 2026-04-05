@@ -1,5 +1,9 @@
 import { Metadata } from "next";
-import { getAccountByIdAction, getLedgerTransactionsAction, getAccountsWithBalancesAction } from "../actions";
+import {
+  getAccountByIdAction,
+  getPaginatedTransactionsAction,
+  getAccountsWithBalancesAction,
+} from "../actions";
 import AccountDetailClient from "./AccountDetailClient";
 import Link from "next/link";
 
@@ -11,10 +15,16 @@ export const metadata: Metadata = {
 
 export default async function AccountDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ accountId: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
   const accountId = (await params).accountId;
+  const searchParamsResolved = await searchParams;
+  const page = parseInt(searchParamsResolved.page || "1");
+  const limit = 20;
+
   const account = await getAccountByIdAction(accountId);
 
   if (!account) {
@@ -28,15 +38,22 @@ export default async function AccountDetailPage({
     );
   }
 
-  const ledger = await getLedgerTransactionsAction(account.id);
+  const { data: ledger, total } = await getPaginatedTransactionsAction({
+    accountId: account.id,
+    page,
+    limit,
+  });
   const allAccounts = await getAccountsWithBalancesAction();
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <AccountDetailClient 
-        account={account} 
-        initialLedger={ledger} 
+      <AccountDetailClient
+        account={account}
+        initialLedger={ledger}
         allAccounts={allAccounts}
+        totalCount={total}
+        currentPage={page}
+        pageSize={limit}
       />
     </div>
   );
