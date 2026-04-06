@@ -41,6 +41,18 @@ export default function AccountDetailClient({
   const [editingTransaction, setEditingTransaction] = useState<FinancialTransaction | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const formatBalanceValue = (amount: number, currency: string) => {
+    if (currency === "BOB") return formatCurrency(amount);
+    const symbol = currency === "USD" ? "$" : "€";
+    return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  const getBalanceColorClass = (currency: string) => {
+    if (currency === "USD") return "text-green-600 dark:text-green-400";
+    if (currency === "EUR") return "text-blue-600 dark:text-blue-400";
+    return "text-foreground";
+  };
+
   const handlePageChange = (newPage: number) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", newPage.toString());
@@ -138,20 +150,8 @@ export default function AccountDetailClient({
             <span className="text-[10px] font-black uppercase tracking-widest text-muted">
               Balance Actual
             </span>
-            <span
-              className={`text-2xl font-black ${
-                account.currency === "USD"
-                  ? "text-green-600 dark:text-green-400"
-                  : account.currency === "EUR"
-                    ? "text-blue-600 dark:text-blue-400"
-                    : "text-foreground"
-              }`}
-            >
-              {account.currency === "BOB"
-                ? formatCurrency(account.balance)
-                : account.currency === "USD"
-                  ? `$${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                  : `€${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            <span className={`text-2xl font-black ${getBalanceColorClass(account.currency)}`}>
+              {formatBalanceValue(account.balance, account.currency)}
             </span>
           </div>
 
@@ -252,18 +252,10 @@ export default function AccountDetailClient({
                           }`}
                         >
                           {tx.type === "INCOME" ? "+" : "-"}{" "}
-                          {tx.currency === "BOB"
-                            ? formatCurrency(tx.amount)
-                            : tx.currency === "USD"
-                              ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                              : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                          {formatBalanceValue(tx.amount, tx.currency)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
-                          {tx.currency === "BOB"
-                            ? formatCurrency(tx.runningBalance)
-                            : tx.currency === "USD"
-                              ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                              : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                          {formatBalanceValue(tx.runningBalance, tx.currency)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-center">
                           <div className="flex items-center justify-center gap-2">

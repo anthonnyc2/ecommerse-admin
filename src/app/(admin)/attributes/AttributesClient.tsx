@@ -107,6 +107,225 @@ export default function AttributesClient({
     null,
   );
 
+  // --- Render Helpers ---
+  const renderCategories = () => {
+    if (initialCategories.length === 0 && !isAdding) {
+      return (
+        <tr>
+          <td colSpan={4} className="px-6 py-10 text-center text-muted text-sm italic">
+            No hay categorías registradas.
+          </td>
+        </tr>
+      );
+    }
+
+    return initialCategories.map((cat) => (
+      <tr
+        key={cat.id}
+        className="group hover:bg-neutral-50/50 dark:hover:bg-neutral-900/10 transition-colors"
+      >
+        {editingId === cat.id ? (
+          <td colSpan={4} className="px-6 py-4 animate-in slide-in-from-left-1">
+            <form action={catAction} className="flex items-center gap-4">
+              <input type="hidden" name="id" value={cat.id} />
+              <input
+                required
+                name="name"
+                value={tempName}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/[^a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]/g, "");
+                  setTempName(val);
+                  setTempSlug(generateSlug(val));
+                }}
+                autoFocus
+                className="flex-1 min-w-[120px] bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+              />
+              <input
+                required
+                name="slug"
+                value={tempSlug}
+                readOnly
+                className="flex-1 min-w-[120px] bg-neutral-100 dark:bg-neutral-800/50 border border-card-border rounded-xl px-4 py-2 text-sm text-muted cursor-not-allowed transition-all"
+              />
+              <input
+                required
+                name="code"
+                value={tempCode}
+                minLength={2}
+                maxLength={4}
+                onChange={(e) =>
+                  setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+                }
+                placeholder="Cod"
+                className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={isAnyPending}
+                  className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
+                >
+                  <CheckIcon className="w-5 h-5 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingId(null);
+                  }}
+                  className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
+                >
+                  <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
+                </button>
+              </div>
+            </form>
+          </td>
+        ) : (
+          <>
+            <td className="px-6 py-4">
+              <span className="text-sm font-bold text-foreground">{cat.name}</span>
+            </td>
+            <td className="px-6 py-4">
+              <span className="text-xs font-medium text-muted/60 font-mono">{cat.slug}</span>
+            </td>
+            <td className="px-6 py-4">
+              <span className="text-xs font-black text-muted">{cat.code || "-"}</span>
+            </td>
+            <td className="px-6 py-4 text-right">
+              <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingId(cat.id);
+                    setTempName(cat.name);
+                    setTempSlug(cat.slug);
+                    setTempCode(cat.code || "");
+                  }}
+                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
+                >
+                  <PencilSquareIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteCategory(cat.id);
+                  }}
+                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </div>
+            </td>
+          </>
+        )}
+      </tr>
+    ));
+  };
+
+  const renderColors = () => {
+    if (initialColors.length === 0 && !isAdding) {
+      return (
+        <tr>
+          <td colSpan={3} className="px-6 py-10 text-center text-muted text-sm italic">
+            No hay colores registrados.
+          </td>
+        </tr>
+      );
+    }
+
+    return initialColors.map((clr) => (
+      <tr
+        key={clr.id}
+        className="group hover:bg-neutral-50/50 dark:hover:bg-neutral-900/10 transition-colors"
+      >
+        {editingId === clr.id ? (
+          <td colSpan={3} className="px-6 py-4 animate-in slide-in-from-left-1">
+            <form action={colorAction} className="flex items-center gap-4">
+              <input type="hidden" name="id" value={clr.id} />
+              <input
+                required
+                name="name"
+                value={tempName}
+                onChange={(e) => setTempName(e.target.value)}
+                autoFocus
+                className="flex-1 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+              />
+              <input
+                name="hexCode"
+                value={tempCode}
+                onChange={(e) => setTempCode(e.target.value)}
+                placeholder="#FFFFFF"
+                className="w-32 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={isAnyPending}
+                  className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
+                >
+                  <CheckIcon className="w-5 h-5 stroke-[2.5]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingId(null);
+                  }}
+                  className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
+                >
+                  <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
+                </button>
+              </div>
+            </form>
+          </td>
+        ) : (
+          <>
+            <td className="px-6 py-4">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-5 h-5 rounded-full border border-card-border/50 shadow-sm shrink-0"
+                  style={{ backgroundColor: clr.hexCode || "transparent" }}
+                />
+                <span className="text-sm font-bold text-foreground">{clr.name}</span>
+              </div>
+            </td>
+            <td className="px-6 py-4 font-mono text-xs text-muted/60 uppercase">
+              {clr.hexCode || "-"}
+            </td>
+            <td className="px-6 py-4 text-right">
+              <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingId(clr.id);
+                    setTempName(clr.name);
+                    setTempCode(clr.hexCode || "");
+                  }}
+                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
+                >
+                  <PencilSquareIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteColor(clr.id);
+                  }}
+                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </div>
+            </td>
+          </>
+        )}
+      </tr>
+    ));
+  };
+
   const isAnyPending = catPending || colorPending || isPending;
 
   return (
@@ -222,7 +441,7 @@ export default function AttributesClient({
                             placeholder="Nombre..."
                             value={tempName}
                             onChange={(e) => {
-                              const val = e.target.value.replace(/[^a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]/g, '');
+                              const val = e.target.value.replace(/[^a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]/g, "");
                               setTempName(val);
                               setTempSlug(generateSlug(val));
                             }}
@@ -243,7 +462,9 @@ export default function AttributesClient({
                             value={tempCode}
                             minLength={2}
                             maxLength={4}
-                            onChange={(e) => setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
+                            onChange={(e) =>
+                              setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+                            }
                             className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
                           />
                         </>
@@ -288,215 +509,7 @@ export default function AttributesClient({
               )}
 
               {/* List Rows */}
-              {activeTab === "categories" ? (
-                initialCategories.length === 0 && !isAdding ? (
-                  <tr>
-                    <td colSpan={4} className="px-6 py-10 text-center text-muted text-sm italic">
-                      No hay categorías registradas.
-                    </td>
-                  </tr>
-                ) : (
-                  initialCategories.map((cat) => (
-                    <tr
-                      key={cat.id}
-                      className="group hover:bg-neutral-50/50 dark:hover:bg-neutral-900/10 transition-colors"
-                    >
-                      {editingId === cat.id ? (
-                        <td colSpan={4} className="px-6 py-4 animate-in slide-in-from-left-1">
-                          <form action={catAction} className="flex items-center gap-4">
-                            <input type="hidden" name="id" value={cat.id} />
-                            <input
-                              required
-                              name="name"
-                              value={tempName}
-                              onChange={(e) => {
-                                const val = e.target.value.replace(/[^a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]/g, '');
-                                setTempName(val);
-                                setTempSlug(generateSlug(val));
-                              }}
-                              autoFocus
-                              className="flex-1 min-w-[120px] bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
-                            />
-                            <input
-                              required
-                              name="slug"
-                              value={tempSlug}
-                              readOnly
-                              className="flex-1 min-w-[120px] bg-neutral-100 dark:bg-neutral-800/50 border border-card-border rounded-xl px-4 py-2 text-sm text-muted cursor-not-allowed transition-all"
-                            />
-                            <input
-                              required
-                              name="code"
-                              value={tempCode}
-                              minLength={2}
-                              maxLength={4}
-                              onChange={(e) => setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase())}
-                              placeholder="Cod"
-                              className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
-                            />
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="submit"
-                                disabled={isAnyPending}
-                                className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
-                              >
-                                <CheckIcon className="w-5 h-5 stroke-[2.5]" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditingId(null);
-                                }}
-                                className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
-                              >
-                                <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
-                              </button>
-                            </div>
-                          </form>
-                        </td>
-                      ) : (
-                        <>
-                          <td className="px-6 py-4">
-                            <span className="text-sm font-bold text-foreground">{cat.name}</span>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className="text-xs font-medium text-muted/60 font-mono">
-                              {cat.slug}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className="text-xs font-black text-muted">{cat.code || "-"}</span>
-                          </td>
-                          <td className="px-6 py-4 text-right">
-                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditingId(cat.id);
-                                  setTempName(cat.name);
-                                  setTempSlug(cat.slug);
-                                  setTempCode(cat.code || "");
-                                }}
-                                className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
-                              >
-                                <PencilSquareIcon className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteCategory(cat.id);
-                                }}
-                                className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
-                              >
-                                <TrashIcon className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  ))
-                )
-              ) : initialColors.length === 0 && !isAdding ? (
-                <tr>
-                  <td colSpan={3} className="px-6 py-10 text-center text-muted text-sm italic">
-                    No hay colores registrados.
-                  </td>
-                </tr>
-              ) : (
-                initialColors.map((clr) => (
-                  <tr
-                    key={clr.id}
-                    className="group hover:bg-neutral-50/50 dark:hover:bg-neutral-900/10 transition-colors"
-                  >
-                    {editingId === clr.id ? (
-                      <td colSpan={3} className="px-6 py-4 animate-in slide-in-from-left-1">
-                        <form action={colorAction} className="flex items-center gap-4">
-                          <input type="hidden" name="id" value={clr.id} />
-                          <input
-                            required
-                            name="name"
-                            value={tempName}
-                            onChange={(e) => setTempName(e.target.value)}
-                            autoFocus
-                            className="flex-1 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
-                          />
-                          <input
-                            name="hexCode"
-                            value={tempCode}
-                            onChange={(e) => setTempCode(e.target.value)}
-                            placeholder="#FFFFFF"
-                            className="w-32 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
-                          />
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="submit"
-                              disabled={isAnyPending}
-                              className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
-                            >
-                              <CheckIcon className="w-5 h-5 stroke-[2.5]" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingId(null);
-                              }}
-                              className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
-                            >
-                              <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
-                            </button>
-                          </div>
-                        </form>
-                      </td>
-                    ) : (
-                      <>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div
-                              className="w-5 h-5 rounded-full border border-card-border/50 shadow-sm shrink-0"
-                              style={{ backgroundColor: clr.hexCode || "transparent" }}
-                            />
-                            <span className="text-sm font-bold text-foreground">{clr.name}</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 font-mono text-xs text-muted/60 uppercase">
-                          {clr.hexCode || "-"}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingId(clr.id);
-                                setTempName(clr.name);
-                                setTempCode(clr.hexCode || "");
-                              }}
-                              className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
-                            >
-                              <PencilSquareIcon className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteColor(clr.id);
-                              }}
-                              className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                ))
-              )}
+              {activeTab === "categories" ? renderCategories() : renderColors()}
             </tbody>
           </table>
         </div>

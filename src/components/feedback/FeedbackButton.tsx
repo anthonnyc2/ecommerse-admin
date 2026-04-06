@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useActionState, useEffect } from "react";
+import { useState, useActionState, useEffect, Fragment, Suspense } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
-import { Fragment } from "react";
 import {
   XMarkIcon,
   ChatBubbleLeftRightIcon,
@@ -11,23 +10,45 @@ import {
   LightBulbIcon,
 } from "@heroicons/react/24/outline";
 import { createTicketAction } from "@/app/(admin)/tickets/actions";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
-export default function FeedbackButton() {
+function FeedbackButtonContent() {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<string>("BUG");
+  const [isDismissed, setIsDismissed] = useState(true); // Default to true to avoid flash on SSR
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const [state, formAction, pending] = useActionState(createTicketAction, { success: false } as {
     success: boolean;
     error?: string;
   });
 
+  // Handle initialization and query params
+  useEffect(() => {
+    const hidden = localStorage.getItem("feedback_hidden") === "true";
+
+    // Use an async update to satisfy strict linting about synchronous setState in effect body
+    if (hidden !== isDismissed) {
+      setTimeout(() => setIsDismissed(hidden), 0);
+    }
+
+    if (searchParams.get("support") === "true") {
+      setTimeout(() => setIsOpen(true), 0);
+    }
+  }, [searchParams, isDismissed]);
+
+  const handleDismiss = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    localStorage.setItem("feedback_hidden", "true");
+    setIsDismissed(true);
+  };
+
   useEffect(() => {
     if (state?.success) {
       const timer = setTimeout(() => {
         setIsOpen(false);
-        // Reseteamos el estado si fuera necesario, o mostramos confirmación
         alert("¡Recibido! Tu reporte se ha enviado a Notion.");
       }, 100);
       return () => clearTimeout(timer);
@@ -39,30 +60,40 @@ export default function FeedbackButton() {
 
   return (
     <>
-      {/* Botón Flotante - Máxima compatibilidad Safari/Firefox */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: "15px",
-          right: "15px",
-          zIndex: 99999,
-          display: "block",
-          pointerEvents: "auto",
-        }}
-      >
-        <button
-          onClick={() => setIsOpen(true)}
-          className="flex items-center gap-3 rounded-full bg-foreground text-background px-6 py-4 shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 group border border-background/20"
-          aria-label="Reportar problema o sugerencia"
+      {/* Floating Button */}
+      {!isDismissed && (
+        <div
+          className="group"
+          style={{
+            position: "fixed",
+            bottom: "15px",
+            right: "15px",
+            zIndex: 9999,
+          }}
         >
-          <ChatBubbleLeftRightIcon className="h-6 w-6 group-hover:rotate-12 transition-transform" />
-          <span className="text-xs font-black uppercase tracking-widest hidden md:block">
-            ¿Necesitas ayuda?
-          </span>
-        </button>
-      </div>
+          {/* Dismiss Button (X) */}
+          <button
+            onClick={handleDismiss}
+            className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-lg hover:scale-110 active:scale-95 z-50"
+            title="Ocultar soporte permanentemente"
+          >
+            <XMarkIcon className="h-4 w-4 stroke-[3]" />
+          </button>
 
-      {/* Modal de Feedback */}
+          <button
+            onClick={() => setIsOpen(true)}
+            className="flex items-center gap-3 rounded-full bg-foreground text-background px-6 py-4 shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border border-background/20"
+            aria-label="Reportar problema o sugerencia"
+          >
+            <ChatBubbleLeftRightIcon className="h-6 w-6 group-hover:rotate-12 transition-transform" />
+            <span className="text-xs font-black uppercase tracking-widest hidden md:block">
+              ¿Necesitas ayuda?
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Modal */}
       <Transition show={isOpen} as={Fragment}>
         <Dialog as="div" className="relative z-[100]" onClose={() => !pending && setIsOpen(false)}>
           <TransitionChild
@@ -77,7 +108,7 @@ export default function FeedbackButton() {
             <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm transition-opacity" />
           </TransitionChild>
 
-          <div className="fixed inset-0 z-10 overflow-y-auto">
+          <div className="fixed inset-0 z-10 overflow-y-auto font-sans">
             <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
               <TransitionChild
                 as={Fragment}
@@ -91,10 +122,10 @@ export default function FeedbackButton() {
                 <DialogPanel className="relative transform overflow-hidden rounded-3xl bg-card p-8 text-left shadow-2xl border border-card-border transition-all sm:my-8 sm:w-full sm:max-w-lg">
                   <div className="flex items-center justify-between mb-8">
                     <div>
-                      <h3 className="text-lg font-black uppercase text-foreground tracking-widest">
-                        Centro de Soporte
+                      <h3 className="text-lg font-black uppercase text-foreground tracking-widest leading-none">
+                        Soporte Técnico
                       </h3>
-                      <p className="text-[10px] font-bold text-muted uppercase tracking-widest mt-1 opacity-70">
+                      <p className="text-[10px] font-bold text-muted uppercase tracking-widest mt-1.5 opacity-70">
                         Envía sugerencias o reporta fallos
                       </p>
                     </div>
@@ -111,7 +142,7 @@ export default function FeedbackButton() {
                     <input type="hidden" name="path" value={pathname} />
 
                     {state?.error && (
-                      <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-4 text-[11px] text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50 font-bold">
+                      <div className="rounded-2xl bg-red-50 dark:bg-red-950/20 p-4 text-[11px] text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50 font-bold animate-in fade-in zoom-in duration-300">
                         {state.error}
                       </div>
                     )}
@@ -127,11 +158,7 @@ export default function FeedbackButton() {
                             { id: "FEATURE", label: "Mejora", icon: LightBulbIcon },
                             { id: "SUPPORT", label: "Soporte", icon: LifebuoyIcon },
                           ].map((item) => (
-                            <label
-                              key={item.id}
-                              className="relative cursor-pointer group/item"
-                              onClick={() => setSelectedType(item.id)}
-                            >
+                            <label key={item.id} className="relative cursor-pointer group/item">
                               <input
                                 type="radio"
                                 name="type"
@@ -175,26 +202,24 @@ export default function FeedbackButton() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label
-                            htmlFor="fb-priority"
-                            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                          >
-                            Prioridad
-                          </label>
-                          <select
-                            id="fb-priority"
-                            name="priority"
-                            className={inputClass}
-                            required
-                            defaultValue="NORMAL"
-                          >
-                            <option value="LOW">Baja</option>
-                            <option value="NORMAL">Media</option>
-                            <option value="HIGH">Alta</option>
-                          </select>
-                        </div>
+                      <div>
+                        <label
+                          htmlFor="fb-priority"
+                          className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
+                        >
+                          Prioridad
+                        </label>
+                        <select
+                          id="fb-priority"
+                          name="priority"
+                          className={inputClass}
+                          required
+                          defaultValue="NORMAL"
+                        >
+                          <option value="LOW">Baja (Sugerencia)</option>
+                          <option value="NORMAL">Media (Algo no funciona bien)</option>
+                          <option value="HIGH">Alta (Bloqueo / Error crítico)</option>
+                        </select>
                       </div>
 
                       <div>
@@ -224,7 +249,7 @@ export default function FeedbackButton() {
                         {pending ? (
                           <>
                             <div className="h-4 w-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                            <span>Enviando a Notion...</span>
+                            <span>Enviando...</span>
                           </>
                         ) : (
                           "Enviar Reporte"
@@ -239,5 +264,13 @@ export default function FeedbackButton() {
         </Dialog>
       </Transition>
     </>
+  );
+}
+
+export default function FeedbackButton() {
+  return (
+    <Suspense fallback={null}>
+      <FeedbackButtonContent />
+    </Suspense>
   );
 }

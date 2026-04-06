@@ -30,6 +30,29 @@ interface Props {
 export default function ProductDetailClient({ product, stockMap, kpis, movements }: Props) {
   const displayId = product.id.split("-")[0].toUpperCase();
 
+  const getStockStatusClass = (stock: number) => {
+    if (stock > 10) {
+      return "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-100 dark:border-green-900/50";
+    }
+    if (stock > 0) {
+      return "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/50";
+    }
+    return "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-100 dark:border-red-900/50";
+  };
+
+  const getMarginClass = (margin: number) => {
+    if (margin > 40) return "text-green-600 dark:text-green-400";
+    if (margin > 20) return "text-yellow-600 dark:text-yellow-400";
+    return "text-red-600 dark:text-red-400";
+  };
+
+  const getMovementTypeLabel = (type: string) => {
+    if (type === "SALE") return "VENTA";
+    if (type === "RESTOCK") return "REPOSICIÓN";
+    if (type === "ADJUSTMENT") return "AJUSTE";
+    return type;
+  };
+
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       <Breadcrumbs
@@ -252,13 +275,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                           </td>
                           <td className="px-5 py-4 text-center">
                             <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold border ${
-                                stock > 10
-                                  ? "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-100 dark:border-green-900/50"
-                                  : stock > 0
-                                    ? "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border-yellow-100 dark:border-yellow-900/50"
-                                    : "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-100 dark:border-red-900/50"
-                              }`}
+                              className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold border ${getStockStatusClass(stock)}`}
                             >
                               {stock}
                             </span>
@@ -266,12 +283,14 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                           <td className="px-5 py-4 text-right align-middle font-medium text-muted">
                             {formatCurrency(cost)}
                             <div className="text-[10px] mt-0.5 opacity-50">
-                              (€{formatNumber(v.costEur || 0)} + €{formatNumber(v.shippingEur || 0)})
-                              × {v.exchangeRate || 1}
+                              (€{formatNumber(v.costEur || 0)} + €{formatNumber(v.shippingEur || 0)}
+                              ) × {v.exchangeRate || 1}
                             </div>
                           </td>
                           <td className="px-5 py-4 text-right align-middle">
-                            <div className="font-black text-foreground">{formatCurrency(price)}</div>
+                            <div className="font-black text-foreground">
+                              {formatCurrency(price)}
+                            </div>
                             {v.compareAtPrice && v.compareAtPrice > price && (
                               <div className="text-[10px] line-through text-muted mt-0.5">
                                 {formatCurrency(v.compareAtPrice)}
@@ -280,13 +299,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                           </td>
                           <td className="px-5 py-4 text-right align-middle">
                             <span
-                              className={`inline-flex items-center justify-center font-black ${
-                                margin > 40
-                                  ? "text-green-600 dark:text-green-400"
-                                  : margin > 20
-                                    ? "text-yellow-600 dark:text-yellow-400"
-                                    : "text-red-600 dark:text-red-400"
-                              }`}
+                              className={`inline-flex items-center justify-center font-black ${getMarginClass(margin)}`}
                             >
                               {margin.toFixed(1)}%
                             </span>
@@ -323,16 +336,17 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
               <div className="divide-y divide-card-border/50 max-h-[300px] overflow-y-auto">
                 {movements.map((m) => {
                   const variantInfo = product.variants.find((v) => v.id === m.variantId);
-                  
+
                   // Ensure SALE quantities are always shown as negative
-                  const displayQuantity = m.type === "SALE" 
-                    ? -Math.abs(m.quantity) 
-                    : m.type === "RESTOCK" 
-                      ? Math.abs(m.quantity) 
-                      : m.quantity;
-                      
+                  const getDisplayQuantity = () => {
+                    if (m.type === "SALE") return -Math.abs(m.quantity);
+                    if (m.type === "RESTOCK") return Math.abs(m.quantity);
+                    return m.quantity;
+                  };
+                  const displayQuantity = getDisplayQuantity();
+
                   const isPositive = displayQuantity > 0;
-                  
+
                   return (
                     <div
                       key={m.id}
@@ -365,13 +379,7 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                       </div>
                       <div className="text-right">
                         <span className="inline-flex items-center rounded-lg bg-neutral-100 dark:bg-neutral-800 px-2 py-1 text-[10px] font-bold text-muted border border-card-border uppercase tracking-widest">
-                          {m.type === "SALE"
-                            ? "VENTA"
-                            : m.type === "RESTOCK"
-                              ? "REPOSICIÓN"
-                              : m.type === "ADJUSTMENT"
-                                ? "AJUSTE"
-                                : m.type}
+                          {getMovementTypeLabel(m.type)}
                         </span>
                       </div>
                     </div>
