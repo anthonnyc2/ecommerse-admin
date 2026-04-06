@@ -39,7 +39,8 @@ export default function CatalogPrintClient({
     if (color) params.set("color", color);
     if (size) params.set("size", size);
     const qs = params.toString();
-    router.push(`/catalog/print${qs ? `?${qs}` : ""}`);
+    const url = qs ? `/catalog/print?${qs}` : "/catalog/print";
+    router.push(url);
   };
 
   const clearFilters = () => {
@@ -244,18 +245,13 @@ function CatalogProductCard({
         .sort((a, b) => a.position - b.position)
     : product.images.sort((a, b) => a.position - b.position);
 
-  const mainImage =
-    imagesForColor.length > 0
-      ? imagesForColor[0].url
-      : product.images.length > 0
-        ? product.images[0].url
-        : null;
-  const secondImage =
-    imagesForColor.length > 1
-      ? imagesForColor[1].url
-      : product.images.length > 1
-        ? product.images[1].url
-        : null;
+  let mainImage = null;
+  if (imagesForColor.length > 0) mainImage = imagesForColor[0].url;
+  else if (product.images.length > 0) mainImage = product.images[0].url;
+
+  let secondImage = null;
+  if (imagesForColor.length > 1) secondImage = imagesForColor[1].url;
+  else if (product.images.length > 1) secondImage = product.images[1].url;
 
   // Get min price and compare at price for the target color or product
   const targetVariants = targetColor
@@ -271,6 +267,36 @@ function CatalogProductCard({
 
   // Get unique sizes for the target color
   const uniqueSizes = [...new Set(targetVariants.map((v) => v.size).filter(Boolean))] as string[];
+
+  const renderSecondImage = () => {
+    if (secondImage) {
+      return (
+        <Image
+          src={secondImage}
+          alt={`${product.name} - vista 2`}
+          fill
+          className="object-contain"
+          sizes="25vw"
+        />
+      );
+    }
+    if (mainImage) {
+      return (
+        <Image
+          src={mainImage}
+          alt={product.name}
+          fill
+          className="object-contain scale-x-[-1]"
+          sizes="25vw"
+        />
+      );
+    }
+    return (
+      <div className="w-full h-full flex items-center justify-center">
+        <span className="text-muted/30 text-[8px]">Sin imagen</span>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -339,42 +365,31 @@ function CatalogProductCard({
           )}
 
           {/* WhatsApp Command */}
-          <a
-            href={`https://wa.me/59165864255?text=${encodeURIComponent(`Hola! Quería consultar disponibilidad del producto #${index}: ${product.name}${targetColor ? ` en color ${targetColor}` : ""}`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1.5 print:mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-white rounded-full text-[9px] print:text-[7px] font-black uppercase tracking-wider hover:opacity-90 transition-all shadow-sm print:shadow-none no-underline"
-          >
-            <svg className="w-2.5 h-2.5 print:w-2 print:h-2 fill-current" viewBox="0 0 24 24">
-              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.246 2.248 3.484 5.232 3.484 8.412 0 6.556-5.338 11.892-11.893 11.892-1.997 0-3.951-.5-5.688-1.448l-6.309 1.656zm6.224-3.669c1.524.905 3.307 1.381 5.122 1.382 5.463 0 9.904-4.442 9.906-9.905 1-2.651-.032-5.147-1.907-7.022-1.875-1.875-4.37-2.907-7.021-2.908-5.463 0-9.905 4.443-9.907 9.905 0 2.129.617 4.148 1.785 5.892l-.398 1.455.42.111zm11.516-7.792c-.314-.158-1.854-.915-2.142-1.018-.289-.105-.499-.158-.709.158-.209.315-.813 1.018-.996 1.227-.183.21-.366.237-.679.081-.313-.158-1.324-.488-2.522-1.556-.931-.83-1.559-1.856-1.742-2.172-.183-.315-.02-.486.137-.643.141-.141.314-.366.471-.551.157-.185.209-.315.314-.526.105-.211.052-.395-.026-.552-.079-.158-.709-1.708-.971-2.339-.255-.615-.515-.531-.709-.541-.183-.009-.393-.011-.603-.011s-.551.079-.839.395c-.289.315-1.102 1.078-1.102 2.628s1.128 3.05 1.285 3.26c.157.21 2.219 3.389 5.375 4.752.751.325 1.336.518 1.792.663.753.239 1.438.205 1.979.124.603-.092 1.854-.757 2.116-1.493.263-.735.263-1.366.183-1.493-.079-.125-.289-.209-.603-.367z" />
-            </svg>
-            Comprar
-          </a>
+          {(() => {
+            const colorText = targetColor ? ` en color ${targetColor}` : "";
+            const waText = encodeURIComponent(
+              `Hola! Quería consultar disponibilidad del producto #${index}: ${product.name}${colorText}`,
+            );
+            const waUrl = `https://wa.me/59165864255?text=${waText}`;
+            return (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 print:mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-[#25D366] text-white rounded-full text-[9px] print:text-[7px] font-black uppercase tracking-wider hover:opacity-90 transition-all shadow-sm print:shadow-none no-underline"
+              >
+                <svg className="w-2.5 h-2.5 print:w-2 print:h-2 fill-current" viewBox="0 0 24 24">
+                  <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.246 2.248 3.484 5.232 3.484 8.412 0 6.556-5.338 11.892-11.893 11.892-1.997 0-3.951-.5-5.688-1.448l-6.309 1.656zm6.224-3.669c1.524.905 3.307 1.381 5.122 1.382 5.463 0 9.904-4.442 9.906-9.905 1-2.651-.032-5.147-1.907-7.022-1.875-1.875-4.37-2.907-7.021-2.908-5.463 0-9.905 4.443-9.907 9.905 0 2.129.617 4.148 1.785 5.892l-.398 1.455.42.111zm11.516-7.792c-.314-.158-1.854-.915-2.142-1.018-.289-.105-.499-.158-.709.158-.209.315-.813 1.018-.996 1.227-.183.21-.366.237-.679.081-.313-.158-1.324-.488-2.522-1.556-.931-.83-1.559-1.856-1.742-2.172-.183-.315-.02-.486.137-.643.141-.141.314-.366.471-.551.157-.185.209-.315.314-.526.105-.211.052-.395-.026-.552-.079-.158-.709-1.708-.971-2.339-.255-.615-.515-.531-.709-.541-.183-.009-.393-.011-.603-.011s-.551.079-.839.395c-.289.315-1.102 1.078-1.102 2.628s1.128 3.05 1.285 3.26c.157.21 2.219 3.389 5.375 4.752.751.325 1.336.518 1.792.663.753.239 1.438.205 1.979.124.603-.092 1.854-.757 2.116-1.493.263-.735.263-1.366.183-1.493-.079-.125-.289-.209-.603-.367z" />
+                </svg>
+                Comprar
+              </a>
+            );
+          })()}
         </div>
 
         {/* Right Bottom: Second Image (larger) */}
         <div className="relative aspect-[1/1] print:aspect-square bg-neutral-100 print:bg-gray-50">
-          {secondImage ? (
-            <Image
-              src={secondImage}
-              alt={`${product.name} - vista 2`}
-              fill
-              className="object-contain"
-              sizes="25vw"
-            />
-          ) : mainImage ? (
-            <Image
-              src={mainImage}
-              alt={product.name}
-              fill
-              className="object-contain scale-x-[-1]"
-              sizes="25vw"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              <span className="text-muted/30 text-[8px]">Sin imagen</span>
-            </div>
-          )}
+          {renderSecondImage()}
         </div>
       </div>
     </div>

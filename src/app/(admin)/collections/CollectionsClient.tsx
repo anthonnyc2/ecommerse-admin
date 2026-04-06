@@ -16,12 +16,9 @@ import { formatCurrency } from "@/lib/utils/currency";
 
 function RoiBar({ percent }: { percent: number }) {
   const clamped = Math.min(percent, 100);
-  const color =
-    clamped >= 100
-      ? "bg-green-500"
-      : clamped >= 60
-      ? "bg-amber-400"
-      : "bg-red-500";
+  let color = "bg-red-500";
+  if (clamped >= 100) color = "bg-green-500";
+  else if (clamped >= 60) color = "bg-amber-400";
   return (
     <div className="w-full bg-neutral-100 dark:bg-neutral-800 rounded-full h-2 overflow-hidden">
       <div
@@ -59,14 +56,15 @@ export default function CollectionsClient({
     });
   };
 
+  const getRoiColorText = (percent: number) => {
+    if (percent >= 100) return "text-green-600 dark:text-green-400";
+    if (percent >= 60) return "text-amber-600 dark:text-amber-400";
+    return "text-red-600 dark:text-red-400";
+  };
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <Breadcrumbs
-        items={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: "Colecciones" },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Colecciones" }]} />
 
       {/* Header */}
       <div className="sm:flex sm:items-center sm:justify-between bg-card p-6 rounded-2xl border border-card-border shadow-sm">
@@ -90,7 +88,9 @@ export default function CollectionsClient({
         <div className="bg-card border border-card-border rounded-2xl p-16 text-center">
           <ArchiveBoxIcon className="mx-auto h-12 w-12 text-muted opacity-30 mb-4" />
           <p className="text-sm text-muted font-medium">No hay colecciones aún.</p>
-          <p className="text-xs text-muted mt-1">Crea una colección para empezar a registrar tus pedidos.</p>
+          <p className="text-xs text-muted mt-1">
+            Crea una colección para empezar a registrar tus pedidos.
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4">
@@ -120,28 +120,26 @@ export default function CollectionsClient({
                   {/* Stats row */}
                   <div className="grid grid-cols-3 gap-4 mb-3">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">Invertido</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">
+                        Invertido
+                      </p>
                       <p className="text-sm font-black text-foreground">
                         {formatCurrency(col.totalInvestedBs)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">Recuperado</p>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">
+                        Recuperado
+                      </p>
                       <p className="text-sm font-black text-green-600 dark:text-green-400">
                         {formatCurrency(col.totalRecoveredBs)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">ROI</p>
-                      <p
-                        className={`text-sm font-black ${
-                          col.roiPercent >= 100
-                            ? "text-green-600 dark:text-green-400"
-                            : col.roiPercent >= 60
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-red-600 dark:text-red-400"
-                        }`}
-                      >
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">
+                        ROI
+                      </p>
+                      <p className={`text-sm font-black ${getRoiColorText(col.roiPercent)}`}>
                         {col.roiPercent.toFixed(1)}%
                       </p>
                     </div>

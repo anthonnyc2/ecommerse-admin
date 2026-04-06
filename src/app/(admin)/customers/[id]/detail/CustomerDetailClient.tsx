@@ -21,10 +21,29 @@ interface CustomerDetailClientProps {
   sales: SaleWithDetails[];
 }
 
-export default function CustomerDetailClient({
-  customer,
-  sales,
-}: CustomerDetailClientProps) {
+export default function CustomerDetailClient({ customer, sales }: CustomerDetailClientProps) {
+  const renderPaymentStatus = (status: string) => {
+    if (status === "PAID") {
+      return (
+        <span className="px-2.5 py-1 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-[10px] font-black border border-green-100 dark:border-green-900/50">
+          PAGADO
+        </span>
+      );
+    }
+    if (status === "PARTIAL") {
+      return (
+        <span className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-400 text-[10px] font-black border border-orange-100 dark:border-orange-900/50">
+          PARCIAL
+        </span>
+      );
+    }
+    return (
+      <span className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-[10px] font-black border border-red-100 dark:border-red-900/50">
+        PENDIENTE
+      </span>
+    );
+  };
+
   // Calculate statistics
   const totalSpent = sales.reduce((acc, sale) => acc + sale.total, 0);
   const totalOrders = sales.length;
@@ -62,10 +81,7 @@ export default function CustomerDetailClient({
       name: "Saldo Pendiente",
       value: formatCurrency(outstandingBalance),
       icon: ClockIcon,
-      color:
-        outstandingBalance > 0
-          ? "text-red-600 dark:text-red-400"
-          : "text-muted",
+      color: outstandingBalance > 0 ? "text-red-600 dark:text-red-400" : "text-muted",
       bg:
         outstandingBalance > 0
           ? "bg-red-50 dark:bg-red-950/30"
@@ -86,7 +102,9 @@ export default function CustomerDetailClient({
           </Link>
           <div>
             <h1 className="text-3xl font-black tracking-tight text-foreground">
-              <span className="text-sm font-bold text-muted block uppercase tracking-widest mb-1">Perfil de Cliente</span>
+              <span className="text-sm font-bold text-muted block uppercase tracking-widest mb-1">
+                Perfil de Cliente
+              </span>
               {customer.name}
             </h1>
             <p className="text-muted flex items-center gap-1.5 text-sm">
@@ -119,12 +137,8 @@ export default function CustomerDetailClient({
               <stat.icon className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">
-                {stat.name}
-              </p>
-              <p className="text-2xl font-black text-foreground">
-                {stat.value}
-              </p>
+              <p className="text-xs font-bold text-muted uppercase tracking-wider">{stat.name}</p>
+              <p className="text-2xl font-black text-foreground">{stat.value}</p>
             </div>
           </div>
         ))}
@@ -145,12 +159,8 @@ export default function CustomerDetailClient({
                   <EnvelopeIcon className="h-5 w-5 text-muted" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase">
-                    Email
-                  </p>
-                  <p className="text-sm font-medium">
-                    {customer.email || "No proporcionado"}
-                  </p>
+                  <p className="text-[10px] font-bold text-muted uppercase">Email</p>
+                  <p className="text-sm font-medium">{customer.email || "No proporcionado"}</p>
                 </div>
               </div>
 
@@ -159,20 +169,14 @@ export default function CustomerDetailClient({
                   <PhoneIcon className="h-5 w-5 text-muted" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-muted uppercase">
-                    Teléfono
-                  </p>
-                  <p className="text-sm font-medium">
-                    {customer.phone || "No proporcionado"}
-                  </p>
+                  <p className="text-[10px] font-bold text-muted uppercase">Teléfono</p>
+                  <p className="text-sm font-medium">{customer.phone || "No proporcionado"}</p>
                 </div>
               </div>
 
               {customer.note && (
                 <div className="pt-4 border-t border-card-border">
-                  <p className="text-[10px] font-bold text-muted uppercase mb-2">
-                    Notas internas
-                  </p>
+                  <p className="text-[10px] font-bold text-muted uppercase mb-2">Notas internas</p>
                   <p className="text-sm text-foreground italic bg-neutral-50 dark:bg-neutral-900 p-4 rounded-2xl border border-card-border">
                     &quot;{customer.note}&quot;
                   </p>
@@ -211,10 +215,7 @@ export default function CustomerDetailClient({
                     <th scope="col" className="px-6 py-4 text-left">
                       Estado
                     </th>
-                    <th
-                      scope="col"
-                      className="relative py-4 pl-3 pr-8 text-right"
-                    >
+                    <th scope="col" className="relative py-4 pl-3 pr-8 text-right">
                       <span className="sr-only">Ver</span>
                     </th>
                   </tr>
@@ -229,28 +230,13 @@ export default function CustomerDetailClient({
                         {formatDate(sale.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm">
-                        <span className="text-foreground font-bold">
-                          {sale.items.length}
-                        </span>{" "}
-                        items
+                        <span className="text-foreground font-bold">{sale.items.length}</span> items
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm text-foreground font-black">
                         {formatCurrency(sale.total)}
                       </td>
                       <td className="whitespace-nowrap px-6 py-5 text-sm">
-                        {sale.paymentStatus === "PAID" ? (
-                          <span className="px-2.5 py-1 rounded-lg bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 text-[10px] font-black border border-green-100 dark:border-green-900/50">
-                            PAGADO
-                          </span>
-                        ) : sale.paymentStatus === "PARTIAL" ? (
-                          <span className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-400 text-[10px] font-black border border-orange-100 dark:border-orange-900/50">
-                            PARCIAL
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-[10px] font-black border border-red-100 dark:border-red-900/50">
-                            PENDIENTE
-                          </span>
-                        )}
+                        {renderPaymentStatus(sale.paymentStatus)}
                       </td>
                       <td className="relative whitespace-nowrap px-8 py-5 text-right text-sm">
                         <Link

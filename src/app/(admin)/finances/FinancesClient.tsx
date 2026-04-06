@@ -23,6 +23,18 @@ type Props = {
 };
 
 export default function FinancesClient({ initialAccounts, initialLedger }: Props) {
+  const formatBalance = (amount: number, currency: string) => {
+    if (currency === "BOB") return formatCurrency(amount);
+    const symbol = currency === "USD" ? "$" : "€";
+    return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  const getAccountIcon = (type: string) => {
+    if (type === "BANK") return BuildingLibraryIcon;
+    if (type === "CASH") return BanknotesIcon;
+    return DevicePhoneMobileIcon;
+  };
+
   const accounts = initialAccounts;
   const ledger = initialLedger;
   const [isSeeding, setIsSeeding] = useState(false);
@@ -174,12 +186,7 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {accounts.map((acc) => {
-              const Icon =
-                acc.type === "BANK"
-                  ? BuildingLibraryIcon
-                  : acc.type === "CASH"
-                    ? BanknotesIcon
-                    : DevicePhoneMobileIcon;
+              const Icon = getAccountIcon(acc.type);
 
               return (
                 <div key={acc.id} className="relative group">
@@ -210,11 +217,7 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
                     </div>
 
                     <div className="text-2xl font-black tracking-tight mt-4">
-                      {acc.currency === "BOB"
-                        ? formatCurrency(acc.balance)
-                        : acc.currency === "USD"
-                          ? `$${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                          : `€${acc.balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      {formatBalance(acc.balance, acc.currency)}
                     </div>
                   </Link>
 
@@ -328,19 +331,10 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
                           tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
                         }`}
                       >
-                        {tx.type === "INCOME" ? "+" : "-"}{" "}
-                        {tx.currency === "BOB"
-                          ? formatCurrency(tx.amount)
-                          : tx.currency === "USD"
-                            ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                            : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                        {tx.type === "INCOME" ? "+" : "-"} {formatBalance(tx.amount, tx.currency)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
-                        {tx.currency === "BOB"
-                          ? formatCurrency(tx.runningBalance)
-                          : tx.currency === "USD"
-                            ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                            : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                        {formatBalance(tx.runningBalance, tx.currency)}
                       </td>
                     </tr>
                   );

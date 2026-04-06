@@ -75,12 +75,12 @@ export default async function SalesPage({
             const isActive = statusFilter === filter.value;
             const href = filter.value ? `/sales?status=${filter.value}` : "/sales";
 
-            const count =
-              filter.value === "COMPLETED"
-                ? salesCounts.completed
-                : filter.value === "CANCELLED"
-                  ? salesCounts.cancelled
-                  : salesCounts.total;
+            const getCount = () => {
+              if (filter.value === "COMPLETED") return salesCounts.completed;
+              if (filter.value === "CANCELLED") return salesCounts.cancelled;
+              return salesCounts.total;
+            };
+            const count = getCount();
 
             return (
               <Link
@@ -183,19 +183,27 @@ export default async function SalesPage({
                       </td>
                       <td className="whitespace-nowrap px-3 py-5 text-sm">
                         <div className="flex flex-col gap-1">
-                          {sale.paymentStatus === "PAID" ? (
-                            <span className="inline-flex items-center rounded-lg bg-green-50 dark:bg-green-950/30 px-2 py-0.5 text-[10px] font-black text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50 w-fit">
-                              SALDADO
-                            </span>
-                          ) : sale.paymentStatus === "PARTIAL" ? (
-                            <span className="inline-flex items-center rounded-lg bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 w-fit">
-                              PARCIAL
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-lg bg-red-50 dark:bg-red-950/30 px-2 py-0.5 text-[10px] font-black text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50 w-fit">
-                              PENDIENTE
-                            </span>
-                          )}
+                          {(() => {
+                            if (sale.paymentStatus === "PAID") {
+                              return (
+                                <span className="inline-flex items-center rounded-lg bg-green-50 dark:bg-green-950/30 px-2 py-0.5 text-[10px] font-black text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50 w-fit">
+                                  SALDADO
+                                </span>
+                              );
+                            }
+                            if (sale.paymentStatus === "PARTIAL") {
+                              return (
+                                <span className="inline-flex items-center rounded-lg bg-amber-50 dark:bg-amber-950/30 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-900/50 w-fit">
+                                  PARCIAL
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center rounded-lg bg-red-50 dark:bg-red-950/30 px-2 py-0.5 text-[10px] font-black text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50 w-fit">
+                                PENDIENTE
+                              </span>
+                            );
+                          })()}
 
                           {sale.paymentStatus !== "PAID" && (
                             <span className="text-[10px] font-bold text-red-600 px-1">
