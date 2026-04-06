@@ -43,8 +43,8 @@ export default function FeedbackButton() {
       <div
         style={{
           position: "fixed",
-          bottom: "40px",
-          right: "40px",
+          bottom: "15px",
+          right: "15px",
           zIndex: 99999,
           display: "block",
           pointerEvents: "auto",
