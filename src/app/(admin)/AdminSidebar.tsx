@@ -17,6 +17,7 @@ import {
   ArchiveBoxIcon,
   PrinterIcon,
   CurrencyDollarIcon,
+  LifebuoyIcon,
 } from "@heroicons/react/24/outline";
 
 const navLinks = [
@@ -30,9 +31,15 @@ const navLinks = [
   { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon },
   { href: "/attributes", label: "Atributos", icon: TagIcon },
   { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
+  { href: "?support=true", label: "Soporte", icon: LifebuoyIcon },
 ];
 
 function linkClass(pathname: string, href: string) {
+  // Soporte is a special action link (opens modal via query param), never shows as "active"
+  if (href.startsWith("?")) {
+    return `flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black uppercase tracking-[0.15em] transition-all duration-300 text-muted hover:bg-neutral-100 dark:hover:bg-neutral-900 hover:text-foreground hover:translate-x-1`;
+  }
+
   const isActive = pathname === href || pathname.startsWith(href + "/");
   return `flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black uppercase tracking-[0.15em] transition-all duration-300 ${
     isActive
