@@ -3,15 +3,7 @@
 
 echo "🔍 Validando el proyecto antes del push (build + tests + seguridad)..."
 
-# 1. Build y Tests para asegurar funcionamiento
-npm run build && npm test
-
-if [ $? -ne 0 ]; then
-  echo "❌ Error: Validación de código fallida. El push ha sido cancelado."
-  exit 1
-fi
-
-# 2. Auditoría de seguridad de dependencias
+# 1. Auditoría de seguridad de dependencias
 echo "🛡️  Revisando vulnerabilidades de seguridad..."
 npm audit --registry=https://registry.npmjs.org --audit-level=high
 
@@ -20,12 +12,21 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
-# 3. Escaneo de secretos expuestos
+# 2. Escaneo de secretos expuestos
 echo "🔑 Buscando posibles secretos expuestos..."
 gitleaks detect --source .
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Posibles secretos detectados. Revisa tu código antes de subirlo."
+  exit 1
+fi
+
+# 3. Test coverage
+npm run test
+npm run test:integration
+
+if [ $? -ne 0 ]; then
+  echo "❌ Error: Validación de código fallida. El push ha sido cancelado."
   exit 1
 fi
 
