@@ -21,6 +21,9 @@ export const MESSAGES = {
     // Generales
     DB_FETCH_ERROR: "Error al intentar consultar los datos de la base de datos.",
     VARIANT_COST_FAILED: "Error al intentar obtener los costos históricos de los productos.",
+    UNKNOWN: "Error desconocido",
+    PO_REQUIRED_ITEMS: "Debes agregar al menos un producto al pedido.",
+    CSV_IMPORT_FAILED: "Error desconocido al importar.",
   },
 
   SUCCESS: {
@@ -34,5 +37,8 @@ export const MESSAGES = {
   VALIDATIONS: {
     REQUIRED_FIELD: "Este campo es obligatorio.",
     INVALID_EMAIL: "El formato de correo electrónico no es válido.",
+    RATE_REQUIRED: "La tasa de cambio es requerida.",
+    RATE_INVALID: "La tasa de cambio es obligatoria y debe ser mayor a 0.",
+    COST_REQUIRED: "Todos los productos deben tener un costo en euros mayor a 0.",
   },
 };

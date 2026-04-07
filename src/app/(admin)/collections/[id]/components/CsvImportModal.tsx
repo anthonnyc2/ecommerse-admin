@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { XMarkIcon, PlusIcon, ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { formatNumber } from "@/lib/utils/currency";
-import { importCsvAction, CsvImportRow } from "../actions";
+import { importCsvAction } from "../actions";
+import { CsvImportRow } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import { STYLES, ImportConfig } from "../utils";
+import { MESSAGES } from "@/lib/messages";
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -156,7 +158,7 @@ export default function CsvImportModal({
   const handleConfirmImport = () => {
     const exchangeRate = parseFloat(importConfig.exchangeRate);
     if (isNaN(exchangeRate) || exchangeRate <= 0) {
-      alert("La tasa de cambio es requerida.");
+      alert(MESSAGES.VALIDATIONS.RATE_REQUIRED);
       return;
     }
 

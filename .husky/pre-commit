@@ -14,5 +14,12 @@ if [ $? -ne 0 ]; then
   exit 1
 fi
 
+npm run build
+
+if [ $? -ne 0 ]; then
+  echo "❌ Error: Validación de código fallida. El commit ha sido cancelado."
+  exit 1
+fi
+
 echo "✅ Validación exitosa. Procediendo con el commit..."
 exit 0
