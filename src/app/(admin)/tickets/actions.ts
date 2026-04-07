@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { NotionTicketRepository } from "@/infrastructure/notion/NotionTicketRepository";
 import { CreateTicket } from "@/core/use-cases/tickets/CreateTicket";
 import { TicketType, TicketPriority } from "@/core/domain/repositories/ITicketRepository";
@@ -30,6 +31,7 @@ export async function createTicketAction(
 
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const message = error instanceof Error ? error.message : "Error desconocido";
     console.error("Notion Ticket Error:", error);
     return { success: false, error: message };

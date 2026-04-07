@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { CancelSale } from "@/core/use-cases/CancelSale";
@@ -14,6 +15,7 @@ export async function cancelSaleAction(saleId: string) {
 
     await useCase.execute(saleId);
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return { error: err.message };
   }
@@ -34,6 +36,7 @@ export async function updateSaleCustomerAction(saleId: string, customerId: strin
 
     await useCase.execute(saleId, customerId);
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return { error: err.message };
   }

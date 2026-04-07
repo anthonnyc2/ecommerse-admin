@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@/infrastructure/supabase/server';
-import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
+import { NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
+import { createClient } from "@/infrastructure/supabase/server";
+import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 
 export async function GET(request: Request) {
   try {
@@ -9,11 +10,12 @@ export async function GET(request: Request) {
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
-    
+
     const colors = await repository.getAllColors(onlyInUse);
-    
+
     return NextResponse.json(colors);
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

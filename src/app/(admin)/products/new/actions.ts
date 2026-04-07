@@ -1,36 +1,37 @@
-'use server';
+"use server";
 
-import { createClient } from '@/infrastructure/supabase/server';
-import { CreateProduct } from '@/core/use-cases/CreateProduct';
-import { SupabaseProductRepository } from '@/infrastructure/supabase/SupabaseProductRepository';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-import { revalidateCatalog } from '@/lib/revalidate';
+import * as Sentry from "@sentry/nextjs";
+import { createClient } from "@/infrastructure/supabase/server";
+import { CreateProduct } from "@/core/use-cases/CreateProduct";
+import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { revalidateCatalog } from "@/lib/revalidate";
 
 export async function createProductAction(prevState: unknown, formData: FormData) {
   try {
-    const name = formData.get('name') as string;
-    const description = formData.get('description') as string;
-    const category = formData.get('category') as string;
-    const categoryId = formData.get('categoryId') as string;
-    const brand = formData.get('brand') as string;
-    const active = formData.get('active') === 'true';
+    const name = formData.get("name") as string;
+    const description = formData.get("description") as string;
+    const category = formData.get("category") as string;
+    const categoryId = formData.get("categoryId") as string;
+    const brand = formData.get("brand") as string;
+    const active = formData.get("active") === "true";
 
     if (!category) {
-      throw new Error('La categoría es obligatoria');
+      throw new Error("La categoría es obligatoria");
     }
 
     // Parse dynamic variants
-    const skus = formData.getAll('variant_sku') as string[];
-    const prices = formData.getAll('variant_price') as string[];
-    const compareAtPrices = formData.getAll('variant_compare_at_price') as string[];
-    const sizes = formData.getAll('variant_size') as string[];
-    const colors = formData.getAll('variant_color') as string[];
-    const colorIds = formData.getAll('variant_color_id') as string[];
-    const costEurs = formData.getAll('variant_cost_eur') as string[];
-    const shippingEurs = formData.getAll('variant_shipping_eur') as string[];
-    const exchangeRates = formData.getAll('variant_exchange_rate') as string[];
-    const costPriceBss = formData.getAll('variant_cost_price_bs') as string[];
+    const skus = formData.getAll("variant_sku") as string[];
+    const prices = formData.getAll("variant_price") as string[];
+    const compareAtPrices = formData.getAll("variant_compare_at_price") as string[];
+    const sizes = formData.getAll("variant_size") as string[];
+    const colors = formData.getAll("variant_color") as string[];
+    const colorIds = formData.getAll("variant_color_id") as string[];
+    const costEurs = formData.getAll("variant_cost_eur") as string[];
+    const shippingEurs = formData.getAll("variant_shipping_eur") as string[];
+    const exchangeRates = formData.getAll("variant_exchange_rate") as string[];
+    const costPriceBss = formData.getAll("variant_cost_price_bs") as string[];
 
     const variants = skus.map((sku, index) => ({
       sku,
@@ -46,33 +47,47 @@ export async function createProductAction(prevState: unknown, formData: FormData
     }));
 
     // Parse images from JSON
-    const imagesJson = formData.get('images_json') as string;
+    const imagesJson = formData.get("images_json") as string;
     const imagesRaw = imagesJson ? JSON.parse(imagesJson) : [];
-    const images = imagesRaw.map((img: { url: string; position: number; color: string | null; colorId: string | null }) => ({
-      url: img.url,
-      position: img.position,
-      color: img.color,
-      colorId: img.colorId
-    }));
+    const images = imagesRaw.map(
+      (img: { url: string; position: number; color: string | null; colorId: string | null }) => ({
+        url: img.url,
+        position: img.position,
+        color: img.color,
+        colorId: img.colorId,
+      }),
+    );
 
     // Slug generation (basic example)
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "");
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     const useCase = new CreateProduct(repository);
 
     await useCase.execute(
-      { name, slug, description: description || null, category: category || null, categoryId: categoryId || null, brand: brand || null, active },
+      {
+        name,
+        slug,
+        description: description || null,
+        category: category || null,
+        categoryId: categoryId || null,
+        brand: brand || null,
+        active,
+      },
       variants,
-      images
+      images,
     );
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return { error: err.message };
   }
 
-  revalidatePath('/products');
+  revalidatePath("/products");
   revalidateCatalog();
-  redirect('/products');
+  redirect("/products");
 }

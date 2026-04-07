@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
@@ -67,6 +68,7 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
+    Sentry.captureException(error);
     return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
@@ -124,6 +126,7 @@ export async function updatePurchaseOrderAction(
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
+    Sentry.captureException(error);
     return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
@@ -165,6 +168,7 @@ export async function receivePurchaseOrderAction(
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
+    Sentry.captureException(error);
     return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
@@ -181,6 +185,7 @@ export async function cancelPurchaseOrderAction(orderId: string, collectionId: s
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
+    Sentry.captureException(error);
     return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
@@ -206,6 +211,7 @@ export async function importCsvAction(payload: ImportPurchaseOrderCsvInput) {
 
     return result;
   } catch (error) {
+    Sentry.captureException(error);
     return {
       success: false,
       error: error instanceof Error ? error.message : MESSAGES.ERRORS.CSV_IMPORT_FAILED,

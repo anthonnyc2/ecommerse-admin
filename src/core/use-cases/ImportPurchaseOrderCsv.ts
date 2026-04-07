@@ -3,7 +3,7 @@ import { ICollectionRepository } from "../domain/repositories/ICollectionReposit
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 import { CurrencyType } from "../domain/entities/Account";
-import { ProductVariant } from "../domain/entities/Product";
+import { ProductWithDetails, ProductVariant } from "../domain/entities/Product";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 
 export interface CsvImportRow {
@@ -49,6 +49,11 @@ function normalize(str: string) {
 }
 
 export class ImportPurchaseOrderCsv {
+  private categoryMap = new Map<string, { id: string; name: string; code?: string | null }>();
+  private colorMap = new Map<string, { id: string; name: string }>();
+  private existingProductMap = new Map<string, ProductWithDetails>();
+  private skuToProductMap = new Map<string, string>();
+
   constructor(
     private productRepo: IProductRepository,
     private collectionRepo: ICollectionRepository,
@@ -56,279 +61,297 @@ export class ImportPurchaseOrderCsv {
   ) {}
 
   async execute(input: ImportPurchaseOrderCsvInput): Promise<ImportPurchaseOrderCsvResult> {
-    const { collectionId, supplier, orderDate, exchangeRate, shippingEur, notes, rows } = input;
+    const { rows } = input;
 
     if (!rows || rows.length === 0) {
       return { success: false, error: "El archivo CSV está vacío." };
     }
 
     try {
-      // 1. Load categories and colors for ID resolution
-      const [categories, colors] = await Promise.all([
-        this.productRepo.getAllCategories(),
-        this.productRepo.getAllColors(),
-      ]);
+      await this.prepareContext();
 
-      const categoryMap = new Map(categories.map((c) => [normalize(c.name), c]));
-      const colorMap = new Map(colors.map((c) => [normalize(c.name), c]));
-
-      // 2. Pre-validation and ID resolution
-      const validationErrors: string[] = [];
-      const internalDuplicates = new Map<string, number>();
-      const productBrandMap = new Map<string, string>(); // productName -> brand
-
-      // Pre-requisite: Fetch all existing products to check for SKU conflicts
-      const allExistingProducts = await this.productRepo.getAllProducts();
-      const existingProductMap = new Map(allExistingProducts.map((p) => [normalize(p.name), p]));
-      const skuToProductMap = new Map<string, string>(); // normalizedSku -> productName
-      for (const p of allExistingProducts) {
-        for (const v of p.variants) {
-          if (v.sku) skuToProductMap.set(normalize(v.sku), p.name);
-        }
-      }
-
-      // --- Validation Loop ---
-      for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
-        const rowNum = i + 2; // +1 zero-indexed, +1 header row
-
-        const productKey = normalize(row.productName);
-
-        // A. Quality Checks
-        if (row.productName.trim().length < 3) {
-          validationErrors.push(
-            `Fila ${rowNum}: El nombre "${row.productName}" es demasiado corto.`,
-          );
-        }
-        if (row.quantity <= 0)
-          validationErrors.push(`Fila ${rowNum}: La cantidad debe ser mayor a 0.`);
-        if (row.price <= 0) validationErrors.push(`Fila ${rowNum}: El precio debe ser mayor a 0.`);
-        if (row.costEur <= 0) validationErrors.push(`Fila ${rowNum}: El costo debe ser mayor a 0.`);
-
-        // B. Internal Duplicates (Product + Color + Size)
-        const variantKey = `${productKey}|${normalize(row.color)}|${normalize(row.size)}`;
-        if (internalDuplicates.has(variantKey)) {
-          validationErrors.push(
-            `Fila ${rowNum}: Fila duplicada. La variante "${row.productName} (${row.color}) [${row.size}]" ya está en la fila ${internalDuplicates.get(variantKey)}.`,
-          );
-        } else {
-          internalDuplicates.set(variantKey, rowNum);
-        }
-
-        // C. Brand Consistency
-        if (
-          productBrandMap.has(productKey) &&
-          productBrandMap.get(productKey) !== (row.brand || "")
-        ) {
-          validationErrors.push(
-            `Fila ${rowNum}: Marca inconsistente para el producto "${row.productName}". Se esperaba "${productBrandMap.get(productKey)}".`,
-          );
-        } else {
-          productBrandMap.set(productKey, row.brand || "");
-        }
-
-        // D. Existence Checks
-        if (!categoryMap.has(normalize(row.category))) {
-          validationErrors.push(
-            `Fila ${rowNum}: La categoría "${row.category}" no existe en el sistema.`,
-          );
-        }
-        if (!colorMap.has(normalize(row.color))) {
-          validationErrors.push(`Fila ${rowNum}: El color "${row.color}" no existe en el sistema.`);
-        }
-
-        // E. SKU Conflicts (Against DB)
-        if (row.sku) {
-          const normSku = normalize(row.sku);
-          const ownerName = skuToProductMap.get(normSku);
-          if (ownerName && normalize(ownerName) !== productKey) {
-            validationErrors.push(
-              `Fila ${rowNum}: El SKU "${row.sku}" ya está en uso por otro producto: "${ownerName}".`,
-            );
-          }
-        }
-      }
-
+      const validationErrors = await this.validateRows(rows);
       if (validationErrors.length > 0) {
         return { success: false, validationErrors };
       }
 
-      // 3. Group rows by product name for processing
-      const productGroups = new Map<string, CsvImportRow[]>();
-      for (const row of rows) {
-        const key = normalize(row.productName);
-        if (!productGroups.has(key)) productGroups.set(key, []);
-        productGroups.get(key)!.push(row);
-      }
-
-      // 4. Create/find products and build variant list
+      const productGroups = this.groupRowsByProduct(rows);
       const orderItems: { variantId: string; quantityOrdered: number; costEur: number }[] = [];
 
       for (const [productKey, productRows] of productGroups) {
-        const firstRow = productRows[0];
-        const categoryEntry = categoryMap.get(normalize(firstRow.category))!; // Guaranteed to exist by validation
-        const categoryName = categoryEntry.name;
-        const categoryId = categoryEntry.id;
-        const catCode = categoryEntry.code || stripAccents(categoryName).slice(0, 3).toUpperCase();
-
-        const productCode = generateProductCode();
-
-        let productId: string;
-        if (existingProductMap.has(productKey)) {
-          productId = existingProductMap.get(productKey)!.id;
-        } else {
-          const slug =
-            firstRow.productName
-              .toLowerCase()
-              .normalize("NFD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/(^-|-$)/g, "") +
-            "-" +
-            Date.now();
-
-          const newProduct = await this.productRepo.createProduct({
-            name: firstRow.productName.trim(),
-            slug,
-            description: null,
-            category: categoryName,
-            categoryId,
-            brand: firstRow.brand || null,
-            active: true,
-          });
-          productId = newProduct.id;
-          existingProductMap.set(productKey, { ...newProduct, variants: [], images: [] });
-        }
-
-        // 5. Process variants for this product
-        const existingVariants = existingProductMap.get(productKey)?.variants || [];
-        const variantsToCreateMap = new Map<
-          string,
-          {
-            variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">;
-            rows: CsvImportRow[];
-          }
-        >();
-
-        for (const row of productRows) {
-          const colorEntry = colorMap.get(normalize(row.color))!; // Guaranteed to exist
-          const colorName = colorEntry.name;
-          const size = row.size?.trim() || null;
-          const variantKey = `${normalize(colorName)}|${normalize(size || "")}`;
-
-          // A. Try to find in DB
-          const existing = existingVariants.find(
-            (v) =>
-              normalize(v.color || "") === normalize(colorName) &&
-              normalize(v.size || "") === normalize(size || ""),
-          );
-
-          if (existing) {
-            orderItems.push({
-              variantId: existing.id,
-              quantityOrdered: row.quantity,
-              costEur: row.costEur,
-            });
-          } else {
-            // B. Not in DB, check if already in our creation batch
-            if (variantsToCreateMap.has(variantKey)) {
-              variantsToCreateMap.get(variantKey)!.rows.push(row);
-            } else {
-              // Use standard SKU formatting identical to manual registration
-              const sku = row.sku?.trim() || formatSKU(catCode, productCode, colorName, size || "");
-
-              const costPriceBs = row.costEur * exchangeRate;
-
-              variantsToCreateMap.set(variantKey, {
-                variant: {
-                  productId,
-                  sku,
-                  price: row.price,
-                  compareAtPrice: row.compareAtPrice,
-                  color: colorName,
-                  colorId: colorEntry?.id ?? null,
-                  size: size,
-                  costEur: row.costEur,
-                  shippingEur: 0,
-                  exchangeRate,
-                  costPriceBs,
-                },
-                rows: [row],
-              });
-            }
-          }
-        }
-
-        // 6. Create all pending variants in one go
-        if (variantsToCreateMap.size > 0) {
-          const batch = Array.from(variantsToCreateMap.values());
-          const createdVariants = await this.productRepo.createProductVariants(
-            batch.map((b) => b.variant),
-          );
-
-          for (let i = 0; i < createdVariants.length; i++) {
-            const cv = createdVariants[i];
-            const originalRows = batch[i].rows;
-            // Add all rows that correspond to this new variant
-            for (const r of originalRows) {
-              orderItems.push({
-                variantId: cv.id,
-                quantityOrdered: r.quantity,
-                costEur: r.costEur,
-              });
-            }
-          }
-        }
+        const productId = await this.getOrCreateProduct(productKey, productRows[0]);
+        await this.processProductVariants(
+          productId,
+          productKey,
+          productRows,
+          orderItems,
+          input.exchangeRate,
+        );
       }
 
-      // 6. Create the PENDING purchase order — NO inventory changes
       const order = await this.collectionRepo.createPurchaseOrder({
-        collectionId,
-        supplier: supplier || null,
-        orderDate,
-        exchangeRate,
-        shippingEur: shippingEur ?? null,
-        notes: notes || "Importado desde CSV",
+        collectionId: input.collectionId,
+        supplier: input.supplier || null,
+        orderDate: input.orderDate,
+        exchangeRate: input.exchangeRate,
+        shippingEur: input.shippingEur ?? null,
+        notes: input.notes || "Importado desde CSV",
         items: orderItems,
       });
 
-      // 7. Registro Financiero (Si se solicitó)
       if (input.registrarPago && input.accountId && input.accountId !== "none") {
-        const accCurrency = input.accountCurrency || "BOB";
-        const totalItemsEur = rows.reduce((sum, r) => sum + r.quantity * r.costEur, 0);
-
-        if (totalItemsEur > 0) {
-          const rateToUse = input.customRate || exchangeRate;
-          const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-
-          try {
-            await this.financialRepo.createTransaction({
-              accountId: input.accountId,
-              type: "EXPENSE",
-              amount,
-              currency: accCurrency,
-              referenceType: "PURCHASE_ORDER",
-              referenceId: order.id,
-              description: `Pago de productos (CSV) - Pedido a ${supplier || "Proveedor"} - Colección ${collectionId.slice(0, 8)}`,
-              exchangeRate: accCurrency === "EUR" ? undefined : rateToUse,
-            });
-          } catch (financialError) {
-            // ROLLBACK: Delete the orphans order if financial registration fails
-            await this.collectionRepo.deletePurchaseOrder(order.id);
-            throw financialError;
-          }
-        }
+        await this.registerFinancialTransaction(input, order.id);
       }
 
-      return {
-        success: true,
-        order,
-      };
+      return { success: true, order };
     } catch (error) {
       return {
         success: false,
         error: error instanceof Error ? error.message : "Error desconocido al importar.",
       };
+    }
+  }
+
+  private async prepareContext() {
+    const [categories, colors, allExistingProducts] = await Promise.all([
+      this.productRepo.getAllCategories(),
+      this.productRepo.getAllColors(),
+      this.productRepo.getAllProducts(),
+    ]);
+
+    this.categoryMap = new Map(categories.map((c) => [normalize(c.name), c]));
+    this.colorMap = new Map(colors.map((c) => [normalize(c.name), c]));
+    this.existingProductMap = new Map(allExistingProducts.map((p) => [normalize(p.name), p]));
+
+    this.skuToProductMap.clear();
+    for (const p of allExistingProducts) {
+      for (const v of p.variants) {
+        if (v.sku) this.skuToProductMap.set(normalize(v.sku), p.name);
+      }
+    }
+  }
+
+  private async validateRows(rows: CsvImportRow[]): Promise<string[]> {
+    const validationErrors: string[] = [];
+    const internalDuplicates = new Map<string, number>();
+    const productBrandMap = new Map<string, string>();
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const rowNum = i + 2;
+      const productKey = normalize(row.productName);
+
+      this.checkRowQuality(row, rowNum, validationErrors);
+      this.checkInternalDuplicates(row, rowNum, productKey, internalDuplicates, validationErrors);
+      this.checkBrandConsistency(row, rowNum, productKey, productBrandMap, validationErrors);
+      this.checkExistence(row, rowNum, validationErrors);
+      this.checkSkuConflicts(row, rowNum, productKey, validationErrors);
+    }
+
+    return validationErrors;
+  }
+
+  private checkRowQuality(row: CsvImportRow, rowNum: number, errors: string[]) {
+    if (row.productName.trim().length < 3) {
+      errors.push(`Fila ${rowNum}: El nombre "${row.productName}" es demasiado corto.`);
+    }
+    if (row.quantity <= 0) errors.push(`Fila ${rowNum}: La cantidad debe ser mayor a 0.`);
+    if (row.price <= 0) errors.push(`Fila ${rowNum}: El precio debe ser mayor a 0.`);
+    if (row.costEur <= 0) errors.push(`Fila ${rowNum}: El costo debe ser mayor a 0.`);
+  }
+
+  private checkInternalDuplicates(
+    row: CsvImportRow,
+    rowNum: number,
+    productKey: string,
+    duplicates: Map<string, number>,
+    errors: string[],
+  ) {
+    const variantKey = `${productKey}|${normalize(row.color)}|${normalize(row.size)}`;
+    if (duplicates.has(variantKey)) {
+      errors.push(
+        `Fila ${rowNum}: Fila duplicada. La variante "${row.productName} (${row.color}) [${row.size}]" ya está en la fila ${duplicates.get(variantKey)}.`,
+      );
+    } else {
+      duplicates.set(variantKey, rowNum);
+    }
+  }
+
+  private checkBrandConsistency(
+    row: CsvImportRow,
+    rowNum: number,
+    productKey: string,
+    brandMap: Map<string, string>,
+    errors: string[],
+  ) {
+    const brand = row.brand || "";
+    if (brandMap.has(productKey) && brandMap.get(productKey) !== brand) {
+      errors.push(
+        `Fila ${rowNum}: Marca inconsistente para el producto "${row.productName}". Se esperaba "${brandMap.get(productKey)}".`,
+      );
+    } else {
+      brandMap.set(productKey, brand);
+    }
+  }
+
+  private checkExistence(row: CsvImportRow, rowNum: number, errors: string[]) {
+    if (!this.categoryMap.has(normalize(row.category))) {
+      errors.push(`Fila ${rowNum}: La categoría "${row.category}" no existe en el sistema.`);
+    }
+    if (!this.colorMap.has(normalize(row.color))) {
+      errors.push(`Fila ${rowNum}: El color "${row.color}" no existe en el sistema.`);
+    }
+  }
+
+  private checkSkuConflicts(
+    row: CsvImportRow,
+    rowNum: number,
+    productKey: string,
+    errors: string[],
+  ) {
+    if (row.sku) {
+      const normSku = normalize(row.sku);
+      const ownerName = this.skuToProductMap.get(normSku);
+      if (ownerName && normalize(ownerName) !== productKey) {
+        errors.push(
+          `Fila ${rowNum}: El SKU "${row.sku}" ya está en uso por otro producto: "${ownerName}".`,
+        );
+      }
+    }
+  }
+
+  private groupRowsByProduct(rows: CsvImportRow[]): Map<string, CsvImportRow[]> {
+    const productGroups = new Map<string, CsvImportRow[]>();
+    for (const row of rows) {
+      const key = normalize(row.productName);
+      if (!productGroups.has(key)) productGroups.set(key, []);
+      productGroups.get(key)!.push(row);
+    }
+    return productGroups;
+  }
+
+  private async getOrCreateProduct(productKey: string, firstRow: CsvImportRow): Promise<string> {
+    if (this.existingProductMap.has(productKey)) {
+      return this.existingProductMap.get(productKey)!.id;
+    }
+
+    const categoryEntry = this.categoryMap.get(normalize(firstRow.category))!;
+    const slug =
+      normalize(firstRow.productName)
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") +
+      "-" +
+      Date.now();
+
+    const newProduct = await this.productRepo.createProduct({
+      name: firstRow.productName.trim(),
+      slug,
+      description: null,
+      category: categoryEntry.name,
+      categoryId: categoryEntry.id,
+      brand: firstRow.brand || null,
+      active: true,
+    });
+
+    this.existingProductMap.set(productKey, { ...newProduct, variants: [], images: [] });
+    return newProduct.id;
+  }
+
+  private async processProductVariants(
+    productId: string,
+    productKey: string,
+    productRows: CsvImportRow[],
+    orderItems: { variantId: string; quantityOrdered: number; costEur: number }[],
+    exchangeRate: number,
+  ) {
+    const existingVariants = this.existingProductMap.get(productKey)?.variants || [];
+
+    const categoryEntry = this.categoryMap.get(normalize(productRows[0].category))!;
+    const catCode =
+      categoryEntry.code || stripAccents(categoryEntry.name).slice(0, 3).toUpperCase();
+    const productCode = generateProductCode();
+
+    const variantsByColorSize = new Map<
+      string,
+      { variant: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">; rows: CsvImportRow[] }
+    >();
+
+    for (const row of productRows) {
+      const colorEntry = this.colorMap.get(normalize(row.color))!;
+      const variantKey = `${normalize(colorEntry.name)}|${normalize(row.size || "")}`;
+
+      const existing = existingVariants.find(
+        (v: ProductVariant) =>
+          normalize(v.color || "") === normalize(colorEntry.name) &&
+          normalize(v.size || "") === normalize(row.size || ""),
+      );
+
+      if (existing) {
+        orderItems.push({
+          variantId: existing.id,
+          quantityOrdered: row.quantity,
+          costEur: row.costEur,
+        });
+      } else if (variantsByColorSize.has(variantKey)) {
+        variantsByColorSize.get(variantKey)!.rows.push(row);
+      } else {
+        const sku =
+          row.sku?.trim() || formatSKU(catCode, productCode, colorEntry.name, row.size || "");
+        variantsByColorSize.set(variantKey, {
+          variant: {
+            productId,
+            sku,
+            price: row.price,
+            compareAtPrice: row.compareAtPrice,
+            color: colorEntry.name,
+            colorId: colorEntry.id,
+            size: row.size || null,
+            costEur: row.costEur,
+            shippingEur: 0,
+            exchangeRate,
+            costPriceBs: row.costEur * exchangeRate,
+          },
+          rows: [row],
+        });
+      }
+    }
+
+    if (variantsByColorSize.size > 0) {
+      const batch = Array.from(variantsByColorSize.values());
+      const createdVariants = await this.productRepo.createProductVariants(
+        batch.map((b) => b.variant),
+      );
+      createdVariants.forEach((cv, idx) => {
+        batch[idx].rows.forEach((r) =>
+          orderItems.push({ variantId: cv.id, quantityOrdered: r.quantity, costEur: r.costEur }),
+        );
+      });
+    }
+  }
+
+  private async registerFinancialTransaction(input: ImportPurchaseOrderCsvInput, orderId: string) {
+    const accCurrency = input.accountCurrency || "BOB";
+    const totalItemsEur = input.rows.reduce((sum, r) => sum + r.quantity * r.costEur, 0);
+
+    if (totalItemsEur <= 0) return;
+
+    const rateToUse = input.customRate || input.exchangeRate;
+    const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
+
+    try {
+      await this.financialRepo.createTransaction({
+        accountId: input.accountId!,
+        type: "EXPENSE",
+        amount,
+        currency: accCurrency,
+        referenceType: "PURCHASE_ORDER",
+        referenceId: orderId,
+        description: `Pago de productos (CSV) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
+        exchangeRate: accCurrency === "EUR" ? undefined : rateToUse,
+      });
+    } catch (financialError) {
+      await this.collectionRepo.deletePurchaseOrder(orderId);
+      throw financialError;
     }
   }
 }

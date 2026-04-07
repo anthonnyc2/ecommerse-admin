@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { GetCatalogProducts } from "@/core/use-cases/GetCatalogProducts";
@@ -19,61 +20,10 @@ export async function GET(request: NextRequest) {
     const repository = new SupabaseProductRepository(supabase);
     const useCase = new GetCatalogProducts(repository);
 
-    // --- sort=mix: per-category parallel queries, then interleave ---
-    //
-    // Instead of fetching ALL products (which doesn't scale), we:
-    //   1. Get the list of active categories (lightweight)
-    //   2. Fetch a small number of products per category IN PARALLEL
-    //   3. Interleave them and return the first `limit`
-    //
-    // Cost: O(numCategories × perCat) rows — stays small regardless of catalog size.
     if (sortBy === "mix") {
-      // Step 1: get active category names
-      const filtersData = await repository.getCatalogFilters();
-      const categories = filtersData.categories; // string[]
-
-      if (categories.length === 0) {
-        return NextResponse.json({ products: [], total: 0 });
-      }
-
-      // How many products to fetch per category:
-      // At least 2, enough so the round-robin can fill `requestedLimit` slots.
-      const perCat = Math.max(Math.ceil(requestedLimit / categories.length) + 1, 2);
-
-      // Optional filters from query params (colors, sizes, etc.)
-      const extraFilters = {
-        colors: searchParams.get("colors")?.split(",").filter(Boolean),
-        sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
-      };
-
-      // Step 2: parallel queries — one per category + one for total count
-      const [totalResult, ...catResults] = await Promise.all([
-        useCase.execute({ page: 1, limit: 1 }), // cheap count query
-        ...categories.map((cat) =>
-          useCase.execute({ category: [cat], ...extraFilters, page: 1, limit: perCat }, undefined),
-        ),
-      ]);
-
-      // Step 3: interleave round-robin across category buckets
-      const buckets = catResults.map((r) => [...r.products]);
-      const mixed: PublicProductWithDetails[] = [];
-      let hasMoreBuckets = true;
-      while (hasMoreBuckets && mixed.length < requestedLimit) {
-        hasMoreBuckets = false;
-        for (const bucket of buckets) {
-          if (mixed.length >= requestedLimit) break;
-          const item = bucket.shift();
-          if (item) {
-            mixed.push(item);
-            if (bucket.length > 0) hasMoreBuckets = true;
-          }
-        }
-      }
-
-      return NextResponse.json({ products: mixed, total: totalResult.total });
+      return handleMixSort(searchParams, requestedLimit, repository, useCase);
     }
 
-    // --- Normal flow ---
     const filters: CatalogFilters = {
       category: searchParams.get("category")?.split(",").filter(Boolean),
       colors: searchParams.get("colors")?.split(",").filter(Boolean),
@@ -85,10 +35,55 @@ export async function GET(request: NextRequest) {
     };
 
     const result = await useCase.execute(filters, sortBy);
-
     return NextResponse.json(result);
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
+}
+
+async function handleMixSort(
+  searchParams: URLSearchParams,
+  requestedLimit: number,
+  repository: SupabaseProductRepository,
+  useCase: GetCatalogProducts,
+) {
+  const filtersData = await repository.getCatalogFilters();
+  const categories = filtersData.categories;
+
+  if (categories.length === 0) {
+    return NextResponse.json({ products: [], total: 0 });
+  }
+
+  const perCat = Math.max(Math.ceil(requestedLimit / categories.length) + 1, 2);
+  const extraFilters = {
+    colors: searchParams.get("colors")?.split(",").filter(Boolean),
+    sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
+  };
+
+  const [totalResult, ...catResults] = await Promise.all([
+    useCase.execute({ page: 1, limit: 1 }),
+    ...categories.map((cat) =>
+      useCase.execute({ category: [cat], ...extraFilters, page: 1, limit: perCat }, undefined),
+    ),
+  ]);
+
+  const buckets = catResults.map((r) => [...r.products]);
+  const mixed: PublicProductWithDetails[] = [];
+  let hasMoreBuckets = true;
+
+  while (hasMoreBuckets && mixed.length < requestedLimit) {
+    hasMoreBuckets = false;
+    for (const bucket of buckets) {
+      if (mixed.length >= requestedLimit) break;
+      const item = bucket.shift();
+      if (item) {
+        mixed.push(item);
+        if (bucket.length > 0) hasMoreBuckets = true;
+      }
+    }
+  }
+
+  return NextResponse.json({ products: mixed, total: totalResult.total });
 }
