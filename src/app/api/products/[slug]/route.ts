@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { GetPublicProductBySlug } from "@/core/use-cases/GetPublicProductBySlug";
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     return NextResponse.json(product);
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

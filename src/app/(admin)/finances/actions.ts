@@ -1,11 +1,22 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetAccounts } from "@/core/use-cases/financial/GetAccounts";
 import { RegisterInternalTransfer } from "@/core/use-cases/financial/RegisterInternalTransfer";
 import { ReferenceType, TransactionType } from "@/core/domain/entities/Transaction";
+
+const FINANCES_PATH = "/finances";
+
+type FinanceTransactionType = "INCOME" | "EXPENSE";
+type FinanceCurrencyType = "USD" | "BOB" | "EUR";
+type FinanceReferenceType = "MANUAL" | "INITIAL_BALANCE" | "TRANSFER";
+
+function getErrorMessage(error: unknown, defaultMsg: string): string {
+  return error instanceof Error ? error.message : defaultMsg;
+}
 
 export async function seedInitialAccountsAction() {
   const supabase = await createClient();
@@ -53,7 +64,7 @@ export async function seedInitialAccountsAction() {
     initialBalance: 0,
   });
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -101,10 +112,10 @@ export async function createManualTransactionAction(formData: FormData) {
   const repo = new SupabaseFinancialRepository(supabase);
 
   const accountId = formData.get("accountId") as string;
-  const type = formData.get("type") as "INCOME" | "EXPENSE";
+  const type = formData.get("type") as FinanceTransactionType;
   const amount = parseFloat(formData.get("amount") as string);
-  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
-  const referenceType = formData.get("referenceType") as "MANUAL" | "INITIAL_BALANCE" | "TRANSFER";
+  const currency = formData.get("currency") as FinanceCurrencyType;
+  const referenceType = formData.get("referenceType") as FinanceReferenceType;
   const exchangeRateStr = formData.get("exchangeRate") as string | null;
   const description = formData.get("description") as string;
 
@@ -123,10 +134,11 @@ export async function createManualTransactionAction(formData: FormData) {
       description: description || "Transacción manual",
     });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error creando transacción" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error creando transacción") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -160,10 +172,11 @@ export async function createTransferAction(formData: FormData) {
       description,
     });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error al procesar transferencia" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error al procesar transferencia") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -172,9 +185,9 @@ export async function updateTransactionAction(id: string, formData: FormData) {
   const repo = new SupabaseFinancialRepository(supabase);
 
   const accountId = formData.get("accountId") as string;
-  const type = formData.get("type") as "INCOME" | "EXPENSE";
+  const type = formData.get("type") as FinanceTransactionType;
   const amount = parseFloat(formData.get("amount") as string);
-  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
+  const currency = formData.get("currency") as FinanceCurrencyType;
   const referenceType = formData.get("referenceType") as ReferenceType;
   const description = formData.get("description") as string;
 
@@ -190,10 +203,11 @@ export async function updateTransactionAction(id: string, formData: FormData) {
       description,
     });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error editando transacción" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error editando transacción") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -214,7 +228,11 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
     // El ajuste se hace como una NUEVA transacción para no borrar el historial
     // - Si diff > 0: Necesitamos sumar más del mismo tipo (Ingreso -> +Ingreso, Egreso -> +Egreso)
     // - Si diff < 0: Necesitamos restar usando el tipo opuesto (Ingreso -> +Egreso de resta, Egreso -> +Ingreso de resta)
-    const typeAdj = diff > 0 ? original.type : original.type === "INCOME" ? "EXPENSE" : "INCOME";
+    let typeAdj = original.type;
+    if (diff < 0) {
+      typeAdj = original.type === "INCOME" ? "EXPENSE" : "INCOME";
+    }
+
     const amountAdj = Math.abs(diff);
 
     await repo.createTransaction({
@@ -227,10 +245,11 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
       description: `AJUSTE: ${description || original.description || "Sin descripción"}`,
     });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error creando ajuste" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error creando ajuste") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -240,7 +259,7 @@ export async function createAccountAction(formData: FormData) {
 
   const name = formData.get("name") as string;
   const type = formData.get("type") as "CASH" | "BANK" | "DIGITAL_WALLET";
-  const currency = formData.get("currency") as "USD" | "BOB" | "EUR";
+  const currency = formData.get("currency") as FinanceCurrencyType;
   const isDefault = formData.get("isDefault") === "true";
   const initialBalance = parseFloat((formData.get("initialBalance") as string) || "0");
   const color = formData.get("color") as string;
@@ -257,10 +276,11 @@ export async function createAccountAction(formData: FormData) {
       color,
     });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error al crear cuenta" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error al crear cuenta") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }
 
@@ -271,9 +291,10 @@ export async function deleteAccountAction(accountId: string) {
   try {
     await repo.deleteAccount(accountId);
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error al eliminar cuenta" };
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error al eliminar cuenta") };
   }
 
-  revalidatePath("/finances");
+  revalidatePath(FINANCES_PATH);
   return { success: true };
 }

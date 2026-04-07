@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 import { SupabaseCollectionRepository } from "@/infrastructure/supabase/SupabaseCollectionRepository";
@@ -7,6 +8,9 @@ import { SupabaseCollectionRepository } from "@/infrastructure/supabase/Supabase
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
   return new SupabaseCollectionRepository(supabase);
 }
+
+const COLLECTIONS_PATH = "/collections";
+const ERR_UNKNOWN = "Error desconocido";
 
 export async function createCollectionAction(formData: FormData) {
   const supabase = await createClient();
@@ -19,10 +23,11 @@ export async function createCollectionAction(formData: FormData) {
   try {
     await repo.create({ name, season, notes });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    Sentry.captureException(error);
+    return { error: error instanceof Error ? error.message : ERR_UNKNOWN };
   }
 
-  revalidatePath("/collections");
+  revalidatePath(COLLECTIONS_PATH);
   return { success: true };
 }
 
@@ -33,10 +38,11 @@ export async function updateCollectionStatusAction(id: string, status: "OPEN" | 
   try {
     await repo.update(id, { status });
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    Sentry.captureException(error);
+    return { error: error instanceof Error ? error.message : ERR_UNKNOWN };
   }
 
-  revalidatePath("/collections");
+  revalidatePath(COLLECTIONS_PATH);
   return { success: true };
 }
 
@@ -47,9 +53,10 @@ export async function deleteCollectionAction(id: string) {
   try {
     await repo.delete(id);
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    Sentry.captureException(error);
+    return { error: error instanceof Error ? error.message : ERR_UNKNOWN };
   }
 
-  revalidatePath("/collections");
+  revalidatePath(COLLECTIONS_PATH);
   return { success: true };
 }

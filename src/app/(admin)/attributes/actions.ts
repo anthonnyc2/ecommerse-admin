@@ -1,9 +1,15 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { revalidatePath } from "next/cache";
 import { revalidateCatalog } from "@/lib/revalidate";
+
+const ATTRIBUTES_PATH = "/attributes";
+const ERR_NAME_ALPHANUMERIC = "El nombre solo puede contener letras y números";
+const ERR_CODE_ALPHANUMERIC = "El código solo puede contener letras y números";
+const ERR_CODE_LENGTH = "El código debe tener entre 2 y 4 caracteres";
 
 function getFriendlyErrorMessage(error: unknown): string {
   const err = error as Error;
@@ -16,7 +22,6 @@ function getFriendlyErrorMessage(error: unknown): string {
     if (msg.includes("colors_hexCode_key"))
       return "Ya existe un color con este código hexadecimal.";
     if (msg.includes("categories_code_key")) return "Ya existe una categoría con este código.";
-    // return "Ya existe un registro con estos mismos datos.";
   }
   return msg || "Ocurrió un error inesperado al procesar la solicitud.";
 }
@@ -30,21 +35,19 @@ export async function createCategoryAction(prevState: unknown, formData: FormDat
     const code = (formData.get("code") as string)?.toUpperCase();
 
     if (!name || !slug || !code) throw new Error("Nombre, Slug y Código son requeridos");
-    if (code.length < 2 || code.length > 4)
-      throw new Error("El código debe tener entre 2 y 4 caracteres");
-    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name))
-      throw new Error("El nombre solo puede contener letras y números");
-    if (!/^[A-Z0-9]+$/.test(code))
-      throw new Error("El código solo puede contener letras y números");
+    if (code.length < 2 || code.length > 4) throw new Error(ERR_CODE_LENGTH);
+    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name)) throw new Error(ERR_NAME_ALPHANUMERIC);
+    if (!/^[A-Z0-9]+$/.test(code)) throw new Error(ERR_CODE_ALPHANUMERIC);
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     await repository.createCategory({ name, slug, code: code || null });
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }
@@ -57,21 +60,19 @@ export async function updateCategoryAction(prevState: unknown, formData: FormDat
     const code = (formData.get("code") as string)?.toUpperCase();
 
     if (!id || !name || !slug || !code) throw new Error("ID, Nombre, Slug y Código son requeridos");
-    if (code.length < 2 || code.length > 4)
-      throw new Error("El código debe tener entre 2 y 4 caracteres");
-    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name))
-      throw new Error("El nombre solo puede contener letras y números");
-    if (!/^[A-Z0-9]+$/.test(code))
-      throw new Error("El código solo puede contener letras y números");
+    if (code.length < 2 || code.length > 4) throw new Error(ERR_CODE_LENGTH);
+    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name)) throw new Error(ERR_NAME_ALPHANUMERIC);
+    if (!/^[A-Z0-9]+$/.test(code)) throw new Error(ERR_CODE_ALPHANUMERIC);
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     await repository.updateCategory(id, { name, slug, code: code || null });
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }
@@ -82,10 +83,11 @@ export async function deleteCategoryAction(id: string) {
     const repository = new SupabaseProductRepository(supabase);
     await repository.deleteCategory(id);
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }
@@ -99,17 +101,17 @@ export async function createColorAction(prevState: unknown, formData: FormData) 
 
     if (!name) throw new Error("El nombre es requerido");
 
-    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name))
-      throw new Error("El nombre solo puede contener letras y números");
+    if (!/^[a-zA-Z0-9\sñÑáéíóúÁÉÍÓÚ]+$/.test(name)) throw new Error(ERR_NAME_ALPHANUMERIC);
 
     const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     await repository.createColor({ name, hexCode: hexCode || null });
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }
@@ -126,10 +128,11 @@ export async function updateColorAction(prevState: unknown, formData: FormData) 
     const repository = new SupabaseProductRepository(supabase);
     await repository.updateColor(id, { name, hexCode: hexCode || null });
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }
@@ -140,10 +143,11 @@ export async function deleteColorAction(id: string) {
     const repository = new SupabaseProductRepository(supabase);
     await repository.deleteColor(id);
 
-    revalidatePath("/attributes");
+    revalidatePath(ATTRIBUTES_PATH);
     revalidateCatalog();
     return { success: true };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     return { error: getFriendlyErrorMessage(error) };
   }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -8,6 +9,12 @@ import { UpdateExpense } from "@/core/use-cases/UpdateExpense";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { CurrencyType } from "@/core/domain/entities/Account";
+
+const EXPENSES_PATH = "/expenses";
+const DASHBOARD_PATH = "/dashboard";
+const HOME_PATH = "/";
+const DEFAULT_CURRENCY: CurrencyType = "BOB";
+const ERR_UNKNOWN = "Error desconocido";
 
 export async function createExpenseAction(formData: FormData) {
   const supabase = await createClient();
@@ -19,7 +26,7 @@ export async function createExpenseAction(formData: FormData) {
 
   // Si no viene en el form (por si acaso), buscar cuenta por defecto
   if (!accountId) {
-    const defaultAccount = await financialRepo.getDefaultAccount("BOB");
+    const defaultAccount = await financialRepo.getDefaultAccount(DEFAULT_CURRENCY);
     accountId = defaultAccount?.id || "";
   }
 
@@ -39,16 +46,17 @@ export async function createExpenseAction(formData: FormData) {
       date: new Date(date),
       note: note || null,
       accountId,
-      currency: "BOB" as CurrencyType,
+      currency: DEFAULT_CURRENCY,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    Sentry.captureException(error);
+    const message = error instanceof Error ? error.message : ERR_UNKNOWN;
     return { error: message };
   }
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+  revalidatePath(EXPENSES_PATH);
+  revalidatePath(DASHBOARD_PATH);
+  revalidatePath(HOME_PATH);
 
   return { success: true };
 }
@@ -65,7 +73,7 @@ export async function updateExpenseAction(id: string, formData: FormData) {
 
   // Si no existe (raro), buscar la cuenta predeterminada
   if (!accountId) {
-    const defaultAccount = await financialRepo.getDefaultAccount("BOB");
+    const defaultAccount = await financialRepo.getDefaultAccount(DEFAULT_CURRENCY);
     accountId = defaultAccount?.id || "";
   }
 
@@ -85,16 +93,17 @@ export async function updateExpenseAction(id: string, formData: FormData) {
       date: new Date(date),
       note: note || null,
       accountId,
-      currency: "BOB" as CurrencyType,
+      currency: DEFAULT_CURRENCY,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    Sentry.captureException(error);
+    const message = error instanceof Error ? error.message : ERR_UNKNOWN;
     return { error: message };
   }
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+  revalidatePath(EXPENSES_PATH);
+  revalidatePath(DASHBOARD_PATH);
+  revalidatePath(HOME_PATH);
 
   return { success: true };
 }
@@ -107,13 +116,14 @@ export async function deleteExpenseAction(id: string) {
     // Atomically deletes the expense AND its financial transaction via a single DB RPC.
     await financialRepo.deleteExpenseFull(id);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Error desconocido";
+    Sentry.captureException(error);
+    const message = error instanceof Error ? error.message : ERR_UNKNOWN;
     return { error: message };
   }
 
-  revalidatePath("/expenses");
-  revalidatePath("/dashboard");
-  revalidatePath("/");
+  revalidatePath(EXPENSES_PATH);
+  revalidatePath(DASHBOARD_PATH);
+  revalidatePath(HOME_PATH);
 
   return { success: true };
 }

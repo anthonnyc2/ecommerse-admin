@@ -1,5 +1,6 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
@@ -37,6 +38,7 @@ export async function fastCreateCustomerAction(prevState: unknown, formData: For
       },
     };
   } catch (error: unknown) {
+    Sentry.captureException(error);
     const err = error as Error;
     return { error: err.message };
   }
@@ -44,63 +46,8 @@ export async function fastCreateCustomerAction(prevState: unknown, formData: For
 
 export async function processSaleAction(prevState: unknown, formData: FormData) {
   try {
-    const customerId = formData.get("customerId") as string | null;
-    const itemsJson = formData.get("items") as string;
-    const discountStr = formData.get("discount") as string | null;
-    const shippingStr = formData.get("shipping") as string | null;
-    const tagsJson = formData.get("tags") as string | null;
-    const paymentMethod = (formData.get("paymentMethod") as string) || "Otro";
-    const isCredit = formData.get("isCredit") === "true";
-    const amountPaidStr = formData.get("amountPaid") as string | null;
-    const note = formData.get("note") as string | null;
-    const createdAtStr = formData.get("createdAt") as string | null;
-
-    let createdAt: string;
-    if (createdAtStr && createdAtStr.length === 10) {
-      // Configuramos la hora en mediodía UTC para evitar que el ajuste de zona horaria retrase la fecha al día anterior.
-      createdAt = `${createdAtStr}T12:00:00.000Z`;
-    } else if (createdAtStr) {
-      createdAt = createdAtStr;
-    } else {
-      // Si el usuario no mandó fecha (dejó la de hoy), generamos el timestamp exacto actual en el servidor.
-      // Esto evita que Supabase mande null a las columnas con restricciones.
-      createdAt = new Date().toISOString();
-    }
-
-    if (!itemsJson) throw new Error("No items provided");
-
-    const items = JSON.parse(itemsJson) as { variantId: string; quantity: number; price: number }[];
-    const paymentsJson = formData.get("payments") as string | null;
-    const payments = paymentsJson
-      ? (JSON.parse(paymentsJson) as { method: string; amount: number; note?: string | null }[])
-      : [];
-
-    if (items.length === 0) throw new Error("Sale must contain at least one item");
-
-    const discount = discountStr ? parseFloat(discountStr) : 0;
-    const shipping = shippingStr ? parseFloat(shippingStr) : 0;
-    const tags = tagsJson ? (JSON.parse(tagsJson) as string[]) : [];
-
-    // If we have detailed payments, amountPaid is the sum of them
-    const calculatedAmountPaid =
-      payments.length > 0
-        ? payments.reduce((acc, p) => acc + p.amount, 0)
-        : parseFloat(amountPaidStr || "0") || 0;
-
-    const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
-    const total = subtotal - discount + shipping;
-
-    // Determine payment status
-    let paymentStatus: "PAID" | "PARTIAL" | "PENDING" = "PAID";
-    if (isCredit) {
-      if (calculatedAmountPaid <= 0) paymentStatus = "PENDING";
-      else if (calculatedAmountPaid < total) paymentStatus = "PARTIAL";
-      else paymentStatus = "PAID";
-    }
-
-    if (discount > subtotal) {
-      throw new Error("El descuento no puede superar el subtotal de los productos.");
-    }
+    const parsedData = parseSaleFormData(formData);
+    const { items, payments, isCredit, total, amountPaid, createdAt } = parsedData;
 
     const supabase = await createClient();
     const repository = new SupabaseSaleRepository(supabase);
@@ -109,54 +56,111 @@ export async function processSaleAction(prevState: unknown, formData: FormData) 
     const accounts = await financialRepo.getAccounts();
 
     const lookupAccount = async (method: string) => {
-      // Si es Efectivo, buscamos específicamente esa cuenta
       if (method === "Efectivo") {
         const found = accounts.find((a: Account) => a.name.toLowerCase().includes("efectivo"));
         if (found) return found.id;
       }
-
-      // Para cualquier otro método (QR, Transferencia, etc) o si no hay Efectivo, usamos la default
       const def = await financialRepo.getDefaultAccount("BOB");
       return def?.id || accounts[0]?.id || "";
     };
 
-    const accountId = await lookupAccount(paymentMethod);
+    const accountId = await lookupAccount(parsedData.paymentMethod);
+    const paymentStatus = getSalePaymentStatus(isCredit, amountPaid, total);
 
     const useCase = new RegisterSale(repository, inventoryRepo, financialRepo);
 
     await useCase.execute(
       {
-        customerId: customerId || null,
+        customerId: parsedData.customerId,
         total,
-        discount,
-        shipping,
-        tags,
-        paymentMethod,
+        discount: parsedData.discount,
+        shipping: parsedData.shipping,
+        tags: parsedData.tags,
+        paymentMethod: parsedData.paymentMethod,
         paymentStatus,
-        amountPaid: isCredit ? calculatedAmountPaid : total,
-        note,
+        amountPaid: isCredit ? amountPaid : total,
+        note: parsedData.note,
         accountId,
         currency: "BOB",
         shippingAccountId: await lookupAccount("DEFAULT_SHIPPING"),
         createdAt: createdAt || undefined,
       },
       items,
-      payments
-        ? await Promise.all(
-            payments.map(async (p) => ({
-              ...p,
-              accountId: await lookupAccount(p.method),
-              currency: "BOB" as CurrencyType,
-            })),
-          )
-        : [],
+      await Promise.all(
+        payments.map(async (p) => ({
+          ...p,
+          accountId: await lookupAccount(p.method),
+          currency: "BOB" as CurrencyType,
+        })),
+      ),
     );
   } catch (error: unknown) {
-    const err = error as Error;
-    return { error: err.message };
+    Sentry.captureException(error);
+    return {
+      error: error instanceof Error ? error.message : "Error desconocido al procesar la venta",
+    };
   }
 
   revalidatePath("/sales");
-  revalidatePath("/inventory"); // Inventory gets affected by sales via trigger or repository logic
+  revalidatePath("/inventory");
   redirect("/sales");
+}
+
+function parseSaleFormData(formData: FormData) {
+  const itemsJson = formData.get("items") as string;
+  if (!itemsJson) throw new Error("No items provided");
+  const items = JSON.parse(itemsJson) as { variantId: string; quantity: number; price: number }[];
+  if (items.length === 0) throw new Error("Sale must contain at least one item");
+
+  const paymentsJson = formData.get("payments") as string | null;
+  const payments = paymentsJson
+    ? (JSON.parse(paymentsJson) as { method: string; amount: number; note?: string | null }[])
+    : [];
+
+  const discount = parseFloat((formData.get("discount") as string) || "0");
+  const shipping = parseFloat((formData.get("shipping") as string) || "0");
+  const subtotal = items.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  if (discount > subtotal) {
+    throw new Error("El descuento no puede superar el subtotal de los productos.");
+  }
+
+  const isCredit = formData.get("isCredit") === "true";
+  const amountPaid =
+    payments.length > 0
+      ? payments.reduce((acc, p) => acc + p.amount, 0)
+      : parseFloat((formData.get("amountPaid") as string) || "0");
+
+  return {
+    customerId: (formData.get("customerId") as string) || null,
+    items,
+    payments,
+    discount,
+    shipping,
+    total: subtotal - discount + shipping,
+    amountPaid,
+    paymentMethod: (formData.get("paymentMethod") as string) || "Otro",
+    isCredit,
+    note: formData.get("note") as string | null,
+    tags: formData.get("tags") ? (JSON.parse(formData.get("tags") as string) as string[]) : [],
+    createdAt: formatCreatedAt(formData.get("createdAt") as string | null),
+  };
+}
+
+function formatCreatedAt(createdAtStr: string | null): string {
+  if (createdAtStr && createdAtStr.length === 10) {
+    return `${createdAtStr}T12:00:00.000Z`;
+  }
+  return createdAtStr || new Date().toISOString();
+}
+
+function getSalePaymentStatus(
+  isCredit: boolean,
+  amountPaid: number,
+  total: number,
+): "PAID" | "PARTIAL" | "PENDING" {
+  if (!isCredit) return "PAID";
+  if (amountPaid <= 0) return "PENDING";
+  if (amountPaid < total) return "PARTIAL";
+  return "PAID";
 }

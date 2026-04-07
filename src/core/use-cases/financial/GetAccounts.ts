@@ -1,7 +1,4 @@
-import {
-  IFinancialRepository,
-  AccountBalance,
-} from "@/core/domain/repositories/IFinancialRepository";
+import { IFinancialRepository } from "@/core/domain/repositories/IFinancialRepository";
 import { Account } from "@/core/domain/entities/Account";
 
 export interface AccountWithBalance extends Account {

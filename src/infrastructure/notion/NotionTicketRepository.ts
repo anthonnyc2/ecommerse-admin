@@ -8,6 +8,14 @@ export class NotionTicketRepository implements ITicketRepository {
       throw new Error("NOTION_DATABASE_ID is not configured");
     }
 
+    let ticketType = "Soporte";
+    if (ticket.type === "BUG") ticketType = "Error";
+    else if (ticket.type === "FEATURE") ticketType = "Mejora";
+
+    let ticketPriority = "Baja";
+    if (ticket.priority === "HIGH") ticketPriority = "Alta";
+    else if (ticket.priority === "NORMAL") ticketPriority = "Media";
+
     // Mapping priorities and types to Notion's Select options
     // These must match exactly the column names in your Notion DB
     const response = await notion.pages.create({
@@ -24,14 +32,12 @@ export class NotionTicketRepository implements ITicketRepository {
         },
         Tipo: {
           select: {
-            name:
-              ticket.type === "BUG" ? "Error" : ticket.type === "FEATURE" ? "Mejora" : "Soporte",
+            name: ticketType,
           },
         },
         Prioridad: {
           select: {
-            name:
-              ticket.priority === "HIGH" ? "Alta" : ticket.priority === "NORMAL" ? "Media" : "Baja",
+            name: ticketPriority,
           },
         },
         Descripción: {

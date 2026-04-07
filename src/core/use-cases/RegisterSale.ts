@@ -39,6 +39,32 @@ export class RegisterSale {
       currency: CurrencyType;
     }[],
   ) {
+    this.validateInput(saleData, items);
+    await this.verifyStock(items);
+
+    const initialPayments = this.prepareInitialPayments(saleData, payments);
+    let sale: SaleWithDetails | null = null;
+
+    try {
+      sale = await this.saleRepository.createSale(
+        {
+          ...saleData,
+          items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })),
+        },
+        items.map((i) => ({ ...i, costPrice: 0 })),
+        initialPayments,
+      );
+
+      await this.registerTransactions(sale, saleData, initialPayments);
+
+      return sale;
+    } catch (error) {
+      await this.handleRollback(sale);
+      throw error;
+    }
+  }
+
+  private validateInput(saleData: RegisterSaleInput, items: { quantity: number; price: number }[]) {
     if (items.length === 0) throw new Error("A sale must contain at least one item");
     if (saleData.total < 0) throw new Error("Total cannot be negative");
     if ((saleData.discount || 0) < 0) throw new Error("Discount cannot be negative");
@@ -52,7 +78,11 @@ export class RegisterSale {
     for (const item of items) {
       if (item.quantity <= 0) throw new Error("Quantity must be greater than zero");
       if (item.price < 0) throw new Error("Price cannot be negative");
+    }
+  }
 
+  private async verifyStock(items: { variantId: string; quantity: number }[]) {
+    for (const item of items) {
       const stockItem = await this.inventoryRepository.getStockByVariant(item.variantId);
       const currentStock = stockItem ? stockItem.stock : 0;
 
@@ -62,15 +92,30 @@ export class RegisterSale {
         );
       }
     }
+  }
 
-    // Prepare payments
-    // If no explicit payments array provided, but amountPaid > 0, create a default one
-    let initialPayments = payments || [];
-    if (initialPayments.length === 0 && saleData.amountPaid > 0) {
+  private prepareInitialPayments(
+    saleData: RegisterSaleInput,
+    payments?: {
+      method: string;
+      amount: number;
+      note?: string | null;
+      accountId: string;
+      currency: CurrencyType;
+    }[],
+  ): {
+    method: string;
+    amount: number;
+    note?: string | null;
+    accountId: string;
+    currency: CurrencyType;
+  }[] {
+    if (payments && payments.length > 0) return payments;
+    if (saleData.amountPaid > 0) {
       if (!saleData.accountId || !saleData.currency) {
         throw new Error("Se requiere accountId y currency para registrar el pago inicial.");
       }
-      initialPayments = [
+      return [
         {
           method: saleData.paymentMethod,
           amount: saleData.amountPaid,
@@ -80,62 +125,56 @@ export class RegisterSale {
         },
       ];
     }
+    return [];
+  }
 
-    // Create the sale with items and initial payments in one go
-    let sale: SaleWithDetails | null = null;
-
-    try {
-      sale = await this.saleRepository.createSale(
-        {
-          ...saleData,
-          items: items.map((i) => ({ ...i, id: "", saleId: "", costPrice: 0 })),
-        },
-        items.map((i) => ({ ...i, costPrice: 0 })),
-        initialPayments,
-      );
-
-      // Guardar los cobros inmediatos en el libro mayor financiero
-      for (const payment of initialPayments) {
-        if (payment.amount > 0) {
-          await this.financialRepository.createTransaction({
-            accountId: payment.accountId,
-            type: "INCOME",
-            amount: payment.amount,
-            currency: payment.currency,
-            referenceType: "SALE",
-            referenceId: sale.id,
-            description: `Cobro inicial de Venta (Método: ${payment.method})`,
-            createdAt: saleData.createdAt,
-          });
-        }
-      }
-
-      // REGISTRAR GASTO DE ENVÍO AUTOMÁTICO (Si aplica)
-      if (saleData.shipping && saleData.shipping > 0 && saleData.shippingAccountId) {
+  private async registerTransactions(
+    sale: SaleWithDetails,
+    saleData: RegisterSaleInput,
+    payments: {
+      method: string;
+      amount: number;
+      note?: string | null;
+      accountId: string;
+      currency: CurrencyType;
+    }[],
+  ) {
+    for (const payment of payments) {
+      if (payment.amount > 0) {
         await this.financialRepository.createTransaction({
-          accountId: saleData.shippingAccountId,
-          type: "EXPENSE",
-          amount: saleData.shipping,
-          currency: saleData.currency || "BOB",
+          accountId: payment.accountId,
+          type: "INCOME",
+          amount: payment.amount,
+          currency: payment.currency,
           referenceType: "SALE",
           referenceId: sale.id,
-          description: `Pago Delivery (Venta #${sale.id})`,
+          description: `Cobro inicial de Venta (Método: ${payment.method})`,
           createdAt: saleData.createdAt,
         });
       }
+    }
 
-      return sale;
-    } catch (error) {
-      // SI ALGO FALLA TRAS CREAR LA VENTA, PROCEDEMOS A CANCELARLA (ROLLBACK)
-      // Esto devuelve el stock y marca la venta como CANCELLED para auditoría.
-      if (sale?.id) {
-        try {
-          await this.saleRepository.cancelSaleFull(sale.id);
-        } catch (rollbackError) {
-          console.error("Critical: Rollback failed for sale", sale.id, rollbackError);
-        }
+    if (saleData.shipping && saleData.shipping > 0 && saleData.shippingAccountId) {
+      await this.financialRepository.createTransaction({
+        accountId: saleData.shippingAccountId,
+        type: "EXPENSE",
+        amount: saleData.shipping,
+        currency: saleData.currency || "BOB",
+        referenceType: "SALE",
+        referenceId: sale.id,
+        description: `Pago Delivery (Venta #${sale.id})`,
+        createdAt: saleData.createdAt,
+      });
+    }
+  }
+
+  private async handleRollback(sale: SaleWithDetails | null) {
+    if (sale?.id) {
+      try {
+        await this.saleRepository.cancelSaleFull(sale.id);
+      } catch (rollbackError) {
+        console.error("Critical: Rollback failed for sale", sale.id, rollbackError);
       }
-      throw error;
     }
   }
 }
