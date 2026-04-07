@@ -6,15 +6,13 @@ import { SupabaseCollectionRepository } from "@/infrastructure/supabase/Supabase
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { ImportPurchaseOrderCsv } from "@/core/use-cases/ImportPurchaseOrderCsv";
-import type {
-  CsvImportRow,
-  ImportPurchaseOrderCsvInput,
-} from "@/core/use-cases/ImportPurchaseOrderCsv";
+import type { ImportPurchaseOrderCsvInput } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import { RegisterPurchaseOrder } from "@/core/use-cases/RegisterPurchaseOrder";
 import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt";
 import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
 import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
 import { CurrencyType } from "@/core/domain/entities/Account";
+import { MESSAGES } from "@/lib/messages";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
   return new SupabaseCollectionRepository(supabase);
@@ -38,7 +36,7 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
   }[];
 
   if (!items || items.length === 0) {
-    return { error: "Debes agregar al menos un producto al pedido." };
+    return { error: MESSAGES.ERRORS.PO_REQUIRED_ITEMS };
   }
 
   try {
@@ -69,7 +67,7 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
 
@@ -95,7 +93,7 @@ export async function updatePurchaseOrderAction(
   }[];
 
   if (!items || items.length === 0) {
-    return { error: "Debes agregar al menos un producto al pedido." };
+    return { error: MESSAGES.ERRORS.PO_REQUIRED_ITEMS };
   }
 
   try {
@@ -126,7 +124,7 @@ export async function updatePurchaseOrderAction(
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
 
@@ -167,7 +165,7 @@ export async function receivePurchaseOrderAction(
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
 
@@ -183,7 +181,7 @@ export async function cancelPurchaseOrderAction(orderId: string, collectionId: s
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Error desconocido" };
+    return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
 
@@ -191,11 +189,7 @@ export async function cancelPurchaseOrderAction(orderId: string, collectionId: s
 // CSV IMPORT
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type { CsvImportRow };
-
-export type CsvImportPayload = ImportPurchaseOrderCsvInput;
-
-export async function importCsvAction(payload: CsvImportPayload) {
+export async function importCsvAction(payload: ImportPurchaseOrderCsvInput) {
   const supabase = await createClient();
   const productRepo = new SupabaseProductRepository(supabase);
   const collectionRepo = getRepo(supabase);
@@ -214,7 +208,7 @@ export async function importCsvAction(payload: CsvImportPayload) {
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Error desconocido al importar.",
+      error: error instanceof Error ? error.message : MESSAGES.ERRORS.CSV_IMPORT_FAILED,
     };
   }
 }

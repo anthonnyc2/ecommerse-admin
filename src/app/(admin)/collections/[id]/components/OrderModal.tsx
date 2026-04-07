@@ -10,6 +10,7 @@ import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { formatNumber } from "@/lib/utils/currency";
 import { createPurchaseOrderAction, updatePurchaseOrderAction } from "../actions";
 import { STYLES, formatVariantLabel, OrderLine } from "../utils";
+import { MESSAGES } from "@/lib/messages";
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -85,19 +86,19 @@ export default function OrderModal({
 
   const handleSubmitOrder = () => {
     if (orderLines.length === 0) {
-      alert("Debes agregar al menos un producto al pedido.");
+      alert(MESSAGES.ERRORS.PO_REQUIRED_ITEMS);
       return;
     }
 
     const exRate = parseFloat(orderForm.exchangeRate);
     if (isNaN(exRate) || exRate <= 0) {
-      alert("La tasa de cambio es obligatoria y debe ser mayor a 0.");
+      alert(MESSAGES.VALIDATIONS.RATE_INVALID);
       return;
     }
 
     const invalidLines = orderLines.filter((l) => l.costEur <= 0);
     if (invalidLines.length > 0) {
-      alert("Todos los productos deben tener un costo en euros mayor a 0.");
+      alert(MESSAGES.VALIDATIONS.COST_REQUIRED);
       return;
     }
 
