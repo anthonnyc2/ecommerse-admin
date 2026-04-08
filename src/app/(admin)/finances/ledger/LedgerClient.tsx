@@ -254,19 +254,10 @@ export default function LedgerClient({
                         tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
                       }`}
                     >
-                      {tx.type === "INCOME" ? "+" : "-"}{" "}
-                      {tx.currency === "BOB"
-                        ? formatCurrency(tx.amount)
-                        : tx.currency === "USD"
-                          ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                          : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      {tx.type === "INCOME" ? "+" : "-"} {formatCurrency(tx.amount, tx.currency)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
-                      {tx.currency === "BOB"
-                        ? formatCurrency(tx.runningBalance)
-                        : tx.currency === "USD"
-                          ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                          : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      {formatCurrency(tx.runningBalance, tx.currency)}
                     </td>
                   </tr>
                 );

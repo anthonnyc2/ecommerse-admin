@@ -39,3 +39,4 @@ _Funcionalidades avanzadas para cuando el equipo crezca o se digitalice el front
 
 - [ ] **Roles y Permisos**: Restringir acceso a costos o cancelación de ventas si tienes empleados.
 - [ ] **Sistema de Puntos y Lealtad**: Premiar la recurrencia del cliente.
+- [ ] **Implementación de Zod**: Esquemas de validación de datos para robustecer formularios y peticiones a la API.

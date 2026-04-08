@@ -29,10 +29,12 @@ vi.mock("@/components/Breadcrumbs", () => ({
   default: () => <div data-testid="breadcrumbs" />,
 }));
 
+const DESCRIPTION_EXPENSE = "Alquiler Marzo";
+
 const mockExpenses = [
   {
     id: "exp1",
-    description: "Alquiler Marzo",
+    description: DESCRIPTION_EXPENSE,
     amount: 1000,
     category: "Alquiler / Servicios",
     date: new Date("2024-03-01"),
@@ -110,7 +112,7 @@ describe("ExpensesClient Component", () => {
       />,
     );
 
-    expect(screen.getByText("Alquiler Marzo")).toBeInTheDocument();
+    expect(screen.getByText(DESCRIPTION_EXPENSE)).toBeInTheDocument();
     expect(screen.getByText("Bolsas")).toBeInTheDocument();
 
     // Total: paginationProps.totalAmount = 1200
@@ -184,10 +186,10 @@ describe("ExpensesClient Component", () => {
     );
 
     // Buscamos el botón de editar del primer gasto usando su aria-label único
-    fireEvent.click(screen.getByLabelText("Editar Alquiler Marzo"));
+    fireEvent.click(screen.getByLabelText(`Editar ${DESCRIPTION_EXPENSE}`));
 
     // Verificamos que el input tenga el valor precargado
-    const descriptionInput = screen.getByDisplayValue("Alquiler Marzo");
+    const descriptionInput = screen.getByDisplayValue(DESCRIPTION_EXPENSE);
     expect(descriptionInput).toBeInTheDocument();
 
     // Cambiamos el monto
@@ -213,7 +215,7 @@ describe("ExpensesClient Component", () => {
     );
 
     // Buscamos el botón de eliminar usando su aria-label único
-    fireEvent.click(screen.getByLabelText("Eliminar Alquiler Marzo"));
+    fireEvent.click(screen.getByLabelText(`Eliminar ${DESCRIPTION_EXPENSE}`));
 
     expect(window.confirm).toHaveBeenCalled();
 

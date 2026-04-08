@@ -15,13 +15,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  ChartPieIcon,
-  TableCellsIcon,
-} from "@heroicons/react/24/outline";
-import Link from "next/link";
+import { CalendarIcon, ChartPieIcon, TableCellsIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 

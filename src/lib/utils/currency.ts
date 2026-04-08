@@ -12,10 +12,26 @@ export function formatNumber(amount: number, decimals = 2): string {
 }
 
 /**
- * Formats a number as a currency string in Bolivianos (Bs.).
+ * Formats a number as a currency string.
  * @param amount The number to format
- * @returns A formatted string like "Bs. 1.234,56"
+ * @param currency The currency code (default: "BOB")
+ * @returns A formatted currency string
  */
-export function formatCurrency(amount: number): string {
+export function formatCurrency(amount: number, currency: string = "BOB"): string {
+  if (currency === "USD") {
+    return `$${amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  if (currency === "EUR") {
+    return `€${amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  // Default to Bolivianos (Bs.)
   return `Bs. ${formatNumber(amount)}`;
 }

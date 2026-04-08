@@ -13,6 +13,8 @@ interface PageProps {
   }>;
 }
 
+const DATE_FORMAT = "yyyy-MM-dd";
+
 export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const supabase = await createClient();
@@ -35,8 +37,8 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const [manualExpenses, sales] = await Promise.all([
     expensesRepo.findByDateRange(validStart, validEnd),
     salesRepo.getAllSales({
-      startDate: format(validStart, "yyyy-MM-dd"),
-      endDate: format(validEnd, "yyyy-MM-dd"),
+      startDate: format(validStart, DATE_FORMAT),
+      endDate: format(validEnd, DATE_FORMAT),
     }),
   ]);
 
@@ -64,8 +66,8 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
     <div className="space-y-6">
       <StatsClient
         initialExpenses={expenses}
-        startDate={format(validStart, "yyyy-MM-dd")}
-        endDate={format(validEnd, "yyyy-MM-dd")}
+        startDate={format(validStart, DATE_FORMAT)}
+        endDate={format(validEnd, DATE_FORMAT)}
       />
     </div>
   );

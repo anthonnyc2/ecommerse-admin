@@ -1,18 +1,26 @@
-'use client';
+"use client";
 
-import { useState, useMemo, useEffect } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import ProductFilters, { FilterState } from './ProductFilters';
-import { ProductWithDetails } from '@/core/domain/entities/Product';
+import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import ProductFilters, { FilterState } from "./ProductFilters";
+import { ProductWithDetails } from "@/core/domain/entities/Product";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
-import { MagnifyingGlassIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
+import {
+  MagnifyingGlassIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from "@heroicons/react/24/outline";
 
 interface ProductsClientProps {
   products: ProductWithDetails[];
   stock: { variantId: string; stock: number }[];
 }
+
+const calculateTotalStock = (product: ProductWithDetails, stockMap: Map<string, number>) => {
+  return product.variants.reduce((acc, v) => acc + (stockMap.get(v.id) || 0), 0);
+};
 
 export default function ProductsClient({ products: initialProducts, stock }: ProductsClientProps) {
   const router = useRouter();
@@ -20,30 +28,34 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
   const pathname = usePathname();
 
   const [filters, setFilters] = useState<FilterState>({
-    search: searchParams.get('q') || '',
-    category: searchParams.get('category') || '',
-    color: searchParams.get('color') || '',
-    status: (searchParams.get('status') as FilterState['status']) || 'all',
-    stock: (searchParams.get('stock') as FilterState['stock']) || 'all',
-    sortBy: (searchParams.get('sort') as FilterState['sortBy']) || 'recent',
+    search: searchParams.get("q") || "",
+    category: searchParams.get("category") || "",
+    color: searchParams.get("color") || "",
+    status: (searchParams.get("status") as FilterState["status"]) || "all",
+    stock: (searchParams.get("stock") as FilterState["stock"]) || "all",
+    sortBy: (searchParams.get("sort") as FilterState["sortBy"]) || "recent",
   });
-  const [currentPage, setCurrentPage] = useState(Number(searchParams.get('page')) || 1);
+  const [currentPage, setCurrentPage] = useState(Number(searchParams.get("page")) || 1);
   const itemsPerPage = 10;
+
+  const stockMap = useMemo(() => {
+    return new Map(stock.map((s) => [s.variantId, s.stock]));
+  }, [stock]);
 
   // Sync state to URL
   useEffect(() => {
     const params = new URLSearchParams();
-    if (filters.search) params.set('q', filters.search);
-    if (filters.category) params.set('category', filters.category);
-    if (filters.color) params.set('color', filters.color);
-    if (filters.status !== 'all') params.set('status', filters.status);
-    if (filters.stock !== 'all') params.set('stock', filters.stock);
-    if (filters.sortBy !== 'recent') params.set('sort', filters.sortBy);
-    if (currentPage > 1) params.set('page', currentPage.toString());
+    if (filters.search) params.set("q", filters.search);
+    if (filters.category) params.set("category", filters.category);
+    if (filters.color) params.set("color", filters.color);
+    if (filters.status !== "all") params.set("status", filters.status);
+    if (filters.stock !== "all") params.set("stock", filters.stock);
+    if (filters.sortBy !== "recent") params.set("sort", filters.sortBy);
+    if (currentPage > 1) params.set("page", currentPage.toString());
 
     const queryString = params.toString();
     const url = queryString ? `${pathname}?${queryString}` : pathname;
-    
+
     router.replace(url, { scroll: false });
   }, [filters, currentPage, pathname, router]);
 
@@ -54,14 +66,14 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
 
   // Extract unique categories and colors for filters
   const categories = useMemo(() => {
-    const cats = new Set(initialProducts.map(p => p.category).filter(Boolean));
+    const cats = new Set(initialProducts.map((p) => p.category).filter(Boolean));
     return Array.from(cats) as string[];
   }, [initialProducts]);
 
   const colors = useMemo(() => {
     const cols = new Set<string>();
-    initialProducts.forEach(p => {
-      p.variants.forEach(v => {
+    initialProducts.forEach((p) => {
+      p.variants.forEach((v) => {
         if (v.color) cols.add(v.color);
       });
     });
@@ -74,51 +86,49 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
     // Search
     if (filters.search) {
       const query = filters.search.toLowerCase();
-      result = result.filter(p => 
-        p.name.toLowerCase().includes(query) || 
-        p.description?.toLowerCase().includes(query) ||
-        p.variants.some(v => v.sku.toLowerCase().includes(query))
+      result = result.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.description?.toLowerCase().includes(query) ||
+          p.variants.some((v) => v.sku.toLowerCase().includes(query)),
       );
     }
 
     // Category
     if (filters.category) {
-      result = result.filter(p => p.category === filters.category);
+      result = result.filter((p) => p.category === filters.category);
     }
 
     // Color
     if (filters.color) {
-      result = result.filter(p => p.variants.some(v => v.color === filters.color));
+      result = result.filter((p) => p.variants.some((v) => v.color === filters.color));
     }
 
     // Status
-    if (filters.status !== 'all') {
-      result = result.filter(p => p.active === (filters.status === 'active'));
+    if (filters.status !== "all") {
+      result = result.filter((p) => p.active === (filters.status === "active"));
     }
 
     // Stock Level
-    if (filters.stock !== 'all') {
-      result = result.filter(p => {
-        const productStock = p.variants.reduce((acc, v) => {
-          const variantStock = stock.find(s => s.variantId === v.id)?.stock || 0;
-          return acc + variantStock;
-        }, 0);
+    if (filters.stock !== "all") {
+      result = result.filter((p) => {
+        const productStock = calculateTotalStock(p, stockMap);
 
-        if (filters.stock === 'out') return productStock === 0;
-        if (filters.stock === 'low') return productStock > 0 && productStock <= 10;
+        if (filters.stock === "out") return productStock === 0;
+        if (filters.stock === "low") return productStock > 0 && productStock <= 10;
         return true;
       });
     }
-    
+
     // Sort
     result.sort((a, b) => {
-      if (filters.sortBy === 'name') return a.name.localeCompare(b.name);
-      if (filters.sortBy === 'price-asc') {
+      if (filters.sortBy === "name") return a.name.localeCompare(b.name);
+      if (filters.sortBy === "price-asc") {
         const priceA = a.variants[0]?.price || 0;
         const priceB = b.variants[0]?.price || 0;
         return priceA - priceB;
       }
-      if (filters.sortBy === 'price-desc') {
+      if (filters.sortBy === "price-desc") {
         const priceA = a.variants[0]?.price || 0;
         const priceB = b.variants[0]?.price || 0;
         return priceB - priceA;
@@ -128,7 +138,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
     });
 
     return result;
-  }, [initialProducts, filters, stock]);
+  }, [initialProducts, filters, stockMap]);
 
   const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
   const paginatedProducts = filteredProducts.slice(
@@ -138,11 +148,11 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
 
   return (
     <div className="space-y-2">
-      <ProductFilters 
-        filters={filters} 
-        setFilters={handleSetFilters} 
-        categories={categories} 
-        colors={colors} 
+      <ProductFilters
+        filters={filters}
+        setFilters={handleSetFilters}
+        categories={categories}
+        colors={colors}
       />
 
       <div className="mt-8 flow-root">
@@ -171,8 +181,8 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
                   {paginatedProducts.map((product) => (
-                    <tr 
-                      key={product.id} 
+                    <tr
+                      key={product.id}
                       onClick={() => router.push(`/products/${product.id}/detail`)}
                       className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group cursor-pointer"
                     >
@@ -204,7 +214,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                               {product.name}
                             </span>
                             <span className="text-xs text-muted">
-                              {product.variants[0]?.sku || 'Sin SKU'}
+                              {product.variants[0]?.sku || "Sin SKU"}
                             </span>
                           </div>
                         </div>
@@ -219,10 +229,11 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                           {product.variants.length > 0 ? (
                             <>
                               <span className="text-foreground font-medium">
-                                {product.variants.length} <span className="text-muted font-normal">variantes</span>
+                                {product.variants.length}{" "}
+                                <span className="text-muted font-normal">variantes</span>
                               </span>
                               <span className="text-[10px] text-muted">
-                                Stock total: {product.variants.reduce((acc, v) => acc + (stock.find(s => s.variantId === v.id)?.stock || 0), 0)}
+                                Stock total: {calculateTotalStock(product, stockMap)}
                               </span>
                             </>
                           ) : (
@@ -251,9 +262,24 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                             className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
                             title="Ver Detalles"
                           >
-                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                              />
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                              />
                             </svg>
                           </Link>
                           <Link
@@ -262,8 +288,18 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                             className="text-muted hover:text-foreground transition-colors p-2 hover:bg-neutral-100 dark:hover:bg-neutral-900 rounded-lg inline-block"
                             title="Editar"
                           >
-                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            <svg
+                              className="h-5 w-5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                              />
                             </svg>
                           </Link>
                         </div>
@@ -276,20 +312,22 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                       <td colSpan={5} className="py-20 text-center">
                         <div className="flex flex-col items-center gap-3">
                           <div className="h-16 w-16 bg-neutral-100/50 dark:bg-neutral-900/50 rounded-full flex items-center justify-center border border-card-border">
-                             <MagnifyingGlassIcon className="h-8 w-8 text-muted" />
+                            <MagnifyingGlassIcon className="h-8 w-8 text-muted" />
                           </div>
                           <p className="text-sm font-medium text-muted">
                             No encontramos productos que coincidan con tus filtros.
                           </p>
                           <button
-                            onClick={() => setFilters({
-                              search: '',
-                              category: '',
-                              color: '',
-                              status: 'all',
-                              stock: 'all',
-                              sortBy: 'recent'
-                            })}
+                            onClick={() =>
+                              setFilters({
+                                search: "",
+                                category: "",
+                                color: "",
+                                status: "all",
+                                stock: "all",
+                                sortBy: "recent",
+                              })
+                            }
                             className="text-xs font-bold text-foreground underline underline-offset-4"
                           >
                             Ver todos los productos

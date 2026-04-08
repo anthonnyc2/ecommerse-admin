@@ -20,27 +20,37 @@ interface Props {
   detail: VariantDetail;
 }
 
+interface StockStatus {
+  label: string;
+  color: string;
+}
+
+const getStockStatus = (stock: number): StockStatus => {
+  if (stock > 10) {
+    return {
+      label: "Disponible",
+      color:
+        "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50",
+    };
+  }
+  if (stock > 0) {
+    return {
+      label: "Stock Bajo",
+      color:
+        "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50",
+    };
+  }
+  return {
+    label: "Agotado",
+    color:
+      "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
+  };
+};
+
 export default function VariantDetailClient({ detail }: Props) {
   const [modalMode, setModalMode] = useState<"RESTOCK" | "ADJUSTMENT" | null>(null);
 
-  const stockStatus =
-    detail.stock > 10
-      ? {
-          label: "Disponible",
-          color:
-            "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50",
-        }
-      : detail.stock > 0
-        ? {
-            label: "Stock Bajo",
-            color:
-              "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50",
-          }
-        : {
-            label: "Agotado",
-            color:
-              "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
-          };
+  const stockStatus = getStockStatus(detail.stock);
 
   const getMovementIcon = (type: string) => {
     switch (type) {
