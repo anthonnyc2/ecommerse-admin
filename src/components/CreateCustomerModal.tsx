@@ -5,6 +5,7 @@ import { fastCreateCustomerAction } from "@/app/(admin)/sales/new/actions";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import { Fragment } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
+import { Button } from "./ui/Button";
 
 interface Customer {
   id: string;
@@ -74,13 +75,15 @@ export default function CreateCustomerModal({
                       Registro rápido para el POS
                     </p>
                   </div>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     type="button"
                     onClick={onClose}
-                    className="text-muted hover:text-foreground transition-colors p-1"
+                    className="text-muted"
                   >
                     <XMarkIcon className="h-5 w-5" />
-                  </button>
+                  </Button>
                 </div>
 
                 <form action={formAction} className="space-y-5">
@@ -143,27 +146,22 @@ export default function CreateCustomerModal({
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4 border-t border-card-border/50">
-                    <button
+                    <Button
+                      variant="secondary"
                       type="button"
                       onClick={onClose}
-                      className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest text-muted hover:text-foreground transition-colors"
+                      className="text-muted hover:text-foreground"
                     >
                       Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="primary"
                       type="submit"
-                      disabled={pending}
-                      className="rounded-xl bg-foreground text-background px-8 py-3 text-[10px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-95 flex items-center gap-2"
+                      isLoading={pending}
+                      className="px-8 py-3"
                     >
-                      {pending ? (
-                        <>
-                          <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                          <span>Guardando...</span>
-                        </>
-                      ) : (
-                        "Registrar y Seleccionar"
-                      )}
-                    </button>
+                      Registrar y Seleccionar
+                    </Button>
                   </div>
                 </form>
               </DialogPanel>

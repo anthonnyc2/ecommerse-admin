@@ -12,6 +12,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
+import { Button } from "@/components/ui/Button";
 
 interface ProductsClientProps {
   products: ProductWithDetails[];
@@ -317,7 +318,9 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                           <p className="text-sm font-medium text-muted">
                             No encontramos productos que coincidan con tus filtros.
                           </p>
-                          <button
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() =>
                               setFilters({
                                 search: "",
@@ -328,10 +331,10 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                                 sortBy: "recent",
                               })
                             }
-                            className="text-xs font-bold text-foreground underline underline-offset-4"
+                            className="text-xs font-bold text-foreground"
                           >
                             Ver todos los productos
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>

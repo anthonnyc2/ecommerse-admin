@@ -1,8 +1,10 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { cancelSaleAction } from './actions';
-import { useRouter } from 'next/navigation';
+import { useState } from "react";
+import { cancelSaleAction } from "./actions";
+import { useRouter } from "next/navigation";
+
+import { Button } from "@/components/ui/Button";
 
 interface CancelSaleButtonProps {
   saleId: string;
@@ -19,7 +21,7 @@ export default function CancelSaleButton({ saleId }: CancelSaleButtonProps) {
 
   const handleCancel = async () => {
     const confirmed = window.confirm(
-      '¿Estás seguro de que deseas cancelar esta venta? Esta acción devolverá todos los artículos al inventario y no se puede deshacer.'
+      "¿Estás seguro de que deseas cancelar esta venta? Esta acción devolverá todos los artículos al inventario y no se puede deshacer.",
     );
 
     if (!confirmed) return;
@@ -40,20 +42,25 @@ export default function CancelSaleButton({ saleId }: CancelSaleButtonProps) {
 
   return (
     <div>
-      <button
+      <Button
+        variant="danger"
         onClick={handleCancel}
-        disabled={loading}
-        className="rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 shadow-sm ring-1 ring-inset ring-red-300 hover:bg-red-100 disabled:opacity-50 flex items-center gap-2"
+        isLoading={loading}
+        leftIcon={
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        }
       >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        {loading ? 'Cancelando...' : 'Cancelar Venta'}
-      </button>
+        Cancelar Venta
+      </Button>
 
-      {error && (
-        <p className="mt-2 text-xs text-red-600">{error}</p>
-      )}
+      {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
     </div>
   );
 }

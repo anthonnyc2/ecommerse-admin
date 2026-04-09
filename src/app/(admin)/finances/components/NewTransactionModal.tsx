@@ -5,6 +5,7 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { createManualTransactionAction, createTransferAction } from "../actions";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 type NewTransactionModalProps = {
   isOpen: boolean;
@@ -48,13 +49,14 @@ const formatPreviewAmount = (preview: { amount: number; currency: string } | nul
 function SubmitButton({ isPending }: { isPending: boolean }) {
   return (
     <div className="pt-4">
-      <button
+      <Button
         type="submit"
-        disabled={isPending}
-        className="w-full justify-center flex items-center gap-2 px-4 py-4 md:py-3 md:h-14 bg-foreground text-background text-sm font-bold uppercase tracking-widest rounded-xl hover:scale-[1.02] transition-transform disabled:opacity-50"
+        isLoading={isPending}
+        variant="primary"
+        className="w-full md:py-3 md:h-14"
       >
-        {isPending ? "Procesando..." : "Confirmar Movimiento"}
-      </button>
+        Confirmar Movimiento
+      </Button>
     </div>
   );
 }
@@ -409,13 +411,16 @@ export default function NewTransactionModal({
       <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50">
           <h3 className="font-bold text-lg text-foreground tracking-tight">Nueva Transacción</h3>
-          <button
+          <Button
             type="button"
             onClick={onClose}
-            className="p-2 -mr-2 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
+            variant="ghost"
+            size="icon"
+            className="-mr-2"
+            aria-label="Cerrar"
           >
             <XMarkIcon className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         <div className="p-6 pb-0">

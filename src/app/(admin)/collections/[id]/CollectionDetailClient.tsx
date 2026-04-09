@@ -14,6 +14,7 @@ import {
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Variant } from "@/components/ProductSearch";
+import { Button } from "@/components/ui/Button";
 import { CollectionWithStats, PurchaseOrderWithItems } from "@/core/domain/entities/Collection";
 import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
@@ -155,24 +156,26 @@ export default function CollectionDetailClient({
 
           {collection.status === "OPEN" && (
             <div className="flex items-center gap-2 shrink-0">
-              <button
+              <Button
                 onClick={() => setIsImportModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card px-4 py-2.5 text-sm font-black uppercase tracking-widest text-foreground shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all active:scale-95"
+                variant="light"
+                leftIcon={<ArrowUpTrayIcon className="h-4 w-4" />}
+                isUppercase
               >
-                <ArrowUpTrayIcon className="h-4 w-4" />
                 Importar CSV
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => {
                   setEditingOrder(null);
                   setExistingTransaction(null);
                   setIsOrderModalOpen(true);
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+                variant="primary"
+                leftIcon={<PlusIcon className="h-5 w-5" />}
+                isUppercase
               >
-                <PlusIcon className="h-5 w-5" />
                 Nuevo Pedido
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -223,19 +226,21 @@ export default function CollectionDetailClient({
             <p className="text-sm text-muted">No hay pedidos en esta colección.</p>
             {collection.status === "OPEN" && (
               <div className="mt-4 flex items-center justify-center gap-4">
-                <button
+                <Button
                   onClick={() => setIsOrderModalOpen(true)}
-                  className="text-sm font-bold text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity"
+                  variant="ghost"
+                  className="underline underline-offset-2 hover:opacity-70 h-auto p-0"
                 >
                   Crear el primer pedido →
-                </button>
+                </Button>
                 <span className="text-muted">o</span>
-                <button
+                <Button
                   onClick={() => setIsImportModalOpen(true)}
-                  className="text-sm font-bold text-foreground underline underline-offset-2 hover:opacity-70 transition-opacity"
+                  variant="ghost"
+                  className="underline underline-offset-2 hover:opacity-70 h-auto p-0"
                 >
                   Importar CSV →
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -333,30 +338,34 @@ export default function CollectionDetailClient({
                     <div className="flex items-center gap-2 shrink-0">
                       {order.status === "PENDING" && (
                         <>
-                          <button
+                          <Button
                             onClick={() => openEditOrder(order)}
                             disabled={isPending}
-                            className="p-2 rounded-xl border border-card-border text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
+                            variant="secondary"
+                            size="icon"
                             title="Editar pedido"
                           >
                             <PencilSquareIcon className="h-5 w-5" />
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             onClick={() => setReceivingOrder(order)}
                             disabled={isPending}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900/50 text-green-700 dark:text-green-400 text-[11px] font-black uppercase tracking-widest hover:bg-green-100 transition-all"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<CheckIcon className="h-4 w-4" />}
+                            className="bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900/50 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50 transition-all"
                           >
-                            <CheckIcon className="h-4 w-4" />
                             Recibir
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             onClick={() => handleCancelOrder(order.id)}
                             disabled={isPending}
-                            className="p-2 rounded-xl border border-card-border text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                            variant="ghost-danger"
+                            size="icon"
                             title="Cancelar pedido"
                           >
                             <XMarkIcon className="h-5 w-5" />
-                          </button>
+                          </Button>
                         </>
                       )}
                     </div>

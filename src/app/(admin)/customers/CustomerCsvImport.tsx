@@ -10,6 +10,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { importCustomersCsvAction, ParsedCustomer } from "./actions";
 import { processGoogleContactsCsv } from "@/lib/utils/csv";
+import { Button } from "@/components/ui/Button";
 
 /** Step 1: File upload and manual text area */
 function UploadStep({
@@ -197,12 +198,9 @@ export default function CustomerCsvImport({ onClose }: { onClose: () => void }) 
               <p className="text-xs font-medium text-muted mt-0.5">{stepLabels[step]}</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 -mr-2 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-all"
-          >
+          <Button onClick={onClose} variant="ghost" size="icon" className="-mr-2">
             <XMarkIcon className="w-6 h-6" />
-          </button>
+          </Button>
         </div>
 
         {/* Status Error */}
@@ -231,44 +229,32 @@ export default function CustomerCsvImport({ onClose }: { onClose: () => void }) 
         {/* Footer Actions */}
         <div className="p-6 border-t border-card-border/50 bg-neutral-50 dark:bg-neutral-900/20 flex justify-end gap-3 mt-auto">
           {step < 3 && (
-            <button
-              onClick={onClose}
-              disabled={isPending}
-              className="px-6 py-3 rounded-xl text-sm font-bold text-foreground bg-card border border-card-border shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest"
-            >
+            <Button onClick={onClose} disabled={isPending} variant="light">
               Cancelar
-            </button>
+            </Button>
           )}
 
           {step === 1 && (
-            <button
-              onClick={handleParse}
-              className="px-6 py-3 rounded-xl text-sm font-black text-background bg-foreground shadow-lg hover:opacity-90 active:scale-95 transition-all uppercase tracking-widest"
-            >
+            <Button onClick={handleParse} variant="primary">
               Continuar
-            </button>
+            </Button>
           )}
 
           {step === 2 && (
-            <button
+            <Button
               onClick={handleImport}
-              disabled={isPending}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-black text-background bg-orange-500 shadow-lg shadow-orange-500/20 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all uppercase tracking-widest"
+              isLoading={isPending}
+              variant="primary"
+              className="bg-orange-500 hover:bg-orange-600 shadow-orange-500/20"
             >
-              {isPending && (
-                <div className="w-4 h-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-              )}
-              {isPending ? "Importando..." : "Confirmar e Importar"}
-            </button>
+              Confirmar e Importar
+            </Button>
           )}
 
           {step === 3 && (
-            <button
-              onClick={onClose}
-              className="px-6 py-3 rounded-xl text-sm font-black text-background bg-foreground shadow-lg hover:opacity-90 active:scale-95 transition-all uppercase tracking-widest"
-            >
+            <Button onClick={onClose} variant="primary">
               Cerrar
-            </button>
+            </Button>
           )}
         </div>
       </div>

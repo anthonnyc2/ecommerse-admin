@@ -8,6 +8,7 @@ import {
   DevicePhoneMobileIcon,
 } from "@heroicons/react/24/outline";
 import { createAccountAction } from "../actions";
+import { Button } from "@/components/ui/Button";
 
 type AccountModalProps = {
   isOpen: boolean;
@@ -69,13 +70,16 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
           <h3 className="font-bold text-lg text-foreground tracking-tight uppercase">
             Nueva Cuenta
           </h3>
-          <button
+          <Button
             type="button"
             onClick={onClose}
-            className="p-2 -mr-2 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
+            variant="ghost"
+            size="icon"
+            className="-mr-2"
+            aria-label="Cerrar"
           >
             <XMarkIcon className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         <form onSubmit={handleCreate} className="p-6 space-y-5">
@@ -207,13 +211,9 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
 
           {/* Botón */}
           <div className="pt-4">
-            <button
-              type="submit"
-              disabled={isPending}
-              className="w-full justify-center flex items-center gap-2 px-4 py-4 bg-foreground text-background text-sm font-bold uppercase tracking-widest rounded-xl hover:scale-[1.02] transition-transform disabled:opacity-50 shadow-xl"
-            >
-              {isPending ? "Creando..." : "Crear Cuenta"}
-            </button>
+            <Button type="submit" isLoading={isPending} variant="primary" className="w-full">
+              Crear Cuenta
+            </Button>
           </div>
         </form>
       </div>

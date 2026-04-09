@@ -15,6 +15,7 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   detail: VariantDetail;
@@ -258,21 +259,23 @@ export default function VariantDetailClient({ detail }: Props) {
               Acciones de Inventario
             </h3>
 
-            <button
-              className="w-full flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
+            <Button
+              className="w-full"
+              variant="primary"
+              leftIcon={<ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />}
               onClick={() => setModalMode("RESTOCK")}
             >
-              <ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />
               Ingresar Mercadería
-            </button>
+            </Button>
 
-            <button
-              className="w-full flex items-center justify-center gap-2 bg-neutral-100 dark:bg-neutral-900/50 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-foreground border border-card-border px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
+            <Button
+              className="w-full"
+              variant="secondary"
+              leftIcon={<ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />}
               onClick={() => setModalMode("ADJUSTMENT")}
             >
-              <ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />
               Ajuste Manual
-            </button>
+            </Button>
           </div>
         </div>
       </div>

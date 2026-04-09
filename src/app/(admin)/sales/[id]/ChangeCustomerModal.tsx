@@ -5,6 +5,7 @@ import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/re
 import { XMarkIcon, UserPlusIcon } from "@heroicons/react/24/outline";
 import CustomerSearch from "@/components/CustomerSearch";
 import { updateSaleCustomerAction } from "./actions";
+import { Button } from "@/components/ui/Button";
 
 interface Customer {
   id: string;
@@ -83,13 +84,15 @@ export default function ChangeCustomerModal({
                       Asigna esta venta a un cliente diferente
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={onClose}
-                    className="text-muted hover:text-foreground transition-colors p-1"
+                    className="h-8 w-8 text-muted hover:text-foreground"
                   >
                     <XMarkIcon className="h-5 w-5" />
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="space-y-6">
@@ -118,31 +121,20 @@ export default function ChangeCustomerModal({
                   </div>
 
                   <div className="flex justify-end gap-3 pt-6 border-t border-card-border/50">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="px-6 py-2.5 text-[10px] font-black uppercase tracking-widest text-muted hover:text-foreground transition-colors"
-                    >
+                    <Button type="button" variant="secondary" onClick={onClose} className="px-6">
                       Cancelar
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      disabled={isPending || !hasChanged}
+                      variant="primary"
+                      disabled={!hasChanged}
+                      isLoading={isPending}
                       onClick={handleSave}
-                      className="rounded-xl bg-foreground text-background px-8 py-3 text-[10px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-95 flex items-center gap-2"
+                      leftIcon={<UserPlusIcon className="h-3.5 w-3.5" />}
+                      className="px-8"
                     >
-                      {isPending ? (
-                        <>
-                          <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                          <span>Guardando...</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlusIcon className="h-3.5 w-3.5" />
-                          <span>Confirmar Cambio</span>
-                        </>
-                      )}
-                    </button>
+                      Confirmar Cambio
+                    </Button>
                   </div>
                 </div>
               </DialogPanel>

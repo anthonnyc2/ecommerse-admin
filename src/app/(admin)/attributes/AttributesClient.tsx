@@ -19,6 +19,7 @@ import {
   CheckIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import { Button } from "@/components/ui/Button";
 
 interface AttributesClientProps {
   initialCategories: Category[];
@@ -160,23 +161,20 @@ export default function AttributesClient({
                 className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
               />
               <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={isAnyPending}
-                  className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
-                >
+                <Button variant="primary" size="icon" disabled={isAnyPending}>
                   <CheckIcon className="w-5 h-5 stroke-[2.5]" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  disabled={isAnyPending}
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingId(null);
                   }}
-                  className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
                 >
                   <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
-                </button>
+                </Button>
               </div>
             </form>
           </td>
@@ -193,8 +191,9 @@ export default function AttributesClient({
             </td>
             <td className="px-6 py-4 text-right">
               <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingId(cat.id);
@@ -202,20 +201,19 @@ export default function AttributesClient({
                     setTempSlug(cat.slug);
                     setTempCode(cat.code || "");
                   }}
-                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
                 >
                   <PencilSquareIcon className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost-danger"
+                  size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleDeleteCategory(cat.id);
                   }}
-                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
                 >
                   <TrashIcon className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
             </td>
           </>
@@ -260,23 +258,20 @@ export default function AttributesClient({
                 className="w-32 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
               />
               <div className="flex items-center gap-2">
-                <button
-                  type="submit"
-                  disabled={isAnyPending}
-                  className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-95 shadow-md"
-                >
+                <Button variant="primary" size="icon" disabled={isAnyPending}>
                   <CheckIcon className="w-5 h-5 stroke-[2.5]" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  disabled={isAnyPending}
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingId(null);
                   }}
-                  className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-95 border border-card-border"
                 >
                   <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
-                </button>
+                </Button>
               </div>
             </form>
           </td>
@@ -296,28 +291,28 @@ export default function AttributesClient({
             </td>
             <td className="px-6 py-4 text-right">
               <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingId(clr.id);
                     setTempName(clr.name);
                     setTempCode(clr.hexCode || "");
                   }}
-                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border"
                 >
                   <PencilSquareIcon className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost-danger"
+                  size="icon"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleDeleteColor(clr.id);
                   }}
-                  className="p-2 rounded-xl bg-neutral-100 dark:bg-neutral-900 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all border border-card-border"
                 >
                   <TrashIcon className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
             </td>
           </>
@@ -332,7 +327,9 @@ export default function AttributesClient({
     <div className="space-y-6">
       {/* Tab Switcher */}
       <div className="flex p-1 bg-neutral-100 dark:bg-neutral-900/50 rounded-2xl w-fit border border-card-border overflow-hidden">
-        <button
+        <Button
+          variant={activeTab === "categories" ? "primary" : "ghost"}
+          size="sm"
           onClick={() => {
             setActiveTab("categories");
             setEditingId(null);
@@ -341,16 +338,14 @@ export default function AttributesClient({
             setTempSlug("");
             setTempCode("");
           }}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${
-            activeTab === "categories"
-              ? "bg-foreground text-background shadow-lg"
-              : "text-muted hover:text-foreground"
-          }`}
+          leftIcon={<TagIcon className="w-4 h-4" />}
         >
-          <TagIcon className="w-4 h-4" />
           Categorías
-        </button>
-        <button
+        </Button>
+
+        <Button
+          variant={activeTab === "colors" ? "primary" : "ghost"}
+          size="sm"
           onClick={() => {
             setActiveTab("colors");
             setEditingId(null);
@@ -359,15 +354,10 @@ export default function AttributesClient({
             setTempSlug("");
             setTempCode("");
           }}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${
-            activeTab === "colors"
-              ? "bg-foreground text-background shadow-lg"
-              : "text-muted hover:text-foreground"
-          }`}
+          leftIcon={<SwatchIcon className="w-4 h-4" />}
         >
-          <SwatchIcon className="w-4 h-4" />
           Colores
-        </button>
+        </Button>
       </div>
 
       {(catState?.error || colorState?.error) && (
@@ -382,19 +372,19 @@ export default function AttributesClient({
             {activeTab === "categories" ? "Listado de Categorías" : "Listado de Colores"}
           </h2>
           {!isAdding && !editingId && (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 setIsAdding(true);
                 setTempName("");
                 setTempSlug("");
                 setTempCode("");
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-foreground text-background text-[10px] font-black uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 shadow-md"
+              leftIcon={<PlusIcon className="w-4 h-4" />}
+              variant="primary"
+              size="sm"
             >
-              <PlusIcon className="w-4 h-4 stroke-[3]" />
-              Nuevo {activeTab === "categories" ? "Categoría" : "Color"}
-            </button>
+              {activeTab === "categories" ? "Nueva Categoría" : "Nuevo Color"}
+            </Button>
           )}
         </div>
 
@@ -488,20 +478,20 @@ export default function AttributesClient({
                         </>
                       )}
                       <div className="flex items-center gap-2">
-                        <button
-                          type="submit"
-                          disabled={isAnyPending}
-                          className="p-2 rounded-xl bg-foreground text-background hover:opacity-90 transition-all active:scale-90"
-                        >
+                        <Button variant="primary" size="icon" disabled={isAnyPending}>
                           <CheckIcon className="w-5 h-5 stroke-[2.5]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsAdding(false)}
-                          className="p-2 rounded-xl bg-neutral-200 dark:bg-neutral-800 text-foreground hover:opacity-90 transition-all active:scale-90 border border-card-border"
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="icon"
+                          disabled={isAnyPending}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsAdding(false);
+                          }}
                         >
                           <XMarkIcon className="w-5 h-5 stroke-[2.5]" />
-                        </button>
+                        </Button>
                       </div>
                     </form>
                   </td>

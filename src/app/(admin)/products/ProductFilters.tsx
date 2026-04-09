@@ -1,14 +1,15 @@
-'use client';
+"use client";
 
-import { MagnifyingGlassIcon, FunnelIcon, ArrowsUpDownIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, FunnelIcon, ArrowsUpDownIcon } from "@heroicons/react/24/outline";
+import { Button } from "@/components/ui/Button";
 
 export interface FilterState {
   search: string;
   category: string;
   color: string;
-  status: 'all' | 'active' | 'inactive';
-  stock: 'all' | 'low' | 'out';
-  sortBy: 'recent' | 'name' | 'price-asc' | 'price-desc';
+  status: "all" | "active" | "inactive";
+  stock: "all" | "low" | "out";
+  sortBy: "recent" | "name" | "price-asc" | "price-desc";
 }
 
 interface ProductFiltersProps {
@@ -18,7 +19,12 @@ interface ProductFiltersProps {
   colors: string[];
 }
 
-export default function ProductFilters({ filters, setFilters, categories, colors }: ProductFiltersProps) {
+export default function ProductFilters({
+  filters,
+  setFilters,
+  categories,
+  colors,
+}: ProductFiltersProps) {
   const updateFilter = (key: keyof FilterState, value: string) => {
     setFilters({ ...filters, [key]: value });
   };
@@ -35,7 +41,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
             type="text"
             placeholder="Buscar por nombre o descripción..."
             value={filters.search}
-            onChange={(e) => updateFilter('search', e.target.value)}
+            onChange={(e) => updateFilter("search", e.target.value)}
             className="block w-full pl-11 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground placeholder:text-muted/60 focus:ring-2 focus:ring-foreground focus:bg-card focus:border-card-border transition-all"
           />
         </div>
@@ -47,7 +53,7 @@ export default function ProductFilters({ filters, setFilters, categories, colors
           </div>
           <select
             value={filters.sortBy}
-            onChange={(e) => updateFilter('sortBy', e.target.value as FilterState['sortBy'])}
+            onChange={(e) => updateFilter("sortBy", e.target.value as FilterState["sortBy"])}
             className="block w-full pl-10 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="recent">Más recientes</option>
@@ -61,40 +67,50 @@ export default function ProductFilters({ filters, setFilters, categories, colors
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4 border-t border-card-border">
         {/* Category */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">Categoría</label>
+          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">
+            Categoría
+          </label>
           <select
             value={filters.category}
-            onChange={(e) => updateFilter('category', e.target.value)}
+            onChange={(e) => updateFilter("category", e.target.value)}
             className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="">Todas las categorías</option>
-            {categories.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
             ))}
           </select>
         </div>
 
         {/* Color */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">Color</label>
+          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">
+            Color
+          </label>
           <select
             value={filters.color}
-            onChange={(e) => updateFilter('color', e.target.value)}
+            onChange={(e) => updateFilter("color", e.target.value)}
             className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="">Todos los colores</option>
-            {colors.map(color => (
-              <option key={color} value={color}>{color}</option>
+            {colors.map((color) => (
+              <option key={color} value={color}>
+                {color}
+              </option>
             ))}
           </select>
         </div>
 
         {/* Status */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">Estado</label>
+          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">
+            Estado
+          </label>
           <select
             value={filters.status}
-            onChange={(e) => updateFilter('status', e.target.value as FilterState['status'])}
+            onChange={(e) => updateFilter("status", e.target.value as FilterState["status"])}
             className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="all">Todos los estados</option>
@@ -105,10 +121,12 @@ export default function ProductFilters({ filters, setFilters, categories, colors
 
         {/* Stock Level */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">Inventario</label>
+          <label className="text-[10px] font-bold uppercase tracking-wider text-muted ml-1">
+            Inventario
+          </label>
           <select
             value={filters.stock}
-            onChange={(e) => updateFilter('stock', e.target.value as FilterState['stock'])}
+            onChange={(e) => updateFilter("stock", e.target.value as FilterState["stock"])}
             className="block w-full px-4 py-2.5 bg-neutral-100/5 dark:bg-neutral-900/40 border border-card-border/50 rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="all">Todo el stock</option>
@@ -118,22 +136,30 @@ export default function ProductFilters({ filters, setFilters, categories, colors
         </div>
       </div>
 
-      {(filters.search || filters.category || filters.color || filters.status !== 'all' || filters.stock !== 'all') && (
+      {(filters.search ||
+        filters.category ||
+        filters.color ||
+        filters.status !== "all" ||
+        filters.stock !== "all") && (
         <div className="flex justify-start">
-          <button
-            onClick={() => setFilters({
-              search: '',
-              category: '',
-              color: '',
-              status: 'all',
-              stock: 'all',
-              sortBy: 'recent'
-            })}
-            className="text-xs font-semibold text-muted hover:text-foreground transition-colors flex items-center gap-1.5"
+          <Button
+            onClick={() =>
+              setFilters({
+                search: "",
+                category: "",
+                color: "",
+                status: "all",
+                stock: "all",
+                sortBy: "recent",
+              })
+            }
+            variant="ghost"
+            size="sm"
+            leftIcon={<FunnelIcon className="h-3.5 w-3.5" />}
+            className="text-xs font-semibold text-muted hover:text-foreground"
           >
-            <FunnelIcon className="h-3.5 w-3.5" />
             Limpiar filtros
-          </button>
+          </Button>
         </div>
       )}
     </div>

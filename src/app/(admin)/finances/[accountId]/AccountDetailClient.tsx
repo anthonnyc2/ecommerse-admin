@@ -16,6 +16,7 @@ import {
 } from "@heroicons/react/24/outline";
 import NewTransactionModal from "../components/NewTransactionModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
 
 type Props = {
   account: AccountWithBalance;
@@ -155,13 +156,13 @@ export default function AccountDetailClient({
             </span>
           </div>
 
-          <button
+          <Button
             onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center justify-center rounded-xl bg-foreground px-6 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95 shrink-0"
+            variant="primary"
+            leftIcon={<PlusIcon className="h-5 w-5 stroke-[2.5]" />}
           >
-            <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[2.5]" />
             Nueva Transacción
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -259,16 +260,18 @@ export default function AccountDetailClient({
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-center">
                           <div className="flex items-center justify-center gap-2">
-                            <button
+                            <Button
                               onClick={() => {
                                 setEditingTransaction(tx);
                                 setIsEditModalOpen(true);
                               }}
-                              className="p-1.5 text-muted hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors"
+                              variant="ghost"
+                              size="icon"
                               title="Editar"
+                              aria-label="Editar"
                             >
                               <PencilIcon className="w-4 h-4" />
-                            </button>
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -284,27 +287,25 @@ export default function AccountDetailClient({
                 Mostrando {ledger.length} de {totalCount} movimientos
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <Button
                   onClick={() => handlePageChange(currentPage - 1)}
                   disabled={currentPage <= 1 || isPending}
-                  className="inline-flex items-center justify-center px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-card-border bg-card rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  variant="outline"
+                  leftIcon={<ChevronLeftIcon className="w-4 h-4" />}
                 >
-                  <ChevronLeftIcon className="w-4 h-4 mr-1" />
                   Anterior
-                </button>
+                </Button>
                 <div className="px-4 text-[10px] font-black text-foreground">
                   Página {currentPage} de {Math.max(1, Math.ceil(totalCount / pageSize))}
                 </div>
-                <button
-                  type="button"
+                <Button
                   onClick={() => handlePageChange(currentPage + 1)}
                   disabled={currentPage >= Math.ceil(totalCount / pageSize) || isPending}
-                  className="inline-flex items-center justify-center px-4 py-2 text-[10px] font-black uppercase tracking-widest border border-card-border bg-card rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  variant="outline"
+                  rightIcon={<ChevronRightIcon className="w-4 h-4" />}
                 >
                   Siguiente
-                  <ChevronRightIcon className="w-4 h-4 ml-1" />
-                </button>
+                </Button>
               </div>
             </div>
           </>
@@ -326,13 +327,16 @@ export default function AccountDetailClient({
               <h3 className="font-bold text-lg text-foreground tracking-tight">
                 Editar Movimiento
               </h3>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="p-2 -mr-2 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
+                variant="ghost"
+                size="icon"
+                className="-mr-2"
+                aria-label="Cerrar"
               >
                 <XMarkIcon className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
             <form onSubmit={handleUpdateTransaction} className="p-6 space-y-5 overflow-y-auto">
               <div className="grid grid-cols-1 gap-4">
@@ -404,13 +408,14 @@ export default function AccountDetailClient({
               </div>
 
               <div className="pt-4">
-                <button
+                <Button
                   type="submit"
-                  disabled={isPending}
-                  className="w-full justify-center flex items-center gap-2 px-4 py-4 md:py-3 md:h-14 bg-foreground text-background text-sm font-bold uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50"
+                  isLoading={isPending}
+                  variant="primary"
+                  className="w-full md:py-3 md:h-14"
                 >
-                  {isPending ? "Actualizando..." : "Guardar Cambios"}
-                </button>
+                  Guardar Cambios
+                </Button>
               </div>
               <p className="text-[10px] text-muted text-center leading-tight">
                 Nota: Al guardar, se recalculará automáticamente el balance de las cuentas

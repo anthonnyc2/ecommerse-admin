@@ -5,6 +5,7 @@ import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabasePro
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 export async function generateMetadata({
   params,
@@ -78,8 +79,10 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button className="rounded-xl bg-card px-4 py-2.5 text-sm font-bold text-foreground shadow-sm border border-card-border hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all uppercase tracking-widest">
-            <span className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="rounded-xl px-4 py-2.5 uppercase tracking-widest"
+            leftIcon={
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
                   strokeLinecap="round"
@@ -88,9 +91,10 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
                   d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
                 />
               </svg>
-              Imprimir Recibo
-            </span>
-          </button>
+            }
+          >
+            Imprimir Recibo
+          </Button>
 
           {/* Show cancel button only if sale is not already cancelled */}
           {sale.status !== "CANCELLED" && <CancelSaleButton saleId={sale.id} />}

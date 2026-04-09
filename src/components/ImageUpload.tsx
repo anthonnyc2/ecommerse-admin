@@ -6,6 +6,7 @@ import { createClient } from "@/infrastructure/supabase/client";
 import Image from "next/image";
 import ColorSelect from "./ColorSelect";
 import { Color } from "@/core/domain/entities/Product";
+import { Button } from "./ui/Button";
 
 export interface ImageMetadata {
   url: string;
@@ -123,10 +124,12 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
                 fill
                 className="rounded-md object-cover border border-card-border/50"
               />
-              <button
+              <Button
+                variant="danger"
+                size="icon"
                 type="button"
                 onClick={() => removeImage(index)}
-                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                className="absolute -top-2 -right-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path
@@ -136,7 +139,7 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
                     d="M6 18L18 6M6 6l12 12"
                   />
                 </svg>
-              </button>
+              </Button>
             </div>
 
             <div className="space-y-1">

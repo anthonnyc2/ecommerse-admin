@@ -11,6 +11,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { createTicketAction } from "@/app/(admin)/tickets/actions";
 import { usePathname, useSearchParams } from "next/navigation";
+import { Button } from "../ui/Button";
 
 function FeedbackButtonContent() {
   const [isOpen, setIsOpen] = useState(false);
@@ -72,24 +73,30 @@ function FeedbackButtonContent() {
           }}
         >
           {/* Dismiss Button (X) */}
-          <button
+          <Button
+            variant="danger"
+            size="icon"
             onClick={handleDismiss}
-            className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all shadow-lg hover:scale-110 active:scale-95 z-50"
+            className="absolute -top-2 -right-2 w-6 h-6 rounded-full opacity-0 group-hover:opacity-100 transition-all shadow-lg hover:scale-110 active:scale-95 z-50 p-0"
             title="Ocultar soporte permanentemente"
           >
             <XMarkIcon className="h-4 w-4 stroke-[3]" />
-          </button>
+          </Button>
 
-          <button
+          <Button
+            variant="primary"
             onClick={() => setIsOpen(true)}
-            className="flex items-center gap-3 rounded-full bg-foreground text-background px-6 py-4 shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border border-background/20"
+            size="lg"
+            className="rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all duration-300 border border-background/20 px-6 py-4 h-auto"
             aria-label="Reportar problema o sugerencia"
+            leftIcon={
+              <ChatBubbleLeftRightIcon className="h-6 w-6 group-hover:rotate-12 transition-transform" />
+            }
           >
-            <ChatBubbleLeftRightIcon className="h-6 w-6 group-hover:rotate-12 transition-transform" />
             <span className="text-xs font-black uppercase tracking-widest hidden md:block">
               ¿Necesitas ayuda?
             </span>
-          </button>
+          </Button>
         </div>
       )}
 
@@ -129,13 +136,15 @@ function FeedbackButtonContent() {
                         Envía sugerencias o reporta fallos
                       </p>
                     </div>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       disabled={pending}
                       onClick={() => setIsOpen(false)}
-                      className="text-muted hover:text-foreground transition-colors p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900"
+                      className="rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 h-10 w-10 p-0"
                     >
                       <XMarkIcon className="h-6 w-6" />
-                    </button>
+                    </Button>
                   </div>
 
                   <form action={formAction} className="space-y-6">
@@ -241,20 +250,14 @@ function FeedbackButtonContent() {
                     </div>
 
                     <div className="pt-4">
-                      <button
+                      <Button
+                        variant="primary"
                         type="submit"
-                        disabled={pending}
-                        className="w-full rounded-2xl bg-foreground text-background px-8 py-4 text-xs font-black uppercase tracking-widest shadow-xl hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98] flex items-center justify-center gap-3"
+                        isLoading={pending}
+                        className="w-full rounded-2xl py-4 h-auto"
                       >
-                        {pending ? (
-                          <>
-                            <div className="h-4 w-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                            <span>Enviando...</span>
-                          </>
-                        ) : (
-                          "Enviar Reporte"
-                        )}
-                      </button>
+                        Enviar Reporte
+                      </Button>
                     </div>
                   </form>
                 </DialogPanel>

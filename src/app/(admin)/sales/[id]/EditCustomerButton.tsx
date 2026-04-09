@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
 import ChangeCustomerModal from "./ChangeCustomerModal";
+import { Button } from "@/components/ui/Button";
 
 interface Customer {
   id: string;
@@ -30,13 +31,15 @@ export default function EditCustomerButton({
 
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => setIsOpen(true)}
-        className="ml-2 p-1 rounded-md text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-all print:hidden"
+        className="ml-2 h-8 w-8 text-muted hover:text-foreground print:hidden"
         title="Cambiar Cliente"
       >
         <PencilSquareIcon className="h-4 w-4" />
-      </button>
+      </Button>
 
       <ChangeCustomerModal
         saleId={saleId}

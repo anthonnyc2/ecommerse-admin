@@ -19,7 +19,7 @@ import {
   CurrencyDollarIcon,
   LifebuoyIcon,
 } from "@heroicons/react/24/outline";
-
+import { Button } from "@/components/ui/Button";
 const navLinks = [
   { href: "/dashboard", label: "Dashboard", icon: Squares2X2Icon },
   { href: "/sales", label: "Ventas", icon: CreditCardIcon },
@@ -85,10 +85,13 @@ function SidebarContent({ onLinkClick, pathname }: { onLinkClick: () => void; pa
 
       <div className="p-4 border-t border-card-border/50 shrink-0 bg-neutral-50/30 dark:bg-neutral-900/10">
         <form action="/auth/signout" method="post">
-          <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[11px] font-black uppercase tracking-widest text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all active:scale-95">
-            <ArrowRightOnRectangleIcon className="h-5 w-5 stroke-[2.5]" />
+          <Button
+            variant="ghost-danger"
+            className="w-full justify-start text-[11px]"
+            leftIcon={<ArrowRightOnRectangleIcon className="h-5 w-5 stroke-[2.5]" />}
+          >
             Cerrar Sesión
-          </button>
+          </Button>
         </form>
       </div>
     </>
@@ -113,13 +116,15 @@ export default function AdminSidebar() {
         <Link href="/dashboard" className="font-black text-lg tracking-tighter text-foreground">
           RAQUEL BOUTIQUE
         </Link>
-        <button
+        <Button
+          variant="outline"
+          size="icon"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="p-2 rounded-xl text-muted hover:bg-neutral-100 dark:hover:bg-neutral-900 transition-colors border border-card-border"
+          className="rounded-xl border border-card-border"
           aria-label="Abrir menú"
         >
           {isOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
-        </button>
+        </Button>
       </header>
 
       {/* Mobile Drawer Overlay */}
