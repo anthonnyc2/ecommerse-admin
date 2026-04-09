@@ -22,6 +22,11 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
   let mockCollectionRepo: ICollectionRepository;
   let mockFinancialRepo: IFinancialRepository;
 
+  const MOCK_CATEGORY_NAME = "Categoria Test";
+  const MOCK_PRODUCT_LONG_NAME = "Product Long Name";
+  const MOCK_PRODUCT_NAME_1 = "Producto 1";
+  const MOCK_SKU_1 = "S1";
+
   beforeEach(() => {
     mockProductRepo = {
       getAllCategories: vi.fn().mockResolvedValue([]),
@@ -59,7 +64,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
   const mockCategory: Category = {
     id: "cat_1",
-    name: "Categoria Test",
+    name: MOCK_CATEGORY_NAME,
     slug: "cat-test",
     code: "TST",
   };
@@ -101,24 +106,24 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
     const rows: CsvImportRow[] = [
       {
-        productName: "Product Long Name",
+        productName: MOCK_PRODUCT_LONG_NAME,
         category: mockCategory.name,
         brand: "B1",
         color: mockColor.name,
         size: "M",
-        sku: "S1",
+        sku: MOCK_SKU_1,
         price: 10,
         compareAtPrice: null,
         costEur: 5,
         quantity: 1,
       },
       {
-        productName: "Product Long Name",
+        productName: MOCK_PRODUCT_LONG_NAME,
         category: mockCategory.name,
         brand: "B1",
         color: mockColor.name,
         size: "M",
-        sku: "S1",
+        sku: MOCK_SKU_1,
         price: 10,
         compareAtPrice: null,
         costEur: 5,
@@ -137,12 +142,12 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
     const rows: CsvImportRow[] = [
       {
-        productName: "Producto 1",
+        productName: MOCK_PRODUCT_NAME_1,
         category: "Categoria Test", // Existe
         brand: "Marca",
         color: "Azul", // NO existe
         size: "M",
-        sku: "S1",
+        sku: MOCK_SKU_1,
         price: 10,
         compareAtPrice: null,
         costEur: 5,
@@ -171,7 +176,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     const rows: CsvImportRow[] = [
       {
         productName: "Nuevo Producto",
-        category: "Categoria Test",
+        category: MOCK_CATEGORY_NAME,
         brand: "Marca",
         color: "Negro",
         size: "M",
@@ -194,7 +199,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     vi.mocked(mockProductRepo.getAllCategories).mockResolvedValue([mockCategory]);
     vi.mocked(mockProductRepo.getAllColors).mockResolvedValue([mockColor]);
 
-    const newProduct = { id: "new_p_1", name: "Producto 1" } as Product;
+    const newProduct = { id: "new_p_1", name: MOCK_PRODUCT_NAME_1 } as Product;
     vi.mocked(mockProductRepo.createProduct).mockResolvedValue(newProduct);
 
     const newVariant = { id: "new_v_1", sku: "S1", color: "Negro", size: "M" } as ProductVariant;
@@ -202,18 +207,18 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
     const savedOrder = {
       id: "order_1",
-      items: [{ variantId: "new_v_1", productName: "Producto 1" }],
+      items: [{ variantId: "new_v_1", productName: MOCK_PRODUCT_NAME_1 }],
     } as unknown as PurchaseOrderWithItems;
     vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(savedOrder);
 
     const rows: CsvImportRow[] = [
       {
-        productName: "Producto 1",
-        category: "Categoria Test",
+        productName: MOCK_PRODUCT_NAME_1,
+        category: MOCK_CATEGORY_NAME,
         brand: "Marca",
         color: "Negro",
         size: "M",
-        sku: "S1",
+        sku: MOCK_SKU_1,
         price: 100,
         compareAtPrice: null,
         costEur: 50,
@@ -230,7 +235,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
     expect(result.success).toBe(true);
     expect(mockProductRepo.createProduct).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Producto 1" }),
+      expect.objectContaining({ name: MOCK_PRODUCT_NAME_1 }),
     );
     expect(mockProductRepo.createProductVariants).toHaveBeenCalled();
     expect(mockCollectionRepo.createPurchaseOrder).toHaveBeenCalled();
@@ -262,12 +267,12 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
 
     const rows: CsvImportRow[] = [
       {
-        productName: "Product Long Name",
-        category: "Categoria Test",
+        productName: MOCK_PRODUCT_LONG_NAME,
+        category: MOCK_CATEGORY_NAME,
         brand: "B",
         color: "Negro",
         size: "M",
-        sku: "S1",
+        sku: MOCK_SKU_1,
         price: 10,
         compareAtPrice: null,
         costEur: 5,

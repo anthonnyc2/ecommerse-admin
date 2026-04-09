@@ -21,6 +21,7 @@ const eslintConfig = defineConfig([
       "sonarjs/no-identical-functions": "error",
       "sonarjs/no-duplicate-string": "error",
       "sonarjs/cognitive-complexity": ["error", 15],
+      "sonarjs/no-commented-code": "warn",
     },
   },
   {

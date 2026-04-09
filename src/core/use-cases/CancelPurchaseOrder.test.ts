@@ -28,7 +28,9 @@ describe("CancelPurchaseOrder Use Case", () => {
     expect(result).toBe(true);
     expect(mockCollectionRepo.cancelPurchaseOrder).toHaveBeenCalledWith("order_123");
 
-    // Verificación financiera: Limpiar todo rastro de gastos asociados
+    /***
+     * Verificación financiera: Limpiar all rastro de gastos asociados
+     *  */
     expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
       "PURCHASE_ORDER",
       "order_123",

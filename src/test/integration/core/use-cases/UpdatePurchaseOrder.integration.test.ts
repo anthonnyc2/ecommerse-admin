@@ -18,6 +18,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
 
   const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo, financialRepo);
   const updatePurchaseOrder = new UpdatePurchaseOrder(collectionRepo, financialRepo);
+  const MOCK_DATE = "2026-04-01";
 
   async function setupTestData() {
     const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
@@ -123,7 +124,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
       // 1. Crear pedido inicial (PENDING)
       const order = await registerPurchaseOrder.execute({
         collectionId: ctx.collectionId,
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }],
         supplier: "Original Supplier",
@@ -156,7 +157,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
       // 1. Crear pedido con pago (10 items * 10 cost * 8.5 rate = 850 BOB)
       const order = await registerPurchaseOrder.execute({
         collectionId: ctx.collectionId,
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }],
         supplier: "Supplier Edit Fin",
@@ -177,7 +178,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
       await updatePurchaseOrder.execute({
         orderId: order.id,
         collectionId: ctx.collectionId,
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 20, costEur: 10 }],
         supplier: "Supplier Edit Fin",
@@ -206,7 +207,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
     try {
       const order = await registerPurchaseOrder.execute({
         collectionId: ctx.collectionId,
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Supplier Rate Test",
@@ -217,7 +218,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
       await updatePurchaseOrder.execute({
         orderId: order.id,
         collectionId: ctx.collectionId,
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Supplier Rate Test",

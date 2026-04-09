@@ -43,9 +43,11 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
 
     for (let i = 0; i < files.length; i++) {
       let file = files[i];
-      
+
       try {
-        console.log(`Comprimiendo ${file.name} (original: ${(file.size / 1024 / 1024).toFixed(2)}MB)...`);
+        console.log(
+          `Comprimiendo ${file.name} (original: ${(file.size / 1024 / 1024).toFixed(2)}MB)...`,
+        );
         file = await imageCompression(file, compressionOptions);
         console.log(`Tamaño final: ${(file.size / 1024 / 1024).toFixed(2)}MB`);
       } catch (error) {
@@ -53,7 +55,7 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
       }
 
       // Forzamos extensión .webp ya que convertimos el formato
-      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.webp`;
+      const fileName = `${crypto.randomUUID()}-${Date.now()}.webp`;
       const filePath = `products/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
@@ -65,9 +67,9 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
         continue;
       }
 
-      const { data: { publicUrl } } = supabase.storage
-        .from(BUCKET_NAME)
-        .getPublicUrl(filePath);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
 
       newImages.push({
         url: publicUrl,
@@ -85,20 +87,22 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
   };
 
   const removeImage = (index: number) => {
-    const nextImages = images.filter((_, i) => i !== index).map((img, i) => ({
-      ...img,
-      position: i,
-    }));
+    const nextImages = images
+      .filter((_, i) => i !== index)
+      .map((img, i) => ({
+        ...img,
+        position: i,
+      }));
     setImages(nextImages);
     onChange(nextImages);
   };
 
   const updateColor = (index: number, clr: Color | null) => {
     const nextImages = [...images];
-    nextImages[index] = { 
-      ...nextImages[index], 
+    nextImages[index] = {
+      ...nextImages[index],
       color: clr?.name.toUpperCase() || null,
-      colorId: clr?.id || null 
+      colorId: clr?.id || null,
     };
     setImages(nextImages);
     onChange(nextImages);
@@ -108,7 +112,10 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         {images.map((img, index) => (
-          <div key={index} className="relative group bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-2 border border-card-border">
+          <div
+            key={index}
+            className="relative group bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-2 border border-card-border"
+          >
             <div className="aspect-square relative mb-2">
               <Image
                 src={img.url}
@@ -122,15 +129,22 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
                 className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
                 </svg>
               </button>
             </div>
-            
+
             <div className="space-y-1">
-              <label className="text-[10px] uppercase font-black text-muted tracking-widest ml-1">Color</label>
-              <ColorSelect 
-                value={img.colorId || img.color} 
+              <label className="text-[10px] uppercase font-black text-muted tracking-widest ml-1">
+                Color
+              </label>
+              <ColorSelect
+                value={img.colorId || img.color}
                 onSelect={(clr) => updateColor(index, clr)}
                 size="sm"
               />
@@ -138,10 +152,12 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
           </div>
         ))}
 
-        <label className={`
+        <label
+          className={`
           aspect-square flex flex-col items-center justify-center border-2 border-dashed border-card-border rounded-xl cursor-pointer hover:border-foreground transition-all bg-neutral-50 dark:bg-neutral-900/50 group/upload
           ${isUploading ? "opacity-50 cursor-not-allowed" : ""}
-        `}>
+        `}
+        >
           <input
             type="file"
             multiple
@@ -150,17 +166,28 @@ export default function ImageUpload({ initialImages = [], onChange }: ImageUploa
             disabled={isUploading}
             className="hidden"
           />
-          <svg className="w-8 h-8 text-card-border group-hover/upload:text-foreground mb-2 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v16m8-8H4" />
+          <svg
+            className="w-8 h-8 text-card-border group-hover/upload:text-foreground mb-2 transition-colors"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.5}
+              d="M12 4v16m8-8H4"
+            />
           </svg>
           <span className="text-xs font-black uppercase tracking-widest text-muted group-hover/upload:text-foreground transition-colors">
             {isUploading ? "Subiendo..." : "Subir fotos"}
           </span>
         </label>
       </div>
-      
+
       <p className="text-[11px] text-muted italic font-medium">
-        Tip: Asocia cada foto a un color para que el cliente las vea al seleccionar la variante. Si lo dejas vacío, será una foto general.
+        Tip: Asocia cada foto a un color para que el cliente las vea al seleccionar la variante. Si
+        lo dejas vacío, será una foto general.
       </p>
     </div>
   );

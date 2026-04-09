@@ -26,7 +26,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
     colorId: string;
   }
 
-  let testContext: TestContext;
+  const MOCK_DATE = "2026-04-01";
 
   async function setupTestData() {
     // 1. Crear Colección
@@ -82,7 +82,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
     };
   }
 
-  async function cleanup(ctx: typeof testContext) {
+  async function cleanup(ctx: TestContext) {
     if (!ctx) return;
     await supabase
       .from("purchase_order_items")
@@ -120,7 +120,6 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
 
   it("debería importar un CSV con productos nuevos", async () => {
     const ctx = await setupTestData();
-    testContext = ctx;
 
     try {
       const rows: CsvImportRow[] = [
@@ -141,7 +140,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
       const result = await importUseCase.execute({
         collectionId: ctx.collectionId,
         supplier: "CSV Supplier",
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8.5,
         shippingEur: 0,
         notes: "Test CSV Note",
@@ -180,7 +179,6 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
 
   it("debería fallar si la categoría no existe", async () => {
     const ctx = await setupTestData();
-    testContext = ctx;
 
     try {
       const rows: CsvImportRow[] = [
@@ -201,7 +199,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
       const result = await importUseCase.execute({
         collectionId: ctx.collectionId,
         supplier: "Supplier",
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8,
         shippingEur: 0,
         notes: null,
@@ -219,7 +217,6 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
 
   it("debería manejar productos existentes y agregar nuevas variantes", async () => {
     const ctx = await setupTestData();
-    testContext = ctx;
 
     try {
       // 1. Crear producto base
@@ -251,7 +248,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
       const result = await importUseCase.execute({
         collectionId: ctx.collectionId,
         supplier: "Supplier XL",
-        orderDate: "2026-04-01",
+        orderDate: MOCK_DATE,
         exchangeRate: 8,
         shippingEur: 0,
         notes: "Existing CSV",

@@ -11,6 +11,10 @@ import {
 } from "@headlessui/react";
 import { CheckIcon, ChevronUpDownIcon } from "@heroicons/react/20/solid";
 
+const OPTION_BASE_CLASSES =
+  "relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors";
+const OPTION_FOCUS_CLASSES = "bg-neutral-100 dark:bg-neutral-800 text-foreground";
+
 export const PRODUCT_SIZES = ["S", "M", "L", "XL", "XXL", "UNICA"];
 
 interface SizeSelectProps {
@@ -95,11 +99,7 @@ export default function SizeSelect({
                     <ComboboxOption
                       value={""}
                       className={({ focus }) =>
-                        `relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors ${
-                          focus
-                            ? "bg-neutral-100 dark:bg-neutral-800 text-foreground"
-                            : "text-muted"
-                        }`
+                        `${OPTION_BASE_CLASSES} ${focus ? OPTION_FOCUS_CLASSES : "text-muted"}`
                       }
                     >
                       — Ninguna —
@@ -109,15 +109,13 @@ export default function SizeSelect({
                     <ComboboxOption
                       key={size}
                       className={({ focus }) =>
-                        `relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors ${
-                          focus
-                            ? "bg-neutral-100 dark:bg-neutral-800 text-foreground text-bold"
-                            : "text-foreground"
+                        `${OPTION_BASE_CLASSES} ${
+                          focus ? `${OPTION_FOCUS_CLASSES} font-bold` : "text-foreground"
                         }`
                       }
                       value={size}
                     >
-                      {({ selected, focus }) => (
+                      {({ selected }) => (
                         <>
                           <span
                             className={`block truncate ${selected ? "font-black" : "font-medium"}`}
@@ -125,11 +123,7 @@ export default function SizeSelect({
                             {size}
                           </span>
                           {selected ? (
-                            <span
-                              className={`absolute inset-y-0 left-0 flex items-center pl-3 ${
-                                focus ? "text-foreground" : "text-foreground"
-                              }`}
-                            >
+                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground">
                               <CheckIcon className="h-5 w-5" aria-hidden="true" />
                             </span>
                           ) : null}

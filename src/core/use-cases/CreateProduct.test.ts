@@ -71,19 +71,20 @@ describe("CreateProduct Use Case", () => {
   });
 
   it("debería crear el producto con sus variantes e imágenes correctamente", async () => {
+    const MOCK_DATE = "2024-03-31T00:00:00Z";
     const mockProduct: Product = {
       ...validProductData,
       id: "prod_1",
-      createdAt: "2024-03-31T00:00:00Z",
-      updatedAt: "2024-03-31T00:00:00Z",
+      createdAt: MOCK_DATE,
+      updatedAt: MOCK_DATE,
     };
     const mockVariants: ProductVariant[] = [
       {
         ...validVariantsData[0],
         id: "var_1",
         productId: "prod_1",
-        createdAt: "2024-03-31T00:00:00Z",
-        updatedAt: "2024-03-31T00:00:00Z",
+        createdAt: MOCK_DATE,
+        updatedAt: MOCK_DATE,
       },
     ];
     const mockImages: ProductImage[] = [
@@ -91,7 +92,7 @@ describe("CreateProduct Use Case", () => {
         ...validImagesData[0],
         id: "img_1",
         productId: "prod_1",
-        createdAt: "2024-03-31T00:00:00Z",
+        createdAt: MOCK_DATE,
       },
     ];
 

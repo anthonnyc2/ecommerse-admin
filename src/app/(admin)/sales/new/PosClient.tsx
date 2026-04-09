@@ -100,11 +100,17 @@ export default function PosClient({
           item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item,
         );
       }
+
+      // Build name without nested template literals
+      const nameParts = [variant.name];
+      if (variant.color) nameParts.push(`(${variant.color})`);
+      if (variant.size) nameParts.push(`[${variant.size}]`);
+
       return [
         ...prev,
         {
           variantId: variant.variantId,
-          name: `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
+          name: nameParts.join(" "),
           sku: variant.sku,
           price: variant.price,
           quantity: 1,
@@ -146,6 +152,23 @@ export default function PosClient({
     quantity: item.quantity,
     price: item.price,
   }));
+
+  // Style logic for payment status
+  let totalPaidStatusClass = "text-red-600 dark:text-red-400"; // Default: Insufficient
+  if (Math.abs(totalPaid - total) < 0.01) {
+    totalPaidStatusClass = "text-green-600 dark:text-green-400"; // Fully paid
+  } else if (isCredit) {
+    totalPaidStatusClass = "text-foreground"; // Credit sale
+  }
+
+  const handlePaymentMethodToggle = (method: string, isActive: boolean) => {
+    if (isActive) {
+      setPayments((prev) => prev.filter((p) => p.method !== method));
+    } else {
+      addPaymentMethod(method);
+    }
+    setPaymentMethod(method);
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -502,14 +525,7 @@ export default function PosClient({
                         <button
                           key={method}
                           type="button"
-                          onClick={() => {
-                            if (isActive) {
-                              setPayments((prev) => prev.filter((p) => p.method !== method));
-                            } else {
-                              addPaymentMethod(method);
-                            }
-                            setPaymentMethod(method); // Primary UI consistency
-                          }}
+                          onClick={() => handlePaymentMethodToggle(method, isActive)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                             isActive
                               ? "bg-foreground text-background border-foreground shadow-sm"
@@ -566,15 +582,7 @@ export default function PosClient({
                       <span className="text-[10px] font-bold text-muted uppercase">
                         Total Pagado
                       </span>
-                      <span
-                        className={`text-sm font-black ${
-                          Math.abs(totalPaid - total) < 0.01
-                            ? "text-green-600 dark:text-green-400"
-                            : isCredit
-                              ? "text-foreground"
-                              : "text-red-600 dark:text-red-400"
-                        }`}
-                      >
+                      <span className={`text-sm font-black ${totalPaidStatusClass}`}>
                         {formatCurrency(totalPaid)}
                       </span>
                     </div>
