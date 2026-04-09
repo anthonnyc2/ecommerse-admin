@@ -16,6 +16,7 @@ import {
 import NewTransactionModal from "./components/NewTransactionModal";
 import AccountModal from "./components/AccountModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
 
 type Props = {
   initialAccounts: AccountWithBalance[];
@@ -110,21 +111,21 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
 
           <div className="flex flex-wrap gap-3 mt-4 sm:mt-0">
             {accounts.length > 0 && (
-              <button
+              <Button
                 onClick={() => setIsTxModalOpen(true)}
-                className="inline-flex items-center justify-center rounded-xl bg-foreground px-5 py-3 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+                variant="primary"
+                leftIcon={<PlusIcon className="h-5 w-5 stroke-[3]" />}
               >
-                <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[3]" />
                 Nueva Transacción
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               onClick={() => setIsAccountModalOpen(true)}
-              className="inline-flex items-center justify-center rounded-xl border-2 border-card-border bg-card px-5 py-3 text-sm font-black uppercase tracking-widest text-foreground shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all active:scale-95"
+              variant="light"
+              leftIcon={<PlusIcon className="h-5 w-5 stroke-[3]" />}
             >
-              <PlusIcon className="-ml-1 mr-2 h-5 w-5 stroke-[3]" />
               Añadir Cuenta
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -174,13 +175,9 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
             Presiona el siguiente botón para generar de forma segura tus 4 cuentas iniciales
             (Efectivo, BCP, Meru USD, Euros Efectivo).
           </p>
-          <button
-            onClick={handleSeed}
-            disabled={isSeeding}
-            className="px-6 py-2.5 bg-foreground text-background font-bold tracking-widest text-[11px] uppercase rounded-xl hover:scale-105 transition-transform"
-          >
-            {isSeeding ? "Creando..." : "Semillar Cuentas Iniciales"}
-          </button>
+          <Button onClick={handleSeed} isLoading={isSeeding} variant="primary">
+            Semillar Cuentas Iniciales
+          </Button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -221,17 +218,19 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
                     </div>
                   </Link>
 
-                  <button
+                  <Button
                     onClick={(e) => {
                       e.preventDefault();
                       handleDeleteAccount(acc.id, acc.name);
                     }}
-                    disabled={isDeleting === acc.id}
-                    className="absolute top-4 right-4 p-2 text-muted/30 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-all opacity-0 group-hover:opacity-100 z-10"
+                    isLoading={isDeleting === acc.id}
+                    variant="ghost-danger"
+                    size="icon"
+                    className="absolute top-4 right-4 text-muted/30 opacity-0 group-hover:opacity-100 z-10"
                     title="Eliminar cuenta"
                   >
                     <TrashIcon className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
               );
             })}

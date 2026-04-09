@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import SizeSelect from "./SizeSelect";
 import React from "react";
 
+const COMBOBOX_INPUT_ID = "combobox-input";
+
 // Enfoque Industrial Refinado: Mock de Headless UI simplificado
 vi.mock("@headlessui/react", () => ({
   Combobox: ({
@@ -23,7 +25,7 @@ vi.mock("@headlessui/react", () => ({
   }) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { displayValue, ...rest } = props;
-    return <input {...rest} data-testid="combobox-input" onChange={onChange} />;
+    return <input {...rest} data-testid={COMBOBOX_INPUT_ID} onChange={onChange} />;
   },
   ComboboxButton: ({ children }: { children: React.ReactNode }) => (
     <button data-testid="combobox-button">{children}</button>
@@ -56,7 +58,7 @@ describe("SizeSelect Component (Industrial Stability)", () => {
 
   it("debe renderizar el input", async () => {
     render(<SizeSelect name="size" />);
-    const input = await screen.findByTestId("combobox-input");
+    const input = await screen.findByTestId(COMBOBOX_INPUT_ID);
     expect(input).toBeInTheDocument();
   });
 
@@ -66,7 +68,7 @@ describe("SizeSelect Component (Industrial Stability)", () => {
     // Las tallas PRODUCT_SIZES son constantes pero el renderizado puede ser asíncrono
     expect(await screen.findByText("S")).toBeInTheDocument();
 
-    const input = await screen.findByTestId("combobox-input");
+    const input = await screen.findByTestId(COMBOBOX_INPUT_ID);
     fireEvent.change(input, { target: { value: "M" } });
 
     expect(await screen.findByText("M")).toBeInTheDocument();
@@ -76,7 +78,7 @@ describe("SizeSelect Component (Industrial Stability)", () => {
   it("debe mostrar el mensaje de 'No se encontró' si no hay coincidencias", async () => {
     render(<SizeSelect name="size" />);
 
-    const input = await screen.findByTestId("combobox-input");
+    const input = await screen.findByTestId(COMBOBOX_INPUT_ID);
     expect(await screen.findByText("S")).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "TallaLoca" } });

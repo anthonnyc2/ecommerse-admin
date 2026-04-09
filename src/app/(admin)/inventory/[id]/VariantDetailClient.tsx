@@ -15,32 +15,43 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   detail: VariantDetail;
 }
 
+interface StockStatus {
+  label: string;
+  color: string;
+}
+
+const getStockStatus = (stock: number): StockStatus => {
+  if (stock > 10) {
+    return {
+      label: "Disponible",
+      color:
+        "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50",
+    };
+  }
+  if (stock > 0) {
+    return {
+      label: "Stock Bajo",
+      color:
+        "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50",
+    };
+  }
+  return {
+    label: "Agotado",
+    color:
+      "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
+  };
+};
+
 export default function VariantDetailClient({ detail }: Props) {
   const [modalMode, setModalMode] = useState<"RESTOCK" | "ADJUSTMENT" | null>(null);
 
-  const stockStatus =
-    detail.stock > 10
-      ? {
-          label: "Disponible",
-          color:
-            "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-900/50",
-        }
-      : detail.stock > 0
-        ? {
-            label: "Stock Bajo",
-            color:
-              "bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-400 border border-yellow-100 dark:border-yellow-900/50",
-          }
-        : {
-            label: "Agotado",
-            color:
-              "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
-          };
+  const stockStatus = getStockStatus(detail.stock);
 
   const getMovementIcon = (type: string) => {
     switch (type) {
@@ -248,21 +259,23 @@ export default function VariantDetailClient({ detail }: Props) {
               Acciones de Inventario
             </h3>
 
-            <button
-              className="w-full flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg active:scale-95"
+            <Button
+              className="w-full"
+              variant="primary"
+              leftIcon={<ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />}
               onClick={() => setModalMode("RESTOCK")}
             >
-              <ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />
               Ingresar Mercadería
-            </button>
+            </Button>
 
-            <button
-              className="w-full flex items-center justify-center gap-2 bg-neutral-100 dark:bg-neutral-900/50 hover:bg-neutral-200 dark:hover:bg-neutral-800 text-foreground border border-card-border px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
+            <Button
+              className="w-full"
+              variant="secondary"
+              leftIcon={<ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />}
               onClick={() => setModalMode("ADJUSTMENT")}
             >
-              <ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />
               Ajuste Manual
-            </button>
+            </Button>
           </div>
         </div>
       </div>

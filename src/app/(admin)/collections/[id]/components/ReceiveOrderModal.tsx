@@ -8,6 +8,7 @@ import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { formatNumber } from "@/lib/utils/currency";
 import { receivePurchaseOrderAction } from "../actions";
 import { STYLES, formatVariantLabel, ReceiveItem } from "../utils";
+import { Button } from "@/components/ui/Button";
 
 interface ReceiveOrderModalProps {
   receivingOrder: PurchaseOrderWithItems | null;
@@ -126,9 +127,14 @@ export default function ReceiveOrderModal({
               Recibir Pedido
             </h3>
           </div>
-          <button onClick={onClose} className="text-muted hover:text-foreground transition-colors">
+          <Button
+            onClick={onClose}
+            variant="ghost"
+            size="icon"
+            className="text-muted hover:text-foreground"
+          >
             <XMarkIcon className="h-6 w-6" />
-          </button>
+          </Button>
         </div>
 
         <div className="space-y-5">
@@ -254,23 +260,21 @@ export default function ReceiveOrderModal({
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button
-              onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
-            >
+            <Button variant="light" onClick={onClose} className="flex-1">
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               onClick={handleSubmitReceive}
+              isLoading={isPending}
               disabled={
-                isPending ||
-                (receiveRegisterFinance &&
-                  (receiveAccountId === "none" || receiveFinancialPreview?.isInsufficient))
+                receiveRegisterFinance &&
+                (receiveAccountId === "none" || receiveFinancialPreview?.isInsufficient)
               }
-              className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95 font-bold"
+              className="flex-1"
             >
-              {isPending ? "Confirmando..." : "Confirmar Recepción"}
-            </button>
+              Confirmar Recepción
+            </Button>
           </div>
         </div>
       </div>

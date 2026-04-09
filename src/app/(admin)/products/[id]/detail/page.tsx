@@ -57,12 +57,12 @@ export default async function ProductDetailPage({ params }: Props) {
   // Calculate Inventory Value & Expected Profit
   let inventoryValue = 0;
   let expectedProfit = 0;
-  
+
   product.variants.forEach((v) => {
     const stock = stockMap.get(v.id) || 0;
     const cost = v.costPriceBs || 0;
     const price = v.price || 0;
-    
+
     inventoryValue += cost * stock;
     if (price > cost) {
       expectedProfit += (price - cost) * stock;
@@ -78,7 +78,7 @@ export default async function ProductDetailPage({ params }: Props) {
 
   let unitsSold = 0;
   const variantSalesCount = new Map<string, number>();
-  
+
   const movementsInfo = (movementsData || []).map((m) => {
     return {
       id: m.id,
@@ -110,22 +110,26 @@ export default async function ProductDetailPage({ params }: Props) {
     }
   });
 
-  const bestSellingVariant = bestSellingVariantId 
-    ? product.variants.find(v => v.id === bestSellingVariantId) || null
+  const bestSellingVariant = bestSellingVariantId
+    ? product.variants.find((v) => v.id === bestSellingVariantId) || null
     : null;
 
+  let bestSellingVariantName = "N/A";
+  if (bestSellingVariant) {
+    const { sku, color } = bestSellingVariant;
+    bestSellingVariantName = color ? `${sku} (${color})` : sku;
+  }
+
   return (
-    <ProductDetailClient 
-      product={product} 
+    <ProductDetailClient
+      product={product}
       stockMap={stockMap}
       kpis={{
         totalStock,
         inventoryValue,
         expectedProfit,
         unitsSold,
-        bestSellingVariantName: bestSellingVariant 
-          ? `${bestSellingVariant.sku} ${bestSellingVariant.color ? `(${bestSellingVariant.color})` : ""}`
-          : "N/A"
+        bestSellingVariantName,
       }}
       movements={movementsInfo.slice(0, 20)} // Pass only the 20 most recent
     />

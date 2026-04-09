@@ -8,6 +8,7 @@ import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { getPaginatedTransactionsAction } from "../actions";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
 
 type Props = {
   accounts: AccountWithBalance[];
@@ -254,19 +255,10 @@ export default function LedgerClient({
                         tx.type === "INCOME" ? "text-green-600 dark:text-green-400" : ""
                       }`}
                     >
-                      {tx.type === "INCOME" ? "+" : "-"}{" "}
-                      {tx.currency === "BOB"
-                        ? formatCurrency(tx.amount)
-                        : tx.currency === "USD"
-                          ? `$${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                          : `€${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      {tx.type === "INCOME" ? "+" : "-"} {formatCurrency(tx.amount, tx.currency)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-muted font-bold">
-                      {tx.currency === "BOB"
-                        ? formatCurrency(tx.runningBalance)
-                        : tx.currency === "USD"
-                          ? `$${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                          : `€${tx.runningBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                      {formatCurrency(tx.runningBalance, tx.currency)}
                     </td>
                   </tr>
                 );
@@ -290,23 +282,27 @@ export default function LedgerClient({
           </p>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1 || isPending}
-              className="p-2 border border-card-border rounded-lg disabled:opacity-30 hover:bg-card-border/20 transition-all"
+              variant="outline"
+              size="icon"
+              aria-label="Página anterior"
             >
               <ChevronLeftIcon className="w-4 h-4" />
-            </button>
+            </Button>
             <span className="text-xs font-bold px-3">
               Página {page} de {totalPages || 1}
             </span>
-            <button
+            <Button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages || isPending}
-              className="p-2 border border-card-border rounded-lg disabled:opacity-30 hover:bg-card-border/20 transition-all"
+              variant="outline"
+              size="icon"
+              aria-label="Página siguiente"
             >
               <ChevronRightIcon className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

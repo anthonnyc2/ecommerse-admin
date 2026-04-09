@@ -1,10 +1,11 @@
-'use client';
+"use client";
 
-import { MagnifyingGlassIcon, ArrowsUpDownIcon, FunnelIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, ArrowsUpDownIcon, FunnelIcon } from "@heroicons/react/24/outline";
+import { Button } from "@/components/ui/Button";
 
 export interface CustomerFilterState {
   search: string;
-  sortBy: 'recent' | 'name';
+  sortBy: "recent" | "name";
 }
 
 interface CustomerFiltersProps {
@@ -29,7 +30,7 @@ export default function CustomerFilters({ filters, setFilters }: CustomerFilters
             type="text"
             placeholder="Buscar por nombre, email o teléfono..."
             value={filters.search}
-            onChange={(e) => updateFilter('search', e.target.value)}
+            onChange={(e) => updateFilter("search", e.target.value)}
             className="block w-full pl-11 pr-4 py-3 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground placeholder:text-muted/60 focus:ring-2 focus:ring-foreground focus:bg-card focus:border-card-border transition-all"
           />
         </div>
@@ -41,7 +42,7 @@ export default function CustomerFilters({ filters, setFilters }: CustomerFilters
           </div>
           <select
             value={filters.sortBy}
-            onChange={(e) => updateFilter('sortBy', e.target.value as 'recent' | 'name')}
+            onChange={(e) => updateFilter("sortBy", e.target.value as "recent" | "name")}
             className="block w-full pl-10 pr-4 py-3 bg-neutral-50 dark:bg-neutral-900/50 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
             <option value="recent">Más recientes</option>
@@ -52,16 +53,20 @@ export default function CustomerFilters({ filters, setFilters }: CustomerFilters
 
       {filters.search && (
         <div className="flex justify-start">
-          <button
-            onClick={() => setFilters({
-              search: '',
-              sortBy: 'recent'
-            })}
-            className="text-xs font-semibold text-muted hover:text-foreground transition-colors flex items-center gap-1.5"
+          <Button
+            onClick={() =>
+              setFilters({
+                search: "",
+                sortBy: "recent",
+              })
+            }
+            variant="ghost"
+            size="sm"
+            leftIcon={<FunnelIcon className="h-4 w-4" />}
+            className="h-auto p-0 hover:bg-transparent"
           >
-            <FunnelIcon className="h-3.5 w-3.5" />
             Limpiar búsqueda
-          </button>
+          </Button>
         </div>
       )}
     </div>

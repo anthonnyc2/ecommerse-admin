@@ -11,6 +11,7 @@ import ProductSearch, { Variant as ProductVariantSearch } from "@/components/Pro
 import CustomerSearch from "@/components/CustomerSearch";
 import CreateCustomerModal from "@/components/CreateCustomerModal";
 import { PlusIcon } from "@heroicons/react/20/solid";
+import { Button } from "@/components/ui/Button";
 
 interface PosClientProps {
   customers: { id: string; name: string; phone: string | null }[];
@@ -100,11 +101,17 @@ export default function PosClient({
           item.variantId === variant.variantId ? { ...item, quantity: item.quantity + 1 } : item,
         );
       }
+
+      // Build name without nested template literals
+      const nameParts = [variant.name];
+      if (variant.color) nameParts.push(`(${variant.color})`);
+      if (variant.size) nameParts.push(`[${variant.size}]`);
+
       return [
         ...prev,
         {
           variantId: variant.variantId,
-          name: `${variant.name} ${variant.color ? `(${variant.color})` : ""} ${variant.size ? `[${variant.size}]` : ""}`.trim(),
+          name: nameParts.join(" "),
           sku: variant.sku,
           price: variant.price,
           quantity: 1,
@@ -146,6 +153,23 @@ export default function PosClient({
     quantity: item.quantity,
     price: item.price,
   }));
+
+  // Style logic for payment status
+  let totalPaidStatusClass = "text-red-600 dark:text-red-400"; // Default: Insufficient
+  if (Math.abs(totalPaid - total) < 0.01) {
+    totalPaidStatusClass = "text-green-600 dark:text-green-400"; // Fully paid
+  } else if (isCredit) {
+    totalPaidStatusClass = "text-foreground"; // Credit sale
+  }
+
+  const handlePaymentMethodToggle = (method: string, isActive: boolean) => {
+    if (isActive) {
+      setPayments((prev) => prev.filter((p) => p.method !== method));
+    } else {
+      addPaymentMethod(method);
+    }
+    setPaymentMethod(method);
+  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -242,33 +266,37 @@ export default function PosClient({
 
                     <div className="flex items-center gap-6">
                       <div className="flex items-center gap-2 border border-card-border rounded-lg p-1 bg-neutral-50 dark:bg-neutral-900">
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => updateQuantity(item.variantId, -1)}
-                          className="w-6 h-6 flex items-center justify-center text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
+                          className="w-6 h-6 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
                         >
                           -
-                        </button>
+                        </Button>
                         <span className="w-8 text-center text-sm font-bold text-foreground">
                           {item.quantity}
                         </span>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => updateQuantity(item.variantId, 1)}
-                          className="w-6 h-6 flex items-center justify-center text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
+                          className="w-6 h-6 text-muted hover:text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800"
                         >
                           +
-                        </button>
+                        </Button>
                       </div>
-
                       <div className="w-20 text-right font-bold text-foreground">
                         {formatCurrency(item.price * item.quantity)}
                       </div>
-
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => removeItem(item.variantId)}
-                        className="text-red-500 hover:text-red-700 p-1"
+                        className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/20"
                       >
                         <svg
                           className="w-5 h-5"
@@ -283,7 +311,7 @@ export default function PosClient({
                             d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                           />
                         </svg>
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -335,14 +363,16 @@ export default function PosClient({
                         onSelect={setSelectedCustomerId}
                       />
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="icon"
                       onClick={() => setIsCustomerModalOpen(true)}
-                      className="inline-flex items-center justify-center rounded-xl border border-card-border bg-card p-2.5 text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all shadow-sm"
+                      className="p-2.5"
                       title="Nuevo Cliente"
                     >
                       <PlusIcon className="h-5 w-5" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -360,18 +390,16 @@ export default function PosClient({
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {SALE_TAGS.map((tag) => (
-                    <button
+                    <Button
                       key={tag}
                       type="button"
+                      variant={tags.includes(tag) ? "primary" : "outline"}
+                      size="sm"
                       onClick={() => toggleTag(tag)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                        tags.includes(tag)
-                          ? "bg-foreground text-background border-foreground shadow-sm"
-                          : "bg-neutral-50 dark:bg-neutral-900 text-muted border-card-border hover:border-muted"
-                      }`}
+                      className="px-3 py-1.5"
                     >
                       {tag}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 {tags.length === 0 && (
@@ -499,25 +527,16 @@ export default function PosClient({
                     {PAYMENT_METHODS.map((method) => {
                       const isActive = payments.some((p) => p.method === method);
                       return (
-                        <button
+                        <Button
                           key={method}
                           type="button"
-                          onClick={() => {
-                            if (isActive) {
-                              setPayments((prev) => prev.filter((p) => p.method !== method));
-                            } else {
-                              addPaymentMethod(method);
-                            }
-                            setPaymentMethod(method); // Primary UI consistency
-                          }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                            isActive
-                              ? "bg-foreground text-background border-foreground shadow-sm"
-                              : "bg-neutral-50 dark:bg-neutral-900 text-muted border-card-border hover:border-muted"
-                          }`}
+                          variant={isActive ? "primary" : "outline"}
+                          size="sm"
+                          onClick={() => handlePaymentMethodToggle(method, isActive)}
+                          className="px-3 py-1.5"
                         >
                           {method}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -552,13 +571,15 @@ export default function PosClient({
                             aria-label={`amount-${p.method}`}
                           />
                         </div>
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => removePaymentMethod(index)}
-                          className="p-1.5 text-muted hover:text-red-500 transition-colors"
+                          className="h-8 w-8 text-muted hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20"
                         >
                           <PlusIcon className="h-4 w-4 rotate-45" />
-                        </button>
+                        </Button>
                       </div>
                     ))}
 
@@ -566,15 +587,7 @@ export default function PosClient({
                       <span className="text-[10px] font-bold text-muted uppercase">
                         Total Pagado
                       </span>
-                      <span
-                        className={`text-sm font-black ${
-                          Math.abs(totalPaid - total) < 0.01
-                            ? "text-green-600 dark:text-green-400"
-                            : isCredit
-                              ? "text-foreground"
-                              : "text-red-600 dark:text-red-400"
-                        }`}
-                      >
+                      <span className={`text-sm font-black ${totalPaidStatusClass}`}>
                         {formatCurrency(totalPaid)}
                       </span>
                     </div>
@@ -663,20 +676,21 @@ export default function PosClient({
               <input type="hidden" name="payments" value={JSON.stringify(payments)} />
               <input type="hidden" name="amountPaid" value={totalPaid} />
 
-              <button
+              <Button
                 type="submit"
+                variant="primary"
+                isLoading={pending}
                 disabled={
-                  pending ||
                   cart.length === 0 ||
                   discount > subtotal ||
                   tags.length === 0 ||
                   (!isCredit && Math.abs(totalPaid - total) > 0.01) ||
                   payments.length === 0
                 }
-                className="w-full rounded-xl bg-foreground text-background px-3 py-4 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+                className="w-full py-4 uppercase tracking-widest"
               >
-                {pending ? "Procesando..." : "Finalizar"}
-              </button>
+                Finalizar
+              </Button>
               <div className="mt-4 text-center">
                 <Link
                   href="/sales"

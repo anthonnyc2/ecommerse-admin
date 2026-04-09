@@ -4,6 +4,7 @@ import { useActionState, useState, useEffect } from "react";
 import { addPaymentAction } from "./payment-actions";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/sales-constants";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   saleId: string;
@@ -63,18 +64,16 @@ export default function RegisterPaymentForm({ saleId, maxAmount }: Props) {
           </label>
           <div className="flex flex-wrap gap-2">
             {PAYMENT_METHODS.map((m) => (
-              <button
+              <Button
                 key={m}
                 type="button"
+                variant={method === m ? "primary" : "outline"}
+                size="sm"
                 onClick={() => setMethod(m)}
-                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                  method === m
-                    ? "bg-foreground text-background shadow-lg"
-                    : "bg-card text-muted border border-card-border hover:border-foreground"
-                }`}
+                className="px-4 py-2"
               >
                 {m}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -93,17 +92,15 @@ export default function RegisterPaymentForm({ saleId, maxAmount }: Props) {
 
         {state?.error && <p className="text-xs text-red-600 font-medium">{state.error}</p>}
 
-        <button
+        <Button
           type="submit"
-          disabled={isPending || amount <= 0 || amount > maxAmount}
-          className="w-full flex justify-center items-center rounded-xl bg-foreground text-background px-4 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
+          variant="primary"
+          isLoading={isPending}
+          disabled={amount <= 0 || amount > maxAmount}
+          className="w-full py-3 uppercase tracking-widest"
         >
-          {isPending ? (
-            <div className="h-4 w-4 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-          ) : (
-            "Registrar Pago"
-          )}
-        </button>
+          Registrar Pago
+        </Button>
       </div>
     </form>
   );

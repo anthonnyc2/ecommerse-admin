@@ -12,6 +12,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { Customer } from "@/core/domain/entities/Sale";
 import CustomerFilters, { CustomerFilterState } from "./CustomerFilters";
+import { Button } from "@/components/ui/Button";
 
 interface CustomersClientProps {
   customers: Customer[];
@@ -162,17 +163,19 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                           <p className="text-sm font-medium text-muted">
                             No encontramos clientes que coincidan con tu búsqueda.
                           </p>
-                          <button
+                          <Button
                             onClick={() =>
                               setFilters({
                                 search: "",
                                 sortBy: "name",
                               })
                             }
-                            className="text-xs font-bold text-foreground underline underline-offset-4"
+                            variant="ghost"
+                            size="sm"
+                            className="underline underline-offset-4"
                           >
                             Ver todos los clientes
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -204,14 +207,16 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                       className="isolate inline-flex -space-x-px rounded-xl shadow-sm"
                       aria-label="Pagination"
                     >
-                      <button
+                      <Button
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                         disabled={currentPage === 1}
-                        className="relative inline-flex items-center rounded-l-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-r-none rounded-l-xl border-r-0"
                       >
                         <span className="sr-only">Anterior</span>
                         <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-                      </button>
+                      </Button>
 
                       {/* Generating limited page numbers if there are too many */}
                       {[...Array(totalPages)].map((_, i) => {
@@ -222,17 +227,18 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                           (i >= currentPage - 2 && i <= currentPage)
                         ) {
                           return (
-                            <button
+                            <Button
                               key={i + 1}
                               onClick={() => setCurrentPage(i + 1)}
-                              className={`relative inline-flex items-center px-4 py-2 text-sm font-bold ring-1 ring-inset ring-card-border focus:z-20 transition-colors ${
+                              variant={currentPage === i + 1 ? "primary" : "outline"}
+                              className={`rounded-none border-r-0 last:border-r ${
                                 currentPage === i + 1
-                                  ? "z-10 bg-foreground text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                                  ? "z-10"
                                   : "text-muted hover:bg-neutral-50 dark:hover:bg-neutral-800"
-                              }`}
+                              } h-9 px-4 text-sm font-bold`}
                             >
                               {i + 1}
-                            </button>
+                            </Button>
                           );
                         }
 
@@ -261,14 +267,16 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                         return null;
                       })}
 
-                      <button
+                      <Button
                         onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages}
-                        className="relative inline-flex items-center rounded-r-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-l-none rounded-r-xl"
                       >
                         <span className="sr-only">Siguiente</span>
                         <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </nav>
                   </div>
                 </div>

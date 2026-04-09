@@ -15,15 +15,10 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import {
-  ArrowLeftIcon,
-  CalendarIcon,
-  ChartPieIcon,
-  TableCellsIcon,
-} from "@heroicons/react/24/outline";
-import Link from "next/link";
+import { CalendarIcon, ChartPieIcon, TableCellsIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 interface Expense {
   id: string;
@@ -134,12 +129,9 @@ export default function StatsClient({
                 className="bg-transparent border-none py-2 px-2 text-xs font-bold focus:ring-0"
               />
             </div>
-            <button
-              onClick={handleFilter}
-              className="bg-foreground text-background py-2.5 px-6 rounded-xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all active:scale-95"
-            >
+            <Button onClick={handleFilter} variant="primary">
               Filtrar
-            </button>
+            </Button>
           </div>
         </div>
       </div>

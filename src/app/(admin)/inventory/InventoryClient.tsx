@@ -9,8 +9,9 @@ import InventoryFilters, { InventoryFilterState } from "./InventoryFilters";
 
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
-import { ChevronRightIcon, ChevronLeftIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { formatDate } from "@/lib/utils/date";
+import { Button } from "@/components/ui/Button";
 
 type StockItem = Inventory & {
   variantData: {
@@ -89,13 +90,15 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
           </p>
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            isUppercase={false}
+            tracking="wide"
             onClick={() => setIsRestockModalOpen(true)}
-            className="inline-flex items-center justify-center rounded-2xl bg-black dark:bg-neutral-800 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-neutral-800 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            leftIcon={<PlusIcon className="w-5 h-5" />}
           >
-            + Ingresar Stock
-          </button>
+            Ingresar Stock
+          </Button>
         </div>
       </div>
 
@@ -210,14 +213,16 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                       className="isolate inline-flex -space-x-px rounded-xl shadow-sm"
                       aria-label="Pagination"
                     >
-                      <button
+                      <Button
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                         disabled={currentPage === 1}
-                        className="relative inline-flex items-center rounded-l-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-30"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-r-none"
+                        aria-label="Anterior"
                       >
-                        <span className="sr-only">Anterior</span>
                         <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-                      </button>
+                      </Button>
 
                       {[...Array(totalPages)].map((_, i) => {
                         if (
@@ -226,17 +231,14 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                           (i >= currentPage - 2 && i <= currentPage)
                         ) {
                           return (
-                            <button
+                            <Button
                               key={i + 1}
                               onClick={() => setCurrentPage(i + 1)}
-                              className={`relative inline-flex items-center px-4 py-2 text-sm font-bold ring-1 ring-inset ring-card-border transition-colors ${
-                                currentPage === i + 1
-                                  ? "z-10 bg-foreground text-background"
-                                  : "text-muted hover:bg-neutral-50 dark:hover:bg-neutral-800"
-                              }`}
+                              variant={currentPage === i + 1 ? "primary" : "outline"}
+                              className="rounded-none border-x-0"
                             >
                               {i + 1}
-                            </button>
+                            </Button>
                           );
                         }
 
@@ -264,14 +266,16 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                         return null;
                       })}
 
-                      <button
+                      <Button
                         onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages}
-                        className="relative inline-flex items-center rounded-r-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-30"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-l-none"
+                        aria-label="Siguiente"
                       >
-                        <span className="sr-only">Siguiente</span>
                         <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-                      </button>
+                      </Button>
                     </nav>
                   </div>
                 </div>

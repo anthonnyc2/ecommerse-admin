@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "../../../components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
 
 interface CustomerFormProps {
   action: (prevState: unknown, formData: FormData) => Promise<{ error?: string } | undefined>;
@@ -144,26 +145,14 @@ export default function CustomerForm({
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-card-border/50">
-            <Link
-              href="/customers"
-              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
-            >
-              Cancelar
+            <Link href="/customers">
+              <Button type="button" variant="secondary">
+                Cancelar
+              </Button>
             </Link>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-xl bg-foreground text-background px-6 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
-            >
-              {pending ? (
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                  <span>Guardando...</span>
-                </div>
-              ) : (
-                submitLabel
-              )}
-            </button>
+            <Button type="submit" isLoading={pending} variant="primary">
+              {submitLabel}
+            </Button>
           </div>
         </form>
       </div>

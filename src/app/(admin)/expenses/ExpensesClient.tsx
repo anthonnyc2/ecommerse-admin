@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/utils/currency";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { Expense } from "@/core/domain/entities/Expense";
 import { Pagination } from "@/components/Pagination";
+import { Button } from "@/components/ui/Button";
 
 const CATEGORIES = [
   "Marketing & Publicidad",
@@ -108,26 +109,23 @@ export default function ExpensesClient({
               {formatCurrency(totalAmount)}
             </span>
           </div>
-          <Link
-            href="/expenses/stats"
-            className="inline-flex items-center justify-center rounded-xl border border-card-border bg-card px-4 py-2.5 text-sm font-black uppercase tracking-widest text-muted hover:text-foreground hover:bg-neutral-50 transition-all active:scale-95"
-            aria-label="Ver estadísticas"
-          >
-            <ChartBarIcon className="-ml-1 mr-2 h-5 w-5" />
-            Estadísticas
+          <Link href="/expenses/stats">
+            <Button variant="light" leftIcon={<ChartBarIcon className="h-5 w-5" />}>
+              Estadísticas
+            </Button>
           </Link>
         </div>
       </div>
 
       <div className="flex justify-end">
-        <button
+        <Button
           onClick={handleAddNew}
-          className="inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+          variant="primary"
+          leftIcon={<PlusIcon className="h-5 w-5" />}
           aria-label="Nuevo Gasto"
         >
-          <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
           Nuevo Gasto
-        </button>
+        </Button>
       </div>
 
       {/* Expenses Table */}
@@ -185,20 +183,22 @@ export default function ExpensesClient({
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
                       <div className="flex justify-end gap-2 pr-4">
-                        <button
+                        <Button
                           onClick={() => handleEdit(expense)}
-                          className="text-muted hover:text-foreground p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all"
+                          variant="ghost"
+                          size="icon"
                           aria-label={`Editar ${expense.description}`}
                         >
                           <PencilSquareIcon className="h-5 w-5" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           onClick={() => handleDelete(expense.id)}
-                          className="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                          variant="ghost-danger"
+                          size="icon"
                           aria-label={`Eliminar ${expense.description}`}
                         >
                           <TrashIcon className="h-5 w-5" />
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -361,24 +361,26 @@ export default function ExpensesClient({
               </div>
 
               <div className="flex gap-3 pt-4">
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     setIsModalOpen(false);
                     setEditingExpense(null);
                   }}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
+                  variant="secondary"
+                  className="flex-1"
                 >
                   Cancelar
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={isPending}
+                  isLoading={isPending}
+                  variant="primary"
+                  className="flex-1 text-[11px]"
                   aria-label="Guardar Gasto"
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
                 >
-                  {isPending ? "Guardando..." : "Guardar Cambios"}
-                </button>
+                  Guardar Cambios
+                </Button>
               </div>
             </form>
           </div>

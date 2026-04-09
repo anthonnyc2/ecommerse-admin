@@ -40,3 +40,17 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
   - Always use semicolons (`;`).
   - Use 2-space indentation.
   - Use trailing commas in multiline lists/objects.
+43: 
+44: ## 7. Code Complexity & SonarJS (Clean Code)
+45: - **Complexity Thresholds**:
+46:   - **Cognitive Complexity (S3776)**: Maintain a maximum score of **15**. This avoids over-complicated control flow.
+47:   - **Function Length (S138)**: Functions MUST NOT exceed **50 lines** of logic. Break down large functions into smaller, focused helpers.
+48:   - **Parameter Count (S107)**: Limit functions to a maximum of **3 parameters**. For more, use an options object or interface.
+49:   - **Nesting Level (S134)**: Do not nest control flow (`if`, `for`, `switch`, `try`) more than **3 levels deep**.
+50: - **Clean Code Patterns**:
+51:   - **No Redundant Logic (S1871/S4144)**: Avoid duplicate branches in conditionals and identical code in multiple functions.
+52:   - **Return Consistency (S3801)**: Ensure all execution paths in a function return a value of the same type or consistently return nothing.
+53:   - **No Magic Numbers (S109)**: Replace literal numbers with descriptive constants.
+54:   - **Prefer Immediate Return (S3358)**: Instead of `const res = x; return res;`, use `return x;` unless the variable name adds significant clarity.
+55:   - **Boolean Logic**: Prefer `if (!isReady)` over `if (isReady === false)` (S1125/S1940).
+56:   - **No Small Switch (S1533)**: Don't use a `switch` statement with fewer than 3 cases; use `if-else` instead.

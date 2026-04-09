@@ -8,6 +8,7 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 
 describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () => {
   let repository: SupabaseCollectionRepository;
+  const FUTURE_DATE = "2099-01-01";
 
   beforeAll(() => {
     repository = new SupabaseCollectionRepository(supabase);
@@ -153,7 +154,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         // 1. CREATE PENDING
         const po = await repository.createPurchaseOrder({
           collectionId: collection.id,
-          orderDate: "2099-01-01",
+          orderDate: FUTURE_DATE,
           exchangeRate: 10,
           items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 50 }],
         });
@@ -162,7 +163,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         // 2. UPDATE (Items/ExchangeRate)
         const updatedPo = await repository.updatePurchaseOrder(po.id, {
           collectionId: collection.id,
-          orderDate: "2099-01-01",
+          orderDate: FUTURE_DATE,
           exchangeRate: 12, // Cambiamos tasa
           items: [{ variantId: ctx.variantId, quantityOrdered: 8, costEur: 40 }], // Cambiamos qty/cost
         });
@@ -209,7 +210,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         const collection = await repository.create({ name: `Cancel-PO-${ctx.uniqueSuffix}` });
         const po = await repository.createPurchaseOrder({
           collectionId: collection.id,
-          orderDate: "2099-01-01",
+          orderDate: FUTURE_DATE,
           exchangeRate: 10,
           items: [{ variantId: ctx.variantId, quantityOrdered: 1, costEur: 10 }],
         });

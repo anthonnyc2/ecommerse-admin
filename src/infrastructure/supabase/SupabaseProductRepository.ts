@@ -16,11 +16,15 @@ import {
 } from "@/core/domain/entities/Product";
 import {
   DbProductWithRelations,
+  DbVariant,
   DbVariantWithInventory,
   DbImage,
   DbCategory,
   DbColor,
 } from "./types";
+
+const DEFAULT_BUCKET_NAME = "product_images";
+const STOCK_QUERY_PATH = "product_variants.inventory.stock";
 
 /** Shared helper: maps a DbVariant to the domain ProductVariant */
 function mapVariant(v: DbVariantWithInventory): ProductVariant {
@@ -84,7 +88,7 @@ export class SupabaseProductRepository implements IProductRepository {
 
   /** Helper to extract storage path from a public URL */
   private getStoragePathFromUrl(url: string): string | null {
-    const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
+    const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || DEFAULT_BUCKET_NAME;
     // Expected URL format: https://[project].supabase.co/storage/v1/object/public/[bucketName]/[path]
     const marker = `/public/${bucketName}/`;
     const index = url.indexOf(marker);
@@ -97,6 +101,21 @@ export class SupabaseProductRepository implements IProductRepository {
       path = path.substring(0, queryIndex);
     }
     return path;
+  }
+
+  /** Helper to verify if a SKU is already taken by another variant */
+  private async ensureSkuIsAvailable(id: string, sku: string): Promise<void> {
+    const { data: existing, error: checkError } = await this.supabase
+      .from("product_variants")
+      .select("id")
+      .eq("sku", sku)
+      .neq("id", id)
+      .maybeSingle();
+
+    if (checkError) throw new Error(checkError.message);
+    if (existing) {
+      throw new Error(`El SKU "${sku}" ya está siendo usado por otra variante`);
+    }
   }
 
   async getAllProducts(): Promise<ProductWithDetails[]> {
@@ -167,7 +186,7 @@ export class SupabaseProductRepository implements IProductRepository {
         { count: "exact" },
       )
       .eq("active", true)
-      .gt("product_variants.inventory.stock", 0);
+      .gt(STOCK_QUERY_PATH, 0);
 
     // Apply filters (Case-insensitive)
     if (filters?.category && filters.category.length > 0) {
@@ -271,7 +290,7 @@ export class SupabaseProductRepository implements IProductRepository {
       )
       .eq("slug", slug)
       .eq("active", true)
-      .gt("product_variants.inventory.stock", 0)
+      .gt(STOCK_QUERY_PATH, 0)
       .single();
 
     if (error) {
@@ -313,7 +332,7 @@ export class SupabaseProductRepository implements IProductRepository {
       `,
       )
       .eq("active", true)
-      .gt("product_variants.inventory.stock", 0);
+      .gt(STOCK_QUERY_PATH, 0);
 
     const categories = [
       ...new Set(
@@ -596,7 +615,7 @@ export class SupabaseProductRepository implements IProductRepository {
         .filter((path): path is string => !!path);
 
       if (pathsToDelete.length > 0) {
-        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || DEFAULT_BUCKET_NAME;
         await supabase.storage.from(bucketName).remove(pathsToDelete);
       }
     }
@@ -668,34 +687,28 @@ export class SupabaseProductRepository implements IProductRepository {
 
     // 1. Check if SKU is changing and if the new SKU is already taken
     if (data.sku) {
-      const { data: existing, error: checkError } = await supabase
-        .from("product_variants")
-        .select("id")
-        .eq("sku", data.sku)
-        .neq("id", id)
-        .maybeSingle();
-
-      if (checkError) throw new Error(checkError.message);
-      if (existing) {
-        throw new Error(`El SKU "${data.sku}" ya está siendo usado por otra variante`);
-      }
+      await this.ensureSkuIsAvailable(id, data.sku);
     }
+
+    // 2. Build update payload (Cleaning up complexity of inline logical spreads)
+    const updatePayload: Partial<DbVariant> = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (data.sku !== undefined) updatePayload.sku = data.sku;
+    if (data.price !== undefined) updatePayload.price = data.price;
+    if (data.compareAtPrice !== undefined) updatePayload.compare_at_price = data.compareAtPrice;
+    if (data.color !== undefined) updatePayload.color = data.color;
+    if (data.colorId !== undefined) updatePayload.color_id = data.colorId;
+    if (data.size !== undefined) updatePayload.size = data.size;
+    if (data.costEur !== undefined) updatePayload.cost_eur = data.costEur;
+    if (data.shippingEur !== undefined) updatePayload.shipping_eur = data.shippingEur;
+    if (data.exchangeRate !== undefined) updatePayload.exchange_rate = data.exchangeRate;
+    if (data.costPriceBs !== undefined) updatePayload.cost_price_bs = data.costPriceBs;
 
     const { data: updated, error } = await supabase
       .from("product_variants")
-      .update({
-        ...(data.sku !== undefined && { sku: data.sku }),
-        ...(data.price !== undefined && { price: data.price }),
-        ...(data.compareAtPrice !== undefined && { compare_at_price: data.compareAtPrice }),
-        ...(data.color !== undefined && { color: data.color }),
-        ...(data.colorId !== undefined && { color_id: data.colorId }),
-        ...(data.size !== undefined && { size: data.size }),
-        ...(data.costEur !== undefined && { cost_eur: data.costEur }),
-        ...(data.shippingEur !== undefined && { shipping_eur: data.shippingEur }),
-        ...(data.exchangeRate !== undefined && { exchange_rate: data.exchangeRate }),
-        ...(data.costPriceBs !== undefined && { cost_price_bs: data.costPriceBs }),
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", id)
       .select()
       .single();
@@ -720,7 +733,7 @@ export class SupabaseProductRepository implements IProductRepository {
         .filter((path): path is string => !!path);
 
       if (pathsToDelete.length > 0) {
-        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || "product_images";
+        const bucketName = process.env.NEXT_PUBLIC_SUPABASE_BUCKET_NAME || DEFAULT_BUCKET_NAME;
         await supabase.storage.from(bucketName).remove(pathsToDelete);
       }
     }

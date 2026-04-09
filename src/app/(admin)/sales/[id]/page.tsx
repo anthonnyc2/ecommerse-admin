@@ -5,6 +5,7 @@ import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabasePro
 import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { Button } from "@/components/ui/Button";
 
 export async function generateMetadata({
   params,
@@ -27,11 +28,7 @@ import RegisterPaymentForm from "./RegisterPaymentForm";
 import EditCustomerButton from "./EditCustomerButton";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
-export default async function SaleReceiptPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function SaleReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
 
   const supabase = await createClient();
@@ -82,14 +79,11 @@ export default async function SaleReceiptPage({
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button className="rounded-xl bg-card px-4 py-2.5 text-sm font-bold text-foreground shadow-sm border border-card-border hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all uppercase tracking-widest">
-            <span className="flex items-center gap-2">
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
+          <Button
+            variant="outline"
+            className="rounded-xl px-4 py-2.5 uppercase tracking-widest"
+            leftIcon={
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -97,9 +91,10 @@ export default async function SaleReceiptPage({
                   d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
                 />
               </svg>
-              Imprimir Recibo
-            </span>
-          </button>
+            }
+          >
+            Imprimir Recibo
+          </Button>
 
           {/* Show cancel button only if sale is not already cancelled */}
           {sale.status !== "CANCELLED" && <CancelSaleButton saleId={sale.id} />}
@@ -149,7 +144,7 @@ export default async function SaleReceiptPage({
               <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mb-2">
                 Cliente
               </h3>
-              <EditCustomerButton 
+              <EditCustomerButton
                 saleId={sale.id}
                 customers={customers}
                 currentCustomerId={sale.customerId}
@@ -158,20 +153,12 @@ export default async function SaleReceiptPage({
             </div>
             {sale.customer ? (
               <div className="text-sm">
-                <p className="font-bold text-foreground">
-                  {sale.customer.name}
-                </p>
-                {sale.customer.email && (
-                  <p className="text-muted">{sale.customer.email}</p>
-                )}
-                {sale.customer.phone && (
-                  <p className="text-muted">{sale.customer.phone}</p>
-                )}
+                <p className="font-bold text-foreground">{sale.customer.name}</p>
+                {sale.customer.email && <p className="text-muted">{sale.customer.email}</p>}
+                {sale.customer.phone && <p className="text-muted">{sale.customer.phone}</p>}
               </div>
             ) : (
-              <p className="text-sm italic text-neutral-400">
-                Consumidor Final (Anónimo)
-              </p>
+              <p className="text-sm italic text-neutral-400">Consumidor Final (Anónimo)</p>
             )}
           </div>
 
@@ -229,9 +216,7 @@ export default async function SaleReceiptPage({
                 </p>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-neutral-50 dark:bg-neutral-900 p-3 rounded-xl border border-card-border">
-                    <p className="text-[10px] text-muted uppercase font-bold mb-1">
-                      Pagado
-                    </p>
+                    <p className="text-[10px] text-muted uppercase font-bold mb-1">Pagado</p>
                     <p className="text-sm font-black text-green-600 dark:text-green-400">
                       {formatCurrency(Number(sale.amountPaid))}
                     </p>
@@ -239,9 +224,7 @@ export default async function SaleReceiptPage({
                   <div
                     className={`p-3 rounded-xl border ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "bg-red-50 dark:bg-red-950/20 border-red-100 dark:border-red-900/50" : "bg-green-50 dark:bg-green-950/20 border-green-100 dark:border-green-900/50"}`}
                   >
-                    <p className="text-[10px] text-muted uppercase font-bold mb-1">
-                      Saldo
-                    </p>
+                    <p className="text-[10px] text-muted uppercase font-bold mb-1">Saldo</p>
                     <p
                       className={`text-sm font-black ${Number(sale.total) - Number(sale.amountPaid) > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}`}
                     >
@@ -315,31 +298,38 @@ export default async function SaleReceiptPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-card-border/50">
-            {sale.items.map((item) => {
-              const details = variantLookup[item.variantId];
-              const desc = details
-                ? `${details.name} ${details.color ? `(${details.color})` : ""} ${details.size ? `[${details.size}]` : ""}`.trim()
-                : "Producto Eliminado / Desconocido";
-              const sku = details?.sku || item.variantId.split("-")[0];
+              {sale.items.map((item) => {
+                const details = variantLookup[item.variantId];
+                let desc = "Producto Eliminado / Desconocido";
+                if (details) {
+                  const parts = [details.name];
+                  if (details.color) parts.push(`(${details.color})`);
+                  if (details.size) parts.push(`[${details.size}]`);
+                  desc = parts.join(" ");
+                }
+                const sku = details?.sku || item.variantId.split("-")[0];
 
-              return (
-                <tr key={item.id} className="text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900/30 transition-colors">
-                  <td className="px-6 py-4 align-top font-bold">{item.quantity}</td>
-                  <td className="px-6 py-4">
-                    <p className="font-bold text-foreground">{desc}</p>
-                    <p className="text-[10px] text-muted font-mono uppercase tracking-tighter">
-                      SKU: {sku}
-                    </p>
-                  </td>
-                  <td className="px-6 py-4 text-right align-top text-muted">
-                    {formatCurrency(Number(item.price))}
-                  </td>
-                  <td className="px-6 py-4 text-right align-top font-black text-foreground">
-                    {formatCurrency(item.quantity * item.price)}
-                  </td>
-                </tr>
-              );
-            })}
+                return (
+                  <tr
+                    key={item.id}
+                    className="text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900/30 transition-colors"
+                  >
+                    <td className="px-6 py-4 align-top font-bold">{item.quantity}</td>
+                    <td className="px-6 py-4">
+                      <p className="font-bold text-foreground">{desc}</p>
+                      <p className="text-[10px] text-muted font-mono uppercase tracking-tighter">
+                        SKU: {sku}
+                      </p>
+                    </td>
+                    <td className="px-6 py-4 text-right align-top text-muted">
+                      {formatCurrency(Number(item.price))}
+                    </td>
+                    <td className="px-6 py-4 text-right align-top font-black text-foreground">
+                      {formatCurrency(item.quantity * item.price)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -348,15 +338,21 @@ export default async function SaleReceiptPage({
         <div className="border-t border-card-border pt-8 flex flex-col items-end">
           <div className="w-full sm:w-1/2 space-y-4">
             <div className="flex justify-between text-sm">
-              <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Subtotal</span>
+              <span className="text-muted font-bold uppercase tracking-widest text-[10px]">
+                Subtotal
+              </span>
               <span className="font-black text-foreground">
-                {formatCurrency(sale.items.reduce((acc, item) => acc + item.quantity * item.price, 0))}
+                {formatCurrency(
+                  sale.items.reduce((acc, item) => acc + item.quantity * item.price, 0),
+                )}
               </span>
             </div>
 
             {Number(sale.discount) > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Descuento</span>
+                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">
+                  Descuento
+                </span>
                 <span className="font-black text-red-600 dark:text-red-400">
                   -{formatCurrency(Number(sale.discount))}
                 </span>
@@ -365,7 +361,9 @@ export default async function SaleReceiptPage({
 
             {Number(sale.shipping) > 0 && (
               <div className="flex justify-between text-sm">
-                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">Costo de Envío</span>
+                <span className="text-muted font-bold uppercase tracking-widest text-[10px]">
+                  Costo de Envío
+                </span>
                 <span className="font-black text-foreground">
                   {formatCurrency(Number(sale.shipping))}
                 </span>
@@ -373,7 +371,9 @@ export default async function SaleReceiptPage({
             )}
 
             <div className="flex justify-between border-t border-card-border pt-4">
-              <span className="text-xl font-black text-foreground uppercase tracking-tighter">Total</span>
+              <span className="text-xl font-black text-foreground uppercase tracking-tighter">
+                Total
+              </span>
               <span className="text-3xl font-black text-foreground">
                 {formatCurrency(Number(sale.total))}
               </span>
@@ -384,27 +384,45 @@ export default async function SaleReceiptPage({
               <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-2xl p-5 space-y-3">
                 <p className="text-[10px] font-black uppercase text-muted tracking-widest mb-2 flex items-center gap-2">
                   <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={3}
+                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                    />
                   </svg>
                   Análisis de Rentabilidad
                 </p>
-                
+
                 {(() => {
-                  const saleSubtotal = sale.items.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-                  const saleCost = sale.items.reduce((acc, item) => acc + (Number(item.costPrice || 0) * item.quantity), 0);
-                  const saleProfit = (saleSubtotal - Number(sale.discount || 0)) - saleCost;
-                  const margin = saleSubtotal > 0 ? (saleProfit / (saleSubtotal - Number(sale.discount || 0))) * 100 : 0;
-                  
+                  const saleSubtotal = sale.items.reduce(
+                    (acc, item) => acc + item.price * item.quantity,
+                    0,
+                  );
+                  const saleCost = sale.items.reduce(
+                    (acc, item) => acc + Number(item.costPrice || 0) * item.quantity,
+                    0,
+                  );
+                  const saleProfit = saleSubtotal - Number(sale.discount || 0) - saleCost;
+                  const margin =
+                    saleSubtotal > 0
+                      ? (saleProfit / (saleSubtotal - Number(sale.discount || 0))) * 100
+                      : 0;
+
                   return (
                     <>
                       <div className="flex justify-between items-center text-xs">
                         <span className="text-muted font-medium">Costo Total de Mercadería</span>
-                        <span className="font-bold text-foreground opacity-60">{formatCurrency(saleCost)}</span>
+                        <span className="font-bold text-foreground opacity-60">
+                          {formatCurrency(saleCost)}
+                        </span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-sm font-bold text-foreground">Utilidad Bruta</span>
                         <div className="text-right">
-                          <p className="text-lg font-black text-green-600 dark:text-green-400">{formatCurrency(saleProfit)}</p>
+                          <p className="text-lg font-black text-green-600 dark:text-green-400">
+                            {formatCurrency(saleProfit)}
+                          </p>
                           <p className="text-[10px] font-black text-green-700 dark:text-green-500 uppercase tracking-tighter bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-lg inline-block mt-1">
                             {margin.toFixed(1)}% Margen
                           </p>
@@ -415,7 +433,8 @@ export default async function SaleReceiptPage({
                 })()}
               </div>
               <p className="mt-3 text-[9px] text-muted italic text-center px-4">
-                * Cálculos internos basados en los costos históricos capturados al momento de la venta.
+                * Cálculos internos basados en los costos históricos capturados al momento de la
+                venta.
               </p>
             </div>
           </div>

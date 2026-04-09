@@ -26,7 +26,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
       query = query.gte("created_at", start);
     }
     if (filters?.endDate) {
-      // Si solo viene la fecha YYYY-MM-DD, aseguramos que incluya todo el día hasta el final
+      // Si solo viene la fecha YYYY-MM-DD, aseguramos que incluya el día completo hasta el final
       const end =
         filters.endDate.length === 10 ? `${filters.endDate}T23:59:59.999` : filters.endDate;
       query = query.lte("created_at", end);

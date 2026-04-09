@@ -2,7 +2,6 @@
 
 import { useState, useActionState } from "react";
 import { createProductAction } from "./actions";
-import Link from "next/link";
 import { Category } from "@/core/domain/entities/Product";
 import ColorSelect from "@/components/ColorSelect";
 import CategorySelect from "@/components/CategorySelect";
@@ -10,6 +9,8 @@ import SizeSelect from "@/components/SizeSelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
+import { XMarkIcon, PlusIcon } from "@heroicons/react/24/outline";
 
 interface NewProductClientProps {
   action?: (
@@ -236,13 +237,15 @@ export default function NewProductClient({ action = createProductAction }: NewPr
               <h2 className="text-sm font-black uppercase tracking-widest text-muted">
                 Configuración de Variantes
               </h2>
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={addVariant}
-                className="mt-4 md:mt-0 inline-flex items-center gap-x-1.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-foreground shadow-sm border border-card-border hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all active:scale-95"
+                leftIcon={<PlusIcon className="h-3.5 w-3.5" />}
               >
-                + Agregar Variante
-              </button>
+                Agregar Variante
+              </Button>
             </div>
 
             <div className="space-y-4">
@@ -252,15 +255,15 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                   className="bg-neutral-100/50 dark:bg-neutral-900/40 p-6 rounded-2xl border border-card-border grid grid-cols-1 gap-6 sm:grid-cols-12 relative group animate-in slide-in-from-left-2 duration-300"
                 >
                   {variants.length > 1 && (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => removeVariant(variant.id)}
-                      className="absolute top-2 right-2 text-neutral-400 hover:text-red-500"
+                      className="absolute top-2 right-2 text-neutral-400 hover:text-red-500 hover:bg-transparent"
                     >
-                      <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                      </svg>
-                    </button>
+                      <XMarkIcon className="h-5 w-5" />
+                    </Button>
                   )}
 
                   <div className="sm:col-span-4">
@@ -493,26 +496,12 @@ export default function NewProductClient({ action = createProductAction }: NewPr
           </div>
 
           <div className="flex items-center justify-end gap-3 border-t border-card-border/50 pt-8">
-            <Link
-              href="/products"
-              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-6 py-3 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all uppercase tracking-widest border border-card-border"
-            >
+            <Button variant="secondary" className="px-8" onClick={() => window.history.back()}>
               Cancelar
-            </Link>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-xl bg-foreground text-background px-8 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
-            >
-              {pending ? (
-                <div className="flex items-center gap-2">
-                  <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
-                  <span>Guardando...</span>
-                </div>
-              ) : (
-                "Crear Producto"
-              )}
-            </button>
+            </Button>
+            <Button type="submit" isLoading={pending} className="px-10">
+              Crear Producto
+            </Button>
           </div>
         </form>
       </div>

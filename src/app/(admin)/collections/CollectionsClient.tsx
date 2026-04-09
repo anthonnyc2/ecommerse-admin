@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PlusIcon, ArchiveBoxIcon } from "@heroicons/react/20/solid";
 import { LockClosedIcon, LockOpenIcon, TrashIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Button } from "@/components/ui/Button";
 import { CollectionWithStats } from "@/core/domain/entities/Collection";
 import {
   createCollectionAction,
@@ -74,13 +75,13 @@ export default function CollectionsClient({
             Agrupa tus pedidos de ropa por temporada y monitorea el retorno de inversión.
           </p>
         </div>
-        <button
+        <Button
           onClick={() => setIsModalOpen(true)}
-          className="mt-4 sm:mt-0 inline-flex items-center justify-center rounded-xl bg-foreground px-4 py-2.5 text-sm font-black uppercase tracking-widest text-background shadow-lg hover:opacity-90 transition-all active:scale-95"
+          variant="primary"
+          leftIcon={<PlusIcon className="h-5 w-5" />}
         >
-          <PlusIcon className="-ml-1 mr-2 h-5 w-5" />
           Nueva Colección
-        </button>
+        </Button>
       </div>
 
       {/* Collections Grid */}
@@ -155,10 +156,11 @@ export default function CollectionsClient({
                   >
                     Ver Pedidos →
                   </Link>
-                  <button
+                  <Button
                     onClick={() => handleToggleStatus(col.id, col.status)}
                     disabled={isPending}
-                    className="p-2 rounded-xl border border-card-border text-muted hover:text-foreground hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
+                    variant="secondary"
+                    size="icon"
                     title={col.status === "OPEN" ? "Cerrar colección" : "Reabrir colección"}
                   >
                     {col.status === "OPEN" ? (
@@ -166,15 +168,16 @@ export default function CollectionsClient({
                     ) : (
                       <LockOpenIcon className="h-5 w-5" />
                     )}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     onClick={() => handleDelete(col.id)}
                     disabled={isPending}
-                    className="p-2 rounded-xl border border-card-border text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+                    variant="ghost-danger"
+                    size="icon"
                     title="Eliminar colección"
                   >
                     <TrashIcon className="h-5 w-5" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -247,20 +250,17 @@ export default function CollectionsClient({
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all"
+                  className="flex-1"
                 >
                   Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
-                >
+                </Button>
+                <Button type="submit" variant="primary" isLoading={isPending} className="flex-1">
                   {isPending ? "Creando..." : "Crear Colección"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

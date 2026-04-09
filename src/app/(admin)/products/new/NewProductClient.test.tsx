@@ -111,7 +111,7 @@ describe("NewProductClient Component", () => {
   it("debe permitir agregar y eliminar variantes dinámicamente", async () => {
     render(<NewProductClient action={mockAction} />);
 
-    const addButton = screen.getByRole("button", { name: /\+ Agregar Variante/i });
+    const addButton = screen.getByRole("button", { name: /Agregar Variante/i });
 
     // Agregamos una variante
     fireEvent.click(addButton);

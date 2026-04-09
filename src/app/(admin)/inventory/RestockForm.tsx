@@ -1,8 +1,10 @@
-'use client';
+"use client";
 
-import { useActionState, useEffect, useRef, useState } from 'react';
-import { restockAction } from './actions';
+import { useActionState, useEffect, useRef, useState } from "react";
+import { restockAction } from "./actions";
 import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
+import { Button } from "@/components/ui/Button";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 
 interface RestockFormProps {
   variants: ProductVariantSearch[];
@@ -10,7 +12,10 @@ interface RestockFormProps {
 }
 
 export function RestockForm({ variants, onClose }: RestockFormProps) {
-  const [state, formAction, pending] = useActionState(restockAction, null as { error?: string; success?: boolean } | null);
+  const [state, formAction, pending] = useActionState(
+    restockAction,
+    null as { error?: string; success?: boolean } | null,
+  );
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariantSearch | null>(null);
 
@@ -22,23 +27,24 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <dialog 
+      <dialog
         ref={dialogRef}
         open
         className="relative bg-card rounded-lg shadow-xl w-full max-w-md p-6 m-0 border border-card-border"
       >
         <div className="absolute top-4 right-4">
-          <button onClick={onClose} className="text-muted hover:text-foreground">
-            <span className="sr-only">Cerrar</span>
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+          <Button onClick={onClose} variant="ghost" size="icon" aria-label="Cerrar">
+            <XMarkIcon className="h-6 w-6" />
+          </Button>
         </div>
 
         <div className="mb-6">
-          <h2 className="text-lg font-black text-foreground uppercase tracking-tight">Ingresar Mercancía (RESTOCK)</h2>
-          <p className="mt-1 text-sm text-muted">Selecciona la variante y la cantidad a añadir al inventario actual.</p>
+          <h2 className="text-lg font-black text-foreground uppercase tracking-tight">
+            Ingresar Mercancía (RESTOCK)
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Selecciona la variante y la cantidad a añadir al inventario actual.
+          </p>
         </div>
 
         <form action={formAction} className="space-y-4">
@@ -49,23 +55,36 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
           )}
 
           <div>
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2 ml-1">Buscar Variante (SKU / Nombre)</label>
-            <input type="hidden" name="variantId" value={selectedVariant?.variantId || ""} required />
-            <ProductSearch 
-              variants={variants} 
-              onSelect={setSelectedVariant} 
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2 ml-1">
+              Buscar Variante (SKU / Nombre)
+            </label>
+            <input
+              type="hidden"
+              name="variantId"
+              value={selectedVariant?.variantId || ""}
+              required
             />
+            <ProductSearch variants={variants} onSelect={setSelectedVariant} />
             {selectedVariant && (
               <div className="mt-2 p-3 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border text-sm">
                 <p className="font-bold text-foreground">Variante seleccionada:</p>
-                <p className="text-muted">{selectedVariant.sku} - {selectedVariant.name}</p>
-                <p className="text-[10px] text-muted/60 mt-1 uppercase font-black tracking-widest">Stock actual: {selectedVariant.stock} unidades</p>
+                <p className="text-muted">
+                  {selectedVariant.sku} - {selectedVariant.name}
+                </p>
+                <p className="text-[10px] text-muted/60 mt-1 uppercase font-black tracking-widest">
+                  Stock actual: {selectedVariant.stock} unidades
+                </p>
               </div>
             )}
           </div>
 
           <div>
-            <label htmlFor="quantity" className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1 ml-1">Cantidad Entrante</label>
+            <label
+              htmlFor="quantity"
+              className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1 ml-1"
+            >
+              Cantidad Entrante
+            </label>
             <input
               type="number"
               id="quantity"
@@ -77,20 +96,12 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
           </div>
 
           <div className="mt-6 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2.5 text-sm font-bold text-foreground hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all border border-card-border uppercase tracking-widest"
-            >
+            <Button type="button" onClick={onClose} variant="secondary">
               Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-xl bg-foreground text-background px-4 py-2.5 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
-            >
-              {pending ? 'Procesando...' : 'Confirmar Ingreso'}
-            </button>
+            </Button>
+            <Button type="submit" isLoading={pending} variant="primary">
+              Confirmar Ingreso
+            </Button>
           </div>
         </form>
       </dialog>

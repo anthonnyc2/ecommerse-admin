@@ -17,7 +17,8 @@ vi.mock("../actions", () => ({
 
 // Mock de utilidades
 vi.mock("@/lib/utils/currency", () => ({
-  formatCurrency: (val: number) => `Bs. ${val.toFixed(2)}`,
+  formatCurrency: (val: number, cur: string = "BOB") =>
+    cur === "USD" ? `$${val.toFixed(2)}` : `Bs. ${val.toFixed(2)}`,
 }));
 
 const mockAccounts: AccountWithBalance[] = [

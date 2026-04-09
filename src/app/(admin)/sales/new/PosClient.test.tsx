@@ -10,12 +10,14 @@ vi.mock("@/components/Breadcrumbs", () => ({
   default: () => <div data-testid="breadcrumbs" />,
 }));
 
+const MOCK_ADD_PRODUCT_ID = "mock-add-product";
+
 // Mock de ProductSearch para simular selección
 vi.mock("@/components/ProductSearch", () => ({
   default: ({ onSelect, id }: { onSelect: (v: ProductVariantSearch) => void; id: string }) => (
     <button
       id={id}
-      data-testid="mock-add-product"
+      data-testid={MOCK_ADD_PRODUCT_ID}
       onClick={() =>
         onSelect({
           variantId: "v1",
@@ -77,7 +79,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    const addButton = screen.getByTestId("mock-add-product");
+    const addButton = screen.getByTestId(MOCK_ADD_PRODUCT_ID);
     fireEvent.click(addButton);
 
     expect(screen.queryByText(/El carrito está vacío/i)).not.toBeInTheDocument();
@@ -92,7 +94,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByTestId(MOCK_ADD_PRODUCT_ID));
 
     const discountInput = screen.getByLabelText("discount-input");
     const shippingInput = screen.getByLabelText(/Costo de Envío \(Bs\.\)/i);
@@ -109,7 +111,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByTestId(MOCK_ADD_PRODUCT_ID));
 
     // Seleccionamos el primer método de pago (Efectivo)
     const paymentButton = screen.getByRole("button", { name: PAYMENT_METHODS[0] });
@@ -123,7 +125,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByTestId(MOCK_ADD_PRODUCT_ID));
 
     const paymentButton = screen.getByRole("button", { name: PAYMENT_METHODS[0] });
     fireEvent.click(paymentButton);
@@ -147,7 +149,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByTestId(MOCK_ADD_PRODUCT_ID));
     fireEvent.click(screen.getByRole("button", { name: PAYMENT_METHODS[0] }));
 
     const form = screen.getByLabelText("pos-form");
@@ -171,7 +173,7 @@ describe("PosClient Component", () => {
       <PosClient customers={mockCustomers} availableVariants={mockVariants} action={mockAction} />,
     );
 
-    fireEvent.click(screen.getByTestId("mock-add-product"));
+    fireEvent.click(screen.getByTestId(MOCK_ADD_PRODUCT_ID));
     fireEvent.click(screen.getByRole("button", { name: PAYMENT_METHODS[0] }));
 
     // Cambiar la fecha de creación a un día anterior

@@ -14,6 +14,8 @@ describe("GetFinancialAnalytics Integration Test", () => {
   const expenseRepo = new SupabaseExpenseRepository(supabase);
   const getAnalytics = new GetFinancialAnalytics(saleRepo, expenseRepo);
 
+  const TEST_TAG = "analyt-test";
+
   async function setupTestData() {
     // 1. Create a Product with Cost
     const { data: category, error: catError } = await supabase
@@ -74,7 +76,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
     await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);
 
     // Cleanup sales with specific test tag
-    await supabase.from("sales").delete().contains("tags", ["analyt-test"]);
+    await supabase.from("sales").delete().contains("tags", [TEST_TAG]);
 
     await supabase.from("product_variants").delete().eq("id", ctx.variantId);
     await supabase.from("products").delete().eq("id", ctx.productId);
@@ -93,7 +95,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
         {
           total: 100,
           paymentMethod: "Efectivo",
-          tags: ["analyt-test"],
+          tags: [TEST_TAG],
           amountPaid: 100,
           paymentStatus: "PAID",
           items: [],
@@ -111,7 +113,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
           total: 40,
           discount: 10,
           paymentMethod: "Efectivo",
-          tags: ["analyt-test"],
+          tags: [TEST_TAG],
           amountPaid: 40,
           paymentStatus: "PAID",
           items: [],
@@ -136,7 +138,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
         {
           total: 500,
           paymentMethod: "Efectivo",
-          tags: ["analyt-test"],
+          tags: [TEST_TAG],
           amountPaid: 0,
           paymentStatus: "PENDING",
           items: [],

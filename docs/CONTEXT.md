@@ -227,4 +227,27 @@ El sistema gestiona la tesorería de forma centralizada en `financial_transactio
 
 - **Identificación Única (CRM)**: El **número de teléfono** es el identificador primario de los clientes. El sistema impide duplicados para mantener un historial de deudas limpio.
 - **Lógica de SKUs**: Se promueve el uso de SKUs estandarizados para facilitar la trazabilidad manual:
-  `[CAT]-[PRODCODE]-[COLOR]-[SIZE]` (ej: `BLU-123-NEG-M`).
+
+## Estándares de Calidad y Complejidad (SonarJS)
+
+Para asegurar la mantenibilidad a largo plazo, el proyecto sigue reglas estrictas de limpieza de código y complejidad, validadas tanto por ESLint como por las instrucciones de la IA:
+
+- **Complejidad Cognitiva**: Ninguna función debe superar un puntaje de **15**.
+- **Longitud de Funciones**: Máximo **50 líneas** de lógica por función.
+- **Acoplamiento de Parámetros**: Máximo **3 parámetros** por función (preferir objetos de opciones).
+- **Anidamiento**: Máximo **3 niveles** de profundidad en estructuras de control.
+- **Principios Clean Code**:
+  - Eliminación de lógica redundante y ramas duplicadas.
+  - Consistencia en tipos de retorno en todos los flujos.
+  - Sustitución de "números mágicos" por constantes descriptivas.
+  - Preferencia por retornos inmediatos y lógica booleana simplificada.
+
+## Estándares de UI e Interfaz
+
+Para mantener una estética premium y consistente (Dark Mode, Glassmorphism, Micro-animaciones), el proyecto utiliza una librería de componentes estandarizada.
+
+- **Uso Obligatorio de Componentes**: No se deben utilizar etiquetas HTML nativas como `<button>` directamente. En su lugar, se deben usar los componentes ubicados en `src/components/ui/`.
+- **Botones y Acciones**: El componente `Button` es el estándar para todas las interacciones. Soporta variantes de jerarquía, estados de carga nativos (`isLoading`) e iconografía integrada.
+- **Feedback Visual**: Cualquier acción asíncrona debe proporcionar feedback visual al usuario mediante el estado `isLoading` del componente `Button`.
+
+Para más detalles, consulte la [Guía de Componentes UI](./ui_components_guide.md).

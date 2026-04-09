@@ -11,10 +11,38 @@ Sentry.init({
   tracesSampleRate: 1,
   // Enable logs to be sent to Sentry
   enableLogs: true,
+  // Separa errores de dev vs prod en dashboard
+  environment: process.env.NODE_ENV,
+  tracesSampler: () => {
+    if (process.env.NODE_ENV === "development") return 1;
+    // En prod muestra el 10% de las trazas
+    return 0.1;
+  },
+  profileSessionSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
+  replaysSessionSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
+  replaysOnErrorSampleRate: 1,
+  attachStacktrace: true,
 
   // Enable sending user PII (Personally Identifiable Information)
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
   sendDefaultPii: true,
+
+  integrations: [
+    Sentry.replayIntegration({
+      maskAllText: false, // Ocultar texto sensible
+      maskAllInputs: false, // Ocultar inputs
+      blockAllMedia: false, // Bloquear videos/imágenes
+    }),
+    Sentry.browserTracingIntegration({
+      enableLongTask: true, // Detecta tareas que bloquean la UI (>50ms)
+      enableInp: true, // Interaction to Next Paint (métrica Core Web Vital)
+    }),
+    Sentry.feedbackIntegration({
+      colorScheme: "system",
+      formTitle: "Reportar Problema",
+      submitButtonLabel: "Enviar",
+    }),
+  ],
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

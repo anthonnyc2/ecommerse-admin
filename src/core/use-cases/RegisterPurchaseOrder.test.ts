@@ -10,6 +10,10 @@ describe("RegisterPurchaseOrder Use Case", () => {
   let mockCollectionRepo: ICollectionRepository;
   let mockFinancialRepo: IFinancialRepository;
 
+  const MOCK_SUPPLIER = "Test Supplier";
+  const MOCK_ORDER_ID = "order_123";
+  const MOCK_COLL_ID = "coll_123";
+
   beforeEach(() => {
     mockCollectionRepo = {
       createPurchaseOrder: vi.fn(),
@@ -24,28 +28,28 @@ describe("RegisterPurchaseOrder Use Case", () => {
   });
 
   const validInput: RegisterPurchaseOrderInput = {
-    collectionId: "coll_123",
+    collectionId: MOCK_COLL_ID,
     orderDate: "2026-04-01",
     exchangeRate: 8.5,
     items: [{ variantId: "var_1", quantityOrdered: 10, costEur: 15 }],
-    supplier: "Test Supplier",
+    supplier: MOCK_SUPPLIER,
     registrarPago: true,
     accountId: "acc_1",
     accountCurrency: "BOB",
   };
 
   const mockSavedOrder: PurchaseOrderWithItems = {
-    id: "order_123",
-    collectionId: "coll_123",
+    id: MOCK_ORDER_ID,
+    collectionId: MOCK_COLL_ID,
     orderDate: "2026-04-01",
     exchangeRate: 8.5,
-    supplier: "Test Supplier",
+    supplier: MOCK_SUPPLIER,
     status: "PENDING",
     shippingEur: 0,
     items: [
       {
         id: "item_1",
-        purchaseOrderId: "order_123",
+        purchaseOrderId: MOCK_ORDER_ID,
         variantId: "var_1",
         quantityOrdered: 10,
         quantityReceived: 0,
@@ -67,8 +71,8 @@ describe("RegisterPurchaseOrder Use Case", () => {
     expect(result).toEqual(mockSavedOrder);
     expect(mockCollectionRepo.createPurchaseOrder).toHaveBeenCalledWith(
       expect.objectContaining({
-        collectionId: "coll_123",
-        supplier: "Test Supplier",
+        collectionId: MOCK_COLL_ID,
+        supplier: MOCK_SUPPLIER,
       }),
     );
 
@@ -109,7 +113,7 @@ describe("RegisterPurchaseOrder Use Case", () => {
     await expect(registerPurchaseOrder.execute(validInput)).rejects.toThrow("Fondos insuficientes");
 
     // VERIFICACIÓN CLAVE: Se llamó al borrado físico del pedido huérfano
-    expect(mockCollectionRepo.deletePurchaseOrder).toHaveBeenCalledWith("order_123");
+    expect(mockCollectionRepo.deletePurchaseOrder).toHaveBeenCalledWith(MOCK_ORDER_ID);
   });
 
   it("no debería crear transacción financiera si registrarPago es false", async () => {

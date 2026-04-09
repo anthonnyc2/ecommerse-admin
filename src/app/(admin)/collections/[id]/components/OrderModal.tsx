@@ -11,6 +11,7 @@ import { formatNumber } from "@/lib/utils/currency";
 import { createPurchaseOrderAction, updatePurchaseOrderAction } from "../actions";
 import { STYLES, formatVariantLabel, OrderLine } from "../utils";
 import { MESSAGES } from "@/lib/messages";
+import { Button } from "@/components/ui/Button";
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -190,9 +191,14 @@ export default function OrderModal({
               {editingOrder ? "Editar Pedido" : "Nuevo Pedido de Compra"}
             </h3>
           </div>
-          <button onClick={onClose} className="text-muted hover:text-foreground transition-colors">
+          <Button
+            onClick={onClose}
+            variant="ghost"
+            size="icon"
+            className="text-muted hover:text-foreground"
+          >
             <XMarkIcon className="h-6 w-6" />
-          </button>
+          </Button>
         </div>
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-4">
@@ -300,12 +306,14 @@ export default function OrderModal({
                         />
                       </td>
                       <td className="py-2.5 px-4">
-                        <button
+                        <Button
                           onClick={() => removeLine(line.variantId)}
-                          className="text-red-500 hover:text-red-700 p-1"
+                          variant="ghost-danger"
+                          size="icon"
+                          className="p-1"
                         >
                           <XMarkIcon className="h-4 w-4" />
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -429,30 +437,27 @@ export default function OrderModal({
           )}
 
           <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
-            >
+            <Button type="button" variant="light" onClick={onClose} className="flex-1">
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
               onClick={handleSubmitOrder}
+              isLoading={isPending}
               disabled={
-                isPending ||
                 orderLines.length === 0 ||
                 (orderRegisterFinance &&
                   (orderAccountId === "none" || orderFinancialPreview?.isInsufficient))
               }
-              className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95 font-bold"
+              className="flex-1"
             >
               {(() => {
                 if (isPending) return "Procesando...";
                 if (editingOrder) return "Guardar Cambios";
                 return "Registrar Pedido";
               })()}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

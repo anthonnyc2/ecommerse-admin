@@ -8,6 +8,7 @@ import { PrinterIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
 import brandLogo from "@/assets/imgs/rb_logo.svg";
+import { Button } from "@/components/ui/Button";
 
 interface CatalogPrintClientProps {
   products: PublicProductWithDetails[];
@@ -100,14 +101,14 @@ export default function CatalogPrintClient({
               Filtra tus productos y genera un catálogo listo para imprimir o guardar como PDF.
             </p>
           </div>
-          <button
-            onClick={handlePrint}
+          <Button
             disabled={products.length === 0}
-            className="mt-4 sm:mt-0 inline-flex items-center gap-2 rounded-2xl bg-foreground text-background px-6 py-3 text-sm font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-30 transition-all active:scale-[0.98]"
+            onClick={handlePrint}
+            variant="primary"
+            leftIcon={<PrinterIcon className="h-5 w-5" />}
           >
-            <PrinterIcon className="h-5 w-5" />
             Imprimir / Guardar PDF
-          </button>
+          </Button>
         </div>
 
         {/* Filters bar */}
@@ -168,18 +169,12 @@ export default function CatalogPrintClient({
             </div>
 
             <div className="flex gap-2">
-              <button
-                onClick={applyFilters}
-                className="flex-1 rounded-xl bg-foreground text-background px-4 py-2.5 text-[10px] font-black uppercase tracking-widest shadow-md hover:opacity-90 transition-all active:scale-95"
-              >
+              <Button onClick={applyFilters} variant="primary" size="sm" className="flex-1">
                 Aplicar
-              </button>
-              <button
-                onClick={clearFilters}
-                className="rounded-xl bg-neutral-100 dark:bg-neutral-900 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-foreground border border-card-border hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-all active:scale-95"
-              >
+              </Button>
+              <Button onClick={clearFilters} variant="secondary" size="sm">
                 Limpiar
-              </button>
+              </Button>
             </div>
           </div>
 

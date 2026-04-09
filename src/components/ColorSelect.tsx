@@ -16,6 +16,10 @@ import { CheckIcon, ChevronUpDownIcon, PlusCircleIcon } from "@heroicons/react/2
 import Link from "next/link";
 import { Fragment } from "react";
 
+const OPTION_BASE_CLASSES =
+  "relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors";
+const OPTION_FOCUS_CLASSES = "bg-neutral-100 dark:bg-neutral-800 text-foreground";
+
 interface ColorSelectProps {
   name?: string;
   defaultValue?: string | null;
@@ -63,6 +67,13 @@ export default function ColorSelect({
     }
     loadColors();
   }, []);
+
+  let placeholder = "Sin color";
+  if (loading) {
+    placeholder = "Cargando colores...";
+  } else if (required) {
+    placeholder = "Seleccionar color *";
+  }
 
   const finalValue = value || defaultValue || "";
   const selectedColor =
@@ -114,9 +125,7 @@ export default function ColorSelect({
                 }`}
                 displayValue={(color: Color | null) => color?.name || ""}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={
-                  loading ? "Cargando colores..." : required ? "Seleccionar color *" : "Sin color"
-                }
+                placeholder={placeholder}
                 autoComplete="off"
               />
             </div>
@@ -153,11 +162,7 @@ export default function ColorSelect({
                     <ComboboxOption
                       value={null}
                       className={({ focus }) =>
-                        `relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors ${
-                          focus
-                            ? "bg-neutral-100 dark:bg-neutral-800 text-foreground"
-                            : "text-muted"
-                        }`
+                        `${OPTION_BASE_CLASSES} ${focus ? OPTION_FOCUS_CLASSES : "text-muted"}`
                       }
                     >
                       — Sin color —
@@ -167,15 +172,13 @@ export default function ColorSelect({
                     <ComboboxOption
                       key={color.id}
                       className={({ focus }) =>
-                        `relative cursor-default select-none py-2.5 pl-10 pr-4 transition-colors ${
-                          focus
-                            ? "bg-neutral-100 dark:bg-neutral-800 text-foreground text-bold"
-                            : "text-foreground"
+                        `${OPTION_BASE_CLASSES} ${
+                          focus ? `${OPTION_FOCUS_CLASSES} font-bold` : "text-foreground"
                         }`
                       }
                       value={color}
                     >
-                      {({ selected, focus }) => (
+                      {({ selected }) => (
                         <>
                           <div className="flex items-center gap-3">
                             {color.hexCode && (
@@ -193,11 +196,7 @@ export default function ColorSelect({
                             </span>
                           </div>
                           {selected ? (
-                            <span
-                              className={`absolute inset-y-0 left-0 flex items-center pl-3 ${
-                                focus ? "text-foreground" : "text-foreground"
-                              }`}
-                            >
+                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-foreground">
                               <CheckIcon className="h-5 w-5" aria-hidden="true" />
                             </span>
                           ) : null}

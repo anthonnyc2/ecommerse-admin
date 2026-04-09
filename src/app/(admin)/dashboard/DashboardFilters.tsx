@@ -2,11 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-
-const BTN_BASE = "text-xs px-3 py-1.5 rounded-lg font-medium transition-all";
-const BTN_ACTIVE = "bg-foreground text-background shadow-md";
-const BTN_INACTIVE =
-  "bg-neutral-50 dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-muted hover:text-foreground border border-card-border";
+import { Button } from "@/components/ui/Button";
 
 export default function DashboardFilters() {
   const router = useRouter();
@@ -114,42 +110,66 @@ export default function DashboardFilters() {
   return (
     <div className="bg-card p-4 rounded-xl border border-card-border shadow-sm space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <Button
           onClick={() => setPreset("today")}
-          className={`${BTN_BASE} ${currentPreset === "today" ? BTN_ACTIVE : BTN_INACTIVE}`}
+          variant={currentPreset === "today" ? "primary" : "outline"}
+          tracking="normal"
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           Hoy
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => setPreset("week")}
-          className={`${BTN_BASE} ${currentPreset === "week" ? BTN_ACTIVE : BTN_INACTIVE}`}
+          variant={currentPreset === "week" ? "primary" : "outline"}
+          tracking="normal"
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           7 días
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => setPreset("month")}
-          className={`${BTN_BASE} ${currentPreset === "month" ? BTN_ACTIVE : BTN_INACTIVE}`}
+          variant={currentPreset === "month" ? "primary" : "outline"}
+          tracking="normal"
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           Mes
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => setPreset("lastMonth")}
-          className={`${BTN_BASE} ${currentPreset === "lastMonth" ? BTN_ACTIVE : BTN_INACTIVE}`}
+          tracking="normal"
+          variant={currentPreset === "lastMonth" ? "primary" : "outline"}
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           Mes Pasado
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => setPreset("all")}
-          className={`${BTN_BASE} ${currentPreset === "all" ? BTN_ACTIVE : BTN_INACTIVE}`}
+          variant={currentPreset === "all" ? "primary" : "outline"}
+          tracking="normal"
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           Todo
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => setPreset("custom")}
-          className={`${BTN_BASE} ${isCustom ? BTN_ACTIVE : BTN_INACTIVE}`}
+          variant={isCustom ? "primary" : "outline"}
+          tracking="normal"
+          size="sm"
+          isUppercase={false}
+          className="text-xs font-medium"
         >
           Personalizado
-        </button>
+        </Button>
       </div>
 
       {isCustom && (
@@ -178,12 +198,15 @@ export default function DashboardFilters() {
               className="rounded-md border-card-border bg-neutral-50 dark:bg-neutral-900 text-foreground text-sm focus:ring-foreground focus:border-foreground"
             />
           </div>
-          <button
+          <Button
             onClick={applyFilters}
-            className="px-4 py-2 bg-foreground text-background text-sm font-semibold rounded-md hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+            variant="primary"
+            size="sm"
+            isUppercase={false}
+            tracking="normal"
           >
             Filtrar
-          </button>
+          </Button>
         </div>
       )}
     </div>

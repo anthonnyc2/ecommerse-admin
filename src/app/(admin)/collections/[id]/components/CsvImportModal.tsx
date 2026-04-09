@@ -9,6 +9,7 @@ import { importCsvAction } from "../actions";
 import { CsvImportRow } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import { STYLES, ImportConfig } from "../utils";
 import { MESSAGES } from "@/lib/messages";
+import { Button } from "@/components/ui/Button";
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -238,9 +239,14 @@ export default function CsvImportModal({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-muted hover:text-foreground transition-colors">
+          <Button
+            onClick={onClose}
+            variant="ghost"
+            size="icon"
+            className="text-muted hover:text-foreground"
+          >
             <XMarkIcon className="h-6 w-6" />
-          </button>
+          </Button>
         </div>
 
         {/* Stepper Header */}
@@ -332,21 +338,18 @@ export default function CsvImportModal({
               </div>
 
               <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
-                >
+                <Button type="button" variant="light" onClick={onClose} className="flex-1">
                   Cancelar
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={() => setImportStep(2)}
                   disabled={!importConfig.orderDate || !importConfig.exchangeRate}
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95 font-bold"
+                  className="flex-1"
                 >
                   Continuar
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -371,12 +374,9 @@ export default function CsvImportModal({
                   id="csv-upload-input"
                 />
                 <div className="flex gap-3">
-                  <button
-                    onClick={() => downloadTemplate()}
-                    className="px-4 py-2 rounded-xl border border-card-border text-[10px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
-                  >
+                  <Button onClick={() => downloadTemplate()} variant="light" size="sm">
                     Descargar Plantilla
-                  </button>
+                  </Button>
                   <label
                     htmlFor="csv-upload-input"
                     className="px-6 py-2 rounded-xl bg-foreground text-background text-[10px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 transition-all cursor-pointer active:scale-95 font-bold"
@@ -401,21 +401,23 @@ export default function CsvImportModal({
               )}
 
               <div className="flex gap-3">
-                <button
+                <Button
                   type="button"
+                  variant="light"
                   onClick={() => setImportStep(1)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
+                  className="flex-1"
                 >
                   Volver
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={handleParseCsv}
                   disabled={!csvText}
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95 font-bold"
+                  className="flex-1"
                 >
                   Validar Datos
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -576,25 +578,27 @@ export default function CsvImportModal({
               </div>
 
               <div className="flex gap-3 mt-8">
-                <button
+                <Button
                   type="button"
+                  variant="light"
                   onClick={() => setImportStep(2)}
-                  className="flex-1 px-4 py-3 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest text-muted hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-all font-bold"
+                  className="flex-1"
                 >
                   Volver
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="primary"
                   onClick={handleConfirmImport}
+                  isLoading={isPending}
                   disabled={
-                    isPending ||
-                    (importRegisterFinance &&
-                      (importAccountId === "none" || importFinancialPreview?.isInsufficient))
+                    importRegisterFinance &&
+                    (importAccountId === "none" || importFinancialPreview?.isInsufficient)
                   }
-                  className="flex-1 px-4 py-3 rounded-xl bg-foreground text-background text-[11px] font-black uppercase tracking-widest shadow-lg hover:opacity-90 disabled:opacity-40 transition-all active:scale-95 font-bold"
+                  className="flex-1"
                 >
-                  {isPending ? "Importando..." : "Confirmar e Importar"}
-                </button>
+                  Confirmar e Importar
+                </Button>
               </div>
             </div>
           )}
