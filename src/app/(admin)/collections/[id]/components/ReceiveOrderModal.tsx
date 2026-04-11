@@ -9,6 +9,7 @@ import { formatNumber } from "@/lib/utils/currency";
 import { receivePurchaseOrderAction } from "../actions";
 import { STYLES, formatVariantLabel, ReceiveItem } from "../utils";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface ReceiveOrderModalProps {
   receivingOrder: PurchaseOrderWithItems | null;
@@ -162,13 +163,13 @@ export default function ReceiveOrderModal({
                       <div className="opacity-50 mt-0.5">Pedido: {ri.quantityOrdered} uds.</div>
                     </td>
                     <td className="py-3 px-4">
-                      <input
+                      <Input
                         type="number"
                         min="0"
                         max={ri.quantityOrdered}
                         value={ri.quantityReceived}
                         onChange={(e) => updateReceiveQty(ri.itemId, parseInt(e.target.value) || 0)}
-                        className={STYLES.INPUT_FIELD_SMALL}
+                        className="py-1 px-2 text-center font-bold"
                       />
                     </td>
                   </tr>
@@ -178,18 +179,15 @@ export default function ReceiveOrderModal({
           </div>
 
           <div className="pt-4 border-t border-card-border space-y-4">
-            <div>
-              <label className={STYLES.LABEL_CAPS}>Costo Envío Final (EUR)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={receiveShipping}
-                onChange={(e) => setReceiveShipping(e.target.value)}
-                placeholder="0.00"
-                className={STYLES.INPUT_FIELD}
-              />
-            </div>
+            <Input
+              label="Costo Envío Final (EUR)"
+              type="number"
+              step="0.01"
+              min="0"
+              value={receiveShipping}
+              onChange={(e) => setReceiveShipping(e.target.value)}
+              placeholder="0.00"
+            />
 
             <div className="flex justify-between items-center bg-neutral-50 dark:bg-neutral-900/50 p-3 rounded-xl border border-card-border">
               <span className="text-[11px] font-black uppercase tracking-widest">
@@ -222,13 +220,13 @@ export default function ReceiveOrderModal({
 
                 {receiveAccountId !== "none" &&
                   allAccounts.find((a) => a.id === receiveAccountId)?.currency !== "EUR" && (
-                    <input
+                    <Input
                       type="number"
                       step="0.001"
                       value={receiveCustomRate}
                       onChange={(e) => setReceiveCustomRate(e.target.value)}
                       placeholder={`Tasa de recepción (Opcional, defecto: ${receivingOrder?.exchangeRate || 1})`}
-                      className={STYLES.INPUT_FIELD + " font-bold"}
+                      className=""
                     />
                   )}
 

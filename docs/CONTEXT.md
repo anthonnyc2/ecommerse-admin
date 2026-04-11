@@ -246,8 +246,9 @@ Para asegurar la mantenibilidad a largo plazo, el proyecto sigue reglas estricta
 
 Para mantener una estética premium y consistente (Dark Mode, Glassmorphism, Micro-animaciones), el proyecto utiliza una librería de componentes estandarizada.
 
-- **Uso Obligatorio de Componentes**: No se deben utilizar etiquetas HTML nativas como `<button>` directamente. En su lugar, se deben usar los componentes ubicados en `src/components/ui/`.
+- **Uso Obligatorio de Componentes**: No se deben utilizar etiquetas HTML nativas como `<button>`, `<input>` o `<textarea>` directamente. En su lugar, se deben usar los componentes ubicados en `src/components/ui/` (`Button`, `Input`, `TextArea`).
 - **Botones y Acciones**: El componente `Button` es el estándar para todas las interacciones. Soporta variantes de jerarquía, estados de carga nativos (`isLoading`) e iconografía integrada.
+- **Entrada de Datos**: Los componentes `Input` y `TextArea` son obligatorios para todos los formularios. Soporta manejo nativo de errores (`error`), etiquetas dinámicas y descripciones integradas.
 - **Feedback Visual**: Cualquier acción asíncrona debe proporcionar feedback visual al usuario mediante el estado `isLoading` del componente `Button`.
 
 Para más detalles, consulte la [Guía de Componentes UI](./ui_components_guide.md).

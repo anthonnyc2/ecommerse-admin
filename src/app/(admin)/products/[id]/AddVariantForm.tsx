@@ -4,6 +4,7 @@ import { useActionState, useState, useEffect, useMemo } from "react";
 import { addVariantAction } from "./actions";
 import ColorSelect from "@/components/ColorSelect";
 import SizeSelect from "@/components/SizeSelect";
+import { Input } from "@/components/ui/Input";
 import { formatSKU, generateProductCode } from "@/lib/sku";
 import { ProductWithDetails, Color } from "@/core/domain/entities/Product";
 
@@ -102,9 +103,6 @@ export default function AddVariantForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  const inputClass =
-    "block w-full rounded-xl border border-card-border bg-card py-2 px-3 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all";
-
   if (!isOpen) {
     return (
       <button
@@ -150,63 +148,41 @@ export default function AddVariantForm({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {/* SKU */}
-        <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <label
-            htmlFor="variant-sku"
-            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-          >
-            SKU *
-          </label>
-          <input
-            id="variant-sku"
-            type="text"
-            name="sku"
-            placeholder="Ej. CAM-01-M"
-            required
-            className={inputClass}
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-          />
-        </div>
+        <Input
+          id="variant-sku"
+          type="text"
+          name="sku"
+          label="SKU *"
+          placeholder="Ej. CAM-01-M"
+          required
+          value={sku}
+          onChange={(e) => setSku(e.target.value)}
+          containerClassName="col-span-2 sm:col-span-1 lg:col-span-2"
+        />
 
         {/* Price */}
-        <div>
-          <label
-            htmlFor="variant-price"
-            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-          >
-            Precio *
-          </label>
-          <input
-            id="variant-price"
-            type="number"
-            name="price"
-            min="0.01"
-            step="0.01"
-            required
-            className={`${inputClass} font-black`}
-            placeholder="0.00"
-          />
-        </div>
+        <Input
+          id="variant-price"
+          type="number"
+          name="price"
+          label="Precio *"
+          min="0.01"
+          step="0.01"
+          required
+          className="font-black"
+          placeholder="0.00"
+        />
 
         {/* Compare At Price */}
-        <div>
-          <label
-            htmlFor="variant-compare-price"
-            className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-          >
-            Original
-          </label>
-          <input
-            id="variant-compare-price"
-            type="number"
-            name="compareAtPrice"
-            min="0.01"
-            step="0.01"
-            placeholder="Tachado"
-            className={inputClass}
-          />
-        </div>
+        <Input
+          id="variant-compare-price"
+          type="number"
+          name="compareAtPrice"
+          label="Original"
+          min="0.01"
+          step="0.01"
+          placeholder="Tachado"
+        />
 
         {/* Size */}
         <div>
@@ -262,76 +238,56 @@ export default function AddVariantForm({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div>
-            <label
-              htmlFor="variant-cost-eur"
-              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
-            >
-              Items (€)
-            </label>
-            <input
-              id="variant-cost-eur"
-              type="number"
-              name="costEur"
-              step="0.01"
-              value={costs.eur}
-              onChange={(e) => handleCostChange("eur", e.target.value)}
-              placeholder="0.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="variant-ship-eur"
-              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
-            >
-              Envío (€)
-            </label>
-            <input
-              id="variant-ship-eur"
-              type="number"
-              name="shippingEur"
-              step="0.01"
-              value={costs.shipping}
-              onChange={(e) => handleCostChange("shipping", e.target.value)}
-              placeholder="0.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="variant-rate-eur"
-              className="block text-[9px] font-bold uppercase text-muted/70 mb-1"
-            >
-              Cambio (Bs/€)
-            </label>
-            <input
-              id="variant-rate-eur"
-              type="number"
-              name="exchangeRate"
-              step="0.01"
-              value={costs.rate}
-              onChange={(e) => handleCostChange("rate", e.target.value)}
-              placeholder="1.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="variant-total-bs"
-              className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1"
-            >
-              Costo (Bs)
-            </label>
-            <input
-              id="variant-total-bs"
-              type="number"
-              name="costPriceBs"
-              value={costs.totalBs.toFixed(2)}
-              readOnly
-              className="block w-full rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/10 py-1.5 px-3 text-[11px] font-black text-foreground cursor-not-allowed"
-            />
-          </div>
+          <Input
+            id="variant-cost-eur"
+            type="number"
+            name="costEur"
+            label="Items (€)"
+            step="0.01"
+            value={costs.eur}
+            onChange={(e) => handleCostChange("eur", e.target.value)}
+            placeholder="0.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            id="variant-ship-eur"
+            type="number"
+            name="shippingEur"
+            label="Envío (€)"
+            step="0.01"
+            value={costs.shipping}
+            onChange={(e) => handleCostChange("shipping", e.target.value)}
+            placeholder="0.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            id="variant-rate-eur"
+            type="number"
+            name="exchangeRate"
+            label="Cambio (Bs/€)"
+            step="0.01"
+            value={costs.rate}
+            onChange={(e) => handleCostChange("rate", e.target.value)}
+            placeholder="1.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            id="variant-total-bs"
+            type="number"
+            name="costPriceBs"
+            label="Costo (Bs)"
+            value={costs.totalBs.toFixed(2)}
+            readOnly
+            py="py-1.5"
+            className="font-black text-[11px] cursor-not-allowed"
+            labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1"
+          />
         </div>
       </div>
 

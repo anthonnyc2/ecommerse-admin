@@ -10,6 +10,8 @@ import { CsvImportRow } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import { STYLES, ImportConfig } from "../utils";
 import { MESSAGES } from "@/lib/messages";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -278,64 +280,45 @@ export default function CsvImportModal({
           {importStep === 1 && (
             <div className="space-y-5 animate-in fade-in slide-in-from-right-4 duration-300">
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={STYLES.LABEL_CAPS}>Proveedor</label>
-                  <input
-                    type="text"
-                    value={importConfig.supplier}
-                    onChange={(e) => setImportConfig((c) => ({ ...c, supplier: e.target.value }))}
-                    placeholder="Ej: AliExpress..."
-                    className={STYLES.INPUT_FIELD}
-                  />
-                </div>
-                <div>
-                  <label className={STYLES.LABEL_CAPS}>Fecha del Pedido *</label>
-                  <input
-                    type="date"
-                    value={importConfig.orderDate}
-                    onChange={(e) => setImportConfig((c) => ({ ...c, orderDate: e.target.value }))}
-                    className={STYLES.INPUT_FIELD}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={STYLES.LABEL_CAPS}>Tasa EUR→Bs. *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={importConfig.exchangeRate}
-                    onChange={(e) =>
-                      setImportConfig((c) => ({ ...c, exchangeRate: e.target.value }))
-                    }
-                    placeholder="42.50"
-                    className={STYLES.INPUT_FIELD}
-                  />
-                </div>
-                <div>
-                  <label className={STYLES.LABEL_CAPS}>Costo Envío (EUR)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={importConfig.shippingEur}
-                    onChange={(e) =>
-                      setImportConfig((c) => ({ ...c, shippingEur: e.target.value }))
-                    }
-                    placeholder="0.00"
-                    className={STYLES.INPUT_FIELD}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className={STYLES.LABEL_CAPS}>Notas (Opcional)</label>
-                <textarea
-                  rows={2}
-                  value={importConfig.notes}
-                  onChange={(e) => setImportConfig((c) => ({ ...c, notes: e.target.value }))}
-                  placeholder="Completarios sobre este lote."
-                  className={STYLES.INPUT_FIELD}
+                <Input
+                  label="Proveedor"
+                  type="text"
+                  value={importConfig.supplier}
+                  onChange={(e) => setImportConfig((c) => ({ ...c, supplier: e.target.value }))}
+                  placeholder="Ej: AliExpress..."
+                />
+                <Input
+                  label="Fecha del Pedido *"
+                  type="date"
+                  value={importConfig.orderDate}
+                  onChange={(e) => setImportConfig((c) => ({ ...c, orderDate: e.target.value }))}
                 />
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <Input
+                  label="Tasa EUR→Bs. *"
+                  type="number"
+                  step="0.01"
+                  value={importConfig.exchangeRate}
+                  onChange={(e) => setImportConfig((c) => ({ ...c, exchangeRate: e.target.value }))}
+                  placeholder="42.50"
+                />
+                <Input
+                  label="Costo Envío (EUR)"
+                  type="number"
+                  step="0.01"
+                  value={importConfig.shippingEur}
+                  onChange={(e) => setImportConfig((c) => ({ ...c, shippingEur: e.target.value }))}
+                  placeholder="0.00"
+                />
+              </div>
+              <TextArea
+                label="Notas (Opcional)"
+                rows={2}
+                value={importConfig.notes}
+                onChange={(e) => setImportConfig((c) => ({ ...c, notes: e.target.value }))}
+                placeholder="Completarios sobre este lote."
+              />
 
               <div className="flex gap-3 pt-4">
                 <Button type="button" variant="light" onClick={onClose} className="flex-1">
@@ -536,13 +519,12 @@ export default function CsvImportModal({
 
                     {importAccountId !== "none" &&
                       allAccounts.find((a) => a.id === importAccountId)?.currency !== "EUR" && (
-                        <input
+                        <Input
                           type="number"
                           step="0.001"
                           value={importCustomRate}
                           onChange={(e) => setImportCustomRate(e.target.value)}
                           placeholder={`Tasa de recepción (Opcional, defecto: ${importConfig.exchangeRate || 1})`}
-                          className={STYLES.INPUT_FIELD + " font-bold"}
                         />
                       )}
 

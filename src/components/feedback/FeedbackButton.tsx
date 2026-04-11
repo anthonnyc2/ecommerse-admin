@@ -12,6 +12,8 @@ import {
 import { createTicketAction } from "@/app/(admin)/tickets/actions";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
+import { TextArea } from "../ui/TextArea";
 
 function FeedbackButtonContent() {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,9 +57,6 @@ function FeedbackButtonContent() {
       return () => clearTimeout(timer);
     }
   }, [state]);
-
-  const inputClass =
-    "block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground text-sm font-medium transition-all shadow-sm";
 
   return (
     <>
@@ -194,22 +193,14 @@ function FeedbackButtonContent() {
                         </div>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="fb-title"
-                          className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                        >
-                          Título del reporte
-                        </label>
-                        <input
-                          id="fb-title"
-                          type="text"
-                          name="title"
-                          required
-                          placeholder="Ej: No puedo borrar un gasto"
-                          className={inputClass}
-                        />
-                      </div>
+                      <Input
+                        id="fb-title"
+                        label="Título del reporte"
+                        type="text"
+                        name="title"
+                        required
+                        placeholder="Ej: No puedo borrar un gasto"
+                      />
 
                       <div>
                         <label
@@ -221,7 +212,7 @@ function FeedbackButtonContent() {
                         <select
                           id="fb-priority"
                           name="priority"
-                          className={inputClass}
+                          className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground text-sm font-medium transition-all shadow-sm"
                           required
                           defaultValue="NORMAL"
                         >
@@ -231,22 +222,14 @@ function FeedbackButtonContent() {
                         </select>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="fb-description"
-                          className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                        >
-                          Descripción detallada
-                        </label>
-                        <textarea
-                          id="fb-description"
-                          name="description"
-                          rows={4}
-                          required
-                          placeholder="Explícanos qué pasó o qué te gustaría ver..."
-                          className={inputClass}
-                        />
-                      </div>
+                      <TextArea
+                        id="fb-description"
+                        label="Descripción detallada"
+                        name="description"
+                        rows={4}
+                        required
+                        placeholder="Explícanos qué pasó o qué te gustaría ver..."
+                      />
                     </div>
 
                     <div className="pt-4">

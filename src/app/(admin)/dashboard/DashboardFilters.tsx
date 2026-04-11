@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 export default function DashboardFilters() {
   const router = useRouter();
@@ -174,30 +175,24 @@ export default function DashboardFilters() {
 
       {isCustom && (
         <div className="flex flex-wrap items-end gap-4 pt-2 border-t border-card-border">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="start" className="text-[10px] font-bold uppercase text-muted">
-              Desde
-            </label>
-            <input
-              type="date"
-              id="start"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-md border-card-border bg-neutral-50 dark:bg-neutral-900 text-foreground text-sm focus:ring-foreground focus:border-foreground"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="end" className="text-[10px] font-bold uppercase text-muted">
-              Hasta
-            </label>
-            <input
-              type="date"
-              id="end"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="rounded-md border-card-border bg-neutral-50 dark:bg-neutral-900 text-foreground text-sm focus:ring-foreground focus:border-foreground"
-            />
-          </div>
+          <Input
+            label="Desde"
+            type="date"
+            id="start"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            containerClassName="w-auto"
+            className="py-1.5 px-3 min-w-[150px]"
+          />
+          <Input
+            label="Hasta"
+            type="date"
+            id="end"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            containerClassName="w-auto"
+            className="py-1.5 px-3 min-w-[150px]"
+          />
           <Button
             onClick={applyFilters}
             variant="primary"

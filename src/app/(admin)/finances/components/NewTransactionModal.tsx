@@ -6,6 +6,7 @@ import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { createManualTransactionAction, createTransferAction } from "../actions";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 type NewTransactionModalProps = {
   isOpen: boolean;
@@ -72,6 +73,8 @@ function ManualForm({
   const [txType, setTxType] = useState<"INCOME" | "EXPENSE">("INCOME");
 
   const selectedManualAccount = accounts.find((a) => a.id === manualAccountId);
+  const currencySuffix = selectedManualAccount ? `(${selectedManualAccount.currency})` : "";
+  const amountLabel = `Monto ${currencySuffix}`;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -141,24 +144,17 @@ function ManualForm({
             <option value="EXPENSE">Egreso (-)</option>
           </select>
         </div>
-        <div className="col-span-2 sm:col-span-1">
-          <label
-            htmlFor="manual-amount"
-            className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-          >
-            Monto {selectedManualAccount ? `(${selectedManualAccount.currency})` : ""}
-          </label>
-          <input
-            id="manual-amount"
-            type="number"
-            step="0.01"
-            name="amount"
-            required
-            min="0.01"
-            className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
-            placeholder="0.00"
-          />
-        </div>
+        <Input
+          id="manual-amount"
+          label={amountLabel}
+          type="number"
+          step="0.01"
+          name="amount"
+          required
+          min="0.01"
+          placeholder="0.00"
+          containerClassName="col-span-2 sm:col-span-1"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4">
@@ -181,21 +177,13 @@ function ManualForm({
         </div>
       </div>
 
-      <div>
-        <label
-          htmlFor="manual-description"
-          className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-        >
-          Descripción (Opcional)
-        </label>
-        <input
-          id="manual-description"
-          type="text"
-          name="description"
-          className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-          placeholder="Motivo del movimiento..."
-        />
-      </div>
+      <Input
+        id="manual-description"
+        label="Descripción (Opcional)"
+        type="text"
+        name="description"
+        placeholder="Motivo del movimiento..."
+      />
 
       <SubmitButton isPending={isPending} />
     </form>
@@ -231,6 +219,8 @@ function TransferForm({
   );
 
   const formattedPreviewAmount = formatPreviewAmount(preview);
+  const currencySuffix = selectedFromAccount ? `(${selectedFromAccount.currency})` : "";
+  const amountLabel = `Monto a Transferir ${currencySuffix}`;
 
   const foreignCurrency =
     selectedFromAccount?.currency === "BOB"
@@ -309,57 +299,37 @@ function TransferForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
-        <div>
-          <label
-            htmlFor="transfer-amount"
-            className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-          >
-            Monto a Transferir {selectedFromAccount ? `(${selectedFromAccount.currency})` : ""}
-          </label>
-          <input
-            id="transfer-amount"
-            type="number"
-            step="0.01"
-            name="amount"
-            required
-            min="0.01"
-            className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
-            placeholder="0.00"
-            value={transferAmount}
-            onChange={(e) => setTransferAmount(e.target.value)}
-          />
-        </div>
-      </div>
+      <Input
+        id="transfer-amount"
+        label={amountLabel}
+        type="number"
+        step="0.01"
+        name="amount"
+        required
+        min="0.01"
+        placeholder="0.00"
+        value={transferAmount}
+        onChange={(e) => setTransferAmount(e.target.value)}
+      />
 
       {needsExchangeRate && (
         <div className="pt-2 pb-1 space-y-3 border-t border-card-border/50">
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-500 ml-1">
             Conversión Requerida
           </p>
-          <div className="space-y-0">
-            <label
-              htmlFor="transfer-rate"
-              className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-            >
-              Tasa de Cambio ({foreignCurrency} a BOB)
-            </label>
-            <input
-              id="transfer-rate"
-              type="number"
-              step="0.0001"
-              name="exchangeRate"
-              required
-              min="0.0001"
-              className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
-              placeholder="Ej: 6.96"
-              value={transferRate}
-              onChange={(e) => setTransferRate(e.target.value)}
-            />
-            <p className="text-[10px] text-muted/60 mt-2 ml-1 italic font-medium">
-              {selectedFromAccount?.currency === "BOB" ? "Monto ÷ Tasa" : "Monto × Tasa"}
-            </p>
-          </div>
+          <Input
+            id="transfer-rate"
+            label={`Tasa de Cambio (${foreignCurrency} a BOB)`}
+            type="number"
+            step="0.0001"
+            name="exchangeRate"
+            required
+            min="0.0001"
+            placeholder="Ej: 6.96"
+            value={transferRate}
+            onChange={(e) => setTransferRate(e.target.value)}
+            description={selectedFromAccount?.currency === "BOB" ? "Monto ÷ Tasa" : "Monto × Tasa"}
+          />
         </div>
       )}
 
@@ -372,21 +342,13 @@ function TransferForm({
         </div>
       )}
 
-      <div>
-        <label
-          htmlFor="transfer-description"
-          className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-        >
-          Descripción (Opcional)
-        </label>
-        <input
-          id="transfer-description"
-          type="text"
-          name="description"
-          className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-          placeholder="Motivo de la transferencia..."
-        />
-      </div>
+      <Input
+        id="transfer-description"
+        label="Descripción (Opcional)"
+        type="text"
+        name="description"
+        placeholder="Motivo de la transferencia..."
+      />
 
       <SubmitButton isPending={isPending} />
     </form>

@@ -6,7 +6,7 @@ Esta guía detalla los componentes de interfaz de usuario estandarizados del pro
 
 > [!IMPORTANT]
 > **Cualquier nuevo desarrollo o refactorización DEBE utilizar los componentes de la librería UI en lugar de etiquetas HTML nativas siempre que sea posible.**
-> No se deben utilizar etiquetas `<button>` manuales; en su lugar, use el componente `Button`.
+> No se deben utilizar etiquetas `<button>`, `<input>` o `<textarea>` manuales; en su lugar, use los componentes `Button`, `Input` y `TextArea`.
 
 ## Componente: Button
 
@@ -65,10 +65,55 @@ import { PlusIcon } from "@heroicons/react/24/outline";
   onClick={handleSave}
 >
   Guardar Cambios
-</Button>
+</Button>;
+```
 
-// Botón de icono (Cerrar)
-<Button variant="ghost" size="icon" onClick={onClose}>
-  <XMarkIcon className="w-5 h-5" />
-</Button>
+---
+
+## Componente: Input
+
+El componente `Input` estandariza la entrada de datos, incluyendo etiquetas automáticas, validación de errores y soporte para iconos.
+
+**Ubicación**: `src/components/ui/Input.tsx`
+
+### Propiedades (`props`)
+
+Exiende `InputHTMLAttributes<HTMLInputElement>`.
+
+- `label` (string): Texto de la etiqueta. Incluye un `*` automático si `required` es true.
+- `error` (string): Mensaje de error (vuelve el borde rojo y muestra el texto abajo).
+- `description` (string): Texto de ayuda pequeño arriba del input.
+- `leftIcon` / `rightIcon` (ReactNode): Iconos integrados en el campo.
+- `py` (string, default: `py-3`): Padding vertical (ej: `py-1` para layouts densos como calculadoras).
+- `containerClassName` (string): Clase para el contenedor raíz (útil para `flex-row`).
+- `labelClassName` (string): Clase para la etiqueta (útil para alinear en grids).
+
+### Ejemplo de Uso
+
+```tsx
+<Input
+  label="Monto (Bs.)"
+  type="number"
+  placeholder="0.00"
+  required
+  error={amount > balance ? "Excede el saldo" : undefined}
+/>
+```
+
+---
+
+## Componente: TextArea
+
+Versión estandarizada de `<textarea>` para bloques de texto largos.
+
+**Ubicación**: `src/components/ui/TextArea.tsx`
+
+### Propiedades (`props`)
+
+Extiende `TextareaHTMLAttributes<HTMLTextAreaElement>`. Comparte las mismas propiedades de layout que `Input` (`label`, `error`, `description`).
+
+### Ejemplo de Uso
+
+```tsx
+<TextArea label="Notas Internas" rows={3} placeholder="Información adicional del cliente..." />
 ```

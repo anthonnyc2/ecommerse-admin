@@ -9,12 +9,10 @@ import CategorySelect from "@/components/CategorySelect";
 import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import AddVariantForm from "./AddVariantForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 
-export default function ProductEditClient({
-  product,
-}: {
-  product: ProductWithDetails;
-}) {
+export default function ProductEditClient({ product }: { product: ProductWithDetails }) {
   const [state, formAction, pending] = useActionState(
     updateProductAction,
     null as { error?: string } | null,
@@ -22,12 +20,12 @@ export default function ProductEditClient({
   const [category, setCategory] = useState(product.category || "");
   const [categoryId, setCategoryId] = useState(product.categoryId || "");
   const [images, setImages] = useState<ImageMetadata[]>(
-    product.images.map(img => ({
+    product.images.map((img) => ({
       url: img.url,
       color: img.color,
       colorId: img.colorId || null,
-      position: img.position
-    }))
+      position: img.position,
+    })),
   );
 
   const handleCategoryChange = (cat: Category | null) => {
@@ -45,9 +43,7 @@ export default function ProductEditClient({
       />
       <div className="sm:flex sm:items-center sm:justify-between px-1">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Gestión de Producto
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Gestión de Producto</h1>
           <p className="mt-1 text-sm text-muted">
             Actualiza los detalles básicos de {product.name}.
           </p>
@@ -75,24 +71,15 @@ export default function ProductEditClient({
           )}
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-            <div className="sm:col-span-4">
-              <label
-                htmlFor="name"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Nombre del Producto *
-              </label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  name="name"
-                  id="name"
-                  defaultValue={product.name}
-                  required
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                />
-              </div>
-            </div>
+            <Input
+              label="Nombre del Producto *"
+              type="text"
+              name="name"
+              id="name"
+              defaultValue={product.name}
+              required
+              containerClassName="sm:col-span-4"
+            />
 
             <div className="sm:col-span-3">
               <label
@@ -112,41 +99,23 @@ export default function ProductEditClient({
               </div>
             </div>
 
-            <div className="sm:col-span-3">
-              <label
-                htmlFor="brand"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Marca
-              </label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  name="brand"
-                  id="brand"
-                  defaultValue={product.brand || ""}
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                />
-              </div>
-            </div>
+            <Input
+              label="Marca"
+              type="text"
+              name="brand"
+              id="brand"
+              defaultValue={product.brand || ""}
+              containerClassName="sm:col-span-3"
+            />
 
-            <div className="col-span-full">
-              <label
-                htmlFor="description"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Descripción
-              </label>
-              <div className="mt-1">
-                <textarea
-                  id="description"
-                  name="description"
-                  rows={3}
-                  defaultValue={product.description || ""}
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all resize-none"
-                />
-              </div>
-            </div>
+            <TextArea
+              label="Descripción"
+              id="description"
+              name="description"
+              rows={3}
+              defaultValue={product.description || ""}
+              containerClassName="col-span-full"
+            />
 
             <div className="sm:col-span-6 relative flex items-start">
               <div className="flex h-6 items-center">
@@ -160,10 +129,7 @@ export default function ProductEditClient({
                 />
               </div>
               <div className="ml-3 text-sm leading-6">
-                <label
-                  htmlFor="active"
-                  className="font-bold text-foreground"
-                >
+                <label htmlFor="active" className="font-bold text-foreground">
                   Producto Activo
                 </label>
                 <p className="text-muted text-[11px]">
@@ -179,25 +145,19 @@ export default function ProductEditClient({
             </h2>
 
             {/* Hidden field for all images data */}
-            <input
-              type="hidden"
-              name="images_json"
-              value={JSON.stringify(images)}
-            />
-            <ImageUpload 
-              initialImages={product.images.map(img => ({
+            <input type="hidden" name="images_json" value={JSON.stringify(images)} />
+            <ImageUpload
+              initialImages={product.images.map((img) => ({
                 url: img.url,
                 color: img.color,
                 colorId: img.colorId || null,
-                position: img.position
-              }))} 
-              onChange={setImages} 
+                position: img.position,
+              }))}
+              onChange={setImages}
             />
 
             <p className="mt-4 text-[11px] text-muted ml-1">
-              {
-                'Las imágenes se guardarán solo al pulsar el botón "Guardar Cambios" del producto.'
-              }
+              {'Las imágenes se guardarán solo al pulsar el botón "Guardar Cambios" del producto.'}
             </p>
           </div>
 
@@ -218,7 +178,9 @@ export default function ProductEditClient({
                   <div className="h-3 w-3 border-2 border-background/30 border-t-background rounded-full animate-spin" />
                   <span>Guardando...</span>
                 </div>
-              ) : "Guardar Cambios"}
+              ) : (
+                "Guardar Cambios"
+              )}
             </button>
           </div>
         </form>
@@ -226,12 +188,10 @@ export default function ProductEditClient({
 
       {/* ── Section 2: Variant editor ── */}
       <div className="bg-card px-4 py-5 shadow-sm sm:rounded-2xl sm:p-8 border border-card-border">
-        <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-1">
-          Variantes
-        </h2>
+        <h2 className="text-sm font-black uppercase tracking-widest text-muted mb-1">Variantes</h2>
         <p className="text-[11px] text-muted mb-6">
-          Cada fila se guarda de forma independiente. Deja &quot;Precio
-          Original&quot; vacío si no hay rebaja activa.
+          Cada fila se guarda de forma independiente. Deja &quot;Precio Original&quot; vacío si no
+          hay rebaja activa.
         </p>
 
         {product.variants.length === 0 ? (
@@ -241,11 +201,7 @@ export default function ProductEditClient({
         ) : (
           <div className="space-y-3">
             {product.variants.map((v) => (
-              <VariantEditRow
-                key={`${v.id}-${v.updatedAt}`}
-                variant={v}
-                productId={product.id}
-              />
+              <VariantEditRow key={`${v.id}-${v.updatedAt}`} variant={v} productId={product.id} />
             ))}
           </div>
         )}
