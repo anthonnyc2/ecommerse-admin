@@ -1,0 +1,697 @@
+openapi: 3.0.3
+
+info:
+  title: Raquel Boutique — API de Catálogo
+  version: "1.0.0"
+  description: |
+    API pública de catálogo del panel administrativo **admin-rb**.
+    Sirve datos de productos, filtros y metadata auxiliar al frontend
+    `raquelboutique` (Astro) y a cualquier cliente autorizado.
+
+    ## Autenticación y Seguridad
+
+    El acceso a estos endpoints está restringido por CORS. Solo se aceptan
+    peticiones provenientes de los siguientes orígenes:
+
+    - `https://rb-admin-panel.vercel.app` (Panel Admin)
+    - `https://raquelboutique.vercel.app` (Tienda Frontend)
+
+    Las peticiones desde otros orígenes (p. ej. Postman sin headers correctos)
+    recibirán una respuesta **403 Forbidden**.
+
+    ## Caché
+
+    Todos los endpoints de este catálogo tienen una política de revalidación
+    de **86 400 segundos (24 horas)** a nivel de Next.js ISR.
+
+  contact:
+    name: Equipo Raquel Boutique
+  license:
+    name: Privado — Uso Interno
+
+servers:
+  - url: https://rb-admin-panel.vercel.app/api
+    description: Producción (Vercel)
+  - url: http://localhost:3000/api
+    description: Desarrollo local
+
+# ---------------------------------------------------------------------------
+# TAGS
+# ---------------------------------------------------------------------------
+tags:
+  - name: Productos
+    description: Listado y detalle del catálogo público de productos.
+  - name: Filtros
+    description: Metadata de filtros disponibles para el catálogo.
+  - name: Categorías
+    description: Listado de categorías de productos.
+  - name: Colores
+    description: Listado de colores registrados.
+
+# ---------------------------------------------------------------------------
+# PATHS
+# ---------------------------------------------------------------------------
+paths:
+
+  # ─── GET /products ────────────────────────────────────────────────────────
+  /products:
+    get:
+      operationId: getProducts
+      tags:
+        - Productos
+      summary: Listar productos del catálogo
+      description: |
+        Devuelve un listado paginado de productos activos con sus variantes
+        e imágenes. Soporta filtrado por categoría, color, talla y rango de
+        precio, así como varios modos de ordenamiento.
+
+        ### Modo `mix`
+        Cuando `sort=mix`, el sistema distribuye los productos de forma
+        equitativa entre todas las categorías disponibles, ignorando el
+        parámetro `page`.
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/LimitParam"
+        - name: sort
+          in: query
+          description: Criterio de ordenamiento.
+          required: false
+          schema:
+            type: string
+            enum:
+              - price-asc
+              - price-desc
+              - name-asc
+              - name-desc
+              - mix
+            example: price-asc
+        - name: category
+          in: query
+          description: >
+            Filtrar por una o más categorías (slugs separados por coma).
+            Ejemplo: `ropa,accesorios`
+          required: false
+          schema:
+            type: string
+            example: "ropa,accesorios"
+        - name: colors
+          in: query
+          description: >
+            Filtrar por uno o más colores (slugs separados por coma).
+            Ejemplo: `negro,blanco`
+          required: false
+          schema:
+            type: string
+            example: "negro,blanco"
+        - name: sizes
+          in: query
+          description: >
+            Filtrar por una o más tallas (valores separados por coma).
+            Ejemplo: `S,M,L`
+          required: false
+          schema:
+            type: string
+            example: "S,M,L"
+        - name: minPrice
+          in: query
+          description: Precio mínimo de variante (en la moneda operativa del catálogo).
+          required: false
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            example: 50.0
+        - name: maxPrice
+          in: query
+          description: Precio máximo de variante (en la moneda operativa del catálogo).
+          required: false
+          schema:
+            type: number
+            format: float
+            minimum: 0
+            example: 500.0
+      responses:
+        "200":
+          description: Listado paginado de productos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+              examples:
+                ejemplo_basico:
+                  summary: Respuesta con un producto
+                  value:
+                    products:
+                      - id: "a1b2c3d4-0000-0000-0000-000000000001"
+                        name: "Blusa Floral Verano"
+                        slug: "blusa-floral-verano"
+                        description: "Blusa liviana con estampado floral de temporada."
+                        category: "Blusas"
+                        brand: null
+                        active: true
+                        createdAt: "2026-01-15T10:00:00Z"
+                        updatedAt: "2026-03-20T08:30:00Z"
+                        variants:
+                          - id: "v1b2c3d4-0000-0000-0000-000000000001"
+                            productId: "a1b2c3d4-0000-0000-0000-000000000001"
+                            sku: "BFV-S-ROSA"
+                            price: 120.0
+                            compareAtPrice: 150.0
+                            color: "Rosa"
+                            size: "S"
+                            stock: 8
+                        images:
+                          - id: "i1b2c3d4-0000-0000-0000-000000000001"
+                            productId: "a1b2c3d4-0000-0000-0000-000000000001"
+                            url: "https://example.com/img/blusa-floral-rosa.webp"
+                            position: 1
+                            color: "Rosa"
+                    total: 1
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  # ─── GET /products/filters ────────────────────────────────────────────────
+  /products/filters:
+    get:
+      operationId: getProductFilters
+      tags:
+        - Filtros
+      summary: Obtener metadata de filtros del catálogo
+      description: |
+        Devuelve los valores únicos disponibles de categorías, colores y
+        tallas presentes en el catálogo activo. Útil para construir los
+        controles de filtrado en el frontend.
+      responses:
+        "200":
+          description: Metadata de filtros disponibles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CatalogFiltersResponse"
+              examples:
+                ejemplo:
+                  summary: Filtros típicos
+                  value:
+                    categories:
+                      - "Blusas"
+                      - "Pantalones"
+                      - "Accesorios"
+                    colors:
+                      - "Negro"
+                      - "Blanco"
+                      - "Rosa"
+                    sizes:
+                      - "XS"
+                      - "S"
+                      - "M"
+                      - "L"
+                      - "XL"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  # ─── GET /products/{slug} ─────────────────────────────────────────────────
+  /products/{slug}:
+    get:
+      operationId: getProductBySlug
+      tags:
+        - Productos
+      summary: Obtener detalle de un producto
+      description: |
+        Devuelve el detalle completo de un producto activo identificado por
+        su slug único. Incluye todas las variantes con stock y las imágenes
+        asociadas. Los datos sensibles de costos (`costEur`, `shippingEur`,
+        `exchangeRate`, `costPriceBs`) **no se exponen** en esta respuesta.
+      parameters:
+        - name: slug
+          in: path
+          description: Slug único del producto (ej. `blusa-floral-verano`).
+          required: true
+          schema:
+            type: string
+            example: "blusa-floral-verano"
+      responses:
+        "200":
+          description: Detalle completo del producto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProductWithDetails"
+        "404":
+          description: Producto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error: "Producto no encontrado"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  # ─── GET /categories ──────────────────────────────────────────────────────
+  /categories:
+    get:
+      operationId: getCategories
+      tags:
+        - Categorías
+      summary: Listar categorías
+      description: |
+        Devuelve el listado completo de categorías. Mediante el parámetro
+        `onlyInUse` se puede restringir el resultado a solo las categorías
+        que tienen al menos un producto activo asignado.
+      parameters:
+        - name: onlyInUse
+          in: query
+          description: >
+            Si es `true`, devuelve únicamente las categorías que tienen
+            productos activos asociados.
+          required: false
+          schema:
+            type: boolean
+            default: false
+            example: true
+      responses:
+        "200":
+          description: Listado de categorías.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+              examples:
+                ejemplo:
+                  summary: Lista de categorías
+                  value:
+                    - id: "cat-0000-0001"
+                      name: "Blusas"
+                      slug: "blusas"
+                      code: "BLU"
+                    - id: "cat-0000-0002"
+                      name: "Accesorios"
+                      slug: "accesorios"
+                      code: null
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  # ─── GET /colors ─────────────────────────────────────────────────────────
+  /colors:
+    get:
+      operationId: getColors
+      tags:
+        - Colores
+      summary: Listar colores
+      description: |
+        Devuelve el listado completo de colores registrados. Con el parámetro
+        `onlyInUse=true` se filtran únicamente los colores asignados a alguna
+        variante de producto activo.
+      parameters:
+        - name: onlyInUse
+          in: query
+          description: >
+            Si es `true`, devuelve únicamente los colores usados en variantes
+            de productos activos.
+          required: false
+          schema:
+            type: boolean
+            default: false
+            example: true
+      responses:
+        "200":
+          description: Listado de colores.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Color"
+              examples:
+                ejemplo:
+                  summary: Lista de colores
+                  value:
+                    - id: "col-0000-0001"
+                      name: "Negro"
+                      hexCode: "#000000"
+                    - id: "col-0000-0002"
+                      name: "Rosa Pastel"
+                      hexCode: "#FFB6C1"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+# ---------------------------------------------------------------------------
+# COMPONENTS
+# ---------------------------------------------------------------------------
+components:
+
+  # ── Parámetros reutilizables ──────────────────────────────────────────────
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      description: Número de página (base 1).
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+
+    LimitParam:
+      name: limit
+      in: query
+      description: Cantidad de resultados por página.
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 12
+        example: 12
+
+  # ── Respuestas reutilizables ──────────────────────────────────────────────
+  responses:
+    InternalServerError:
+      description: Error interno del servidor.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: "Unexpected error occurred"
+
+  # ── Schemas ───────────────────────────────────────────────────────────────
+  schemas:
+
+    # ── Entidades de Catálogo ───────────────────────────────────────────────
+
+    Category:
+      type: object
+      description: Categoría de producto.
+      required:
+        - id
+        - name
+        - slug
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la categoría.
+          example: "cat-0000-0001"
+        name:
+          type: string
+          description: Nombre legible de la categoría.
+          example: "Blusas"
+        slug:
+          type: string
+          description: Versión URL-amigable del nombre.
+          example: "blusas"
+        code:
+          type: string
+          nullable: true
+          description: Código corto opcional (ej. para SKUs).
+          example: "BLU"
+
+    Color:
+      type: object
+      description: Color disponible para variantes de producto.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único del color.
+          example: "col-0000-0001"
+        name:
+          type: string
+          description: Nombre del color.
+          example: "Negro"
+        hexCode:
+          type: string
+          nullable: true
+          description: Código hexadecimal para render visual.
+          example: "#000000"
+
+    PublicProductVariant:
+      type: object
+      description: |
+        Variante de producto expuesta públicamente.
+        Los campos de costo (`costEur`, `shippingEur`, `exchangeRate`,
+        `costPriceBs`) son **omitidos** por seguridad.
+      required:
+        - id
+        - productId
+        - sku
+        - price
+        - stock
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la variante.
+          example: "v1b2c3d4-0000-0000-0000-000000000001"
+        productId:
+          type: string
+          format: uuid
+          description: ID del producto padre.
+          example: "a1b2c3d4-0000-0000-0000-000000000001"
+        sku:
+          type: string
+          description: Código único de referencia de la variante.
+          example: "BFV-S-ROSA"
+        price:
+          type: number
+          format: float
+          description: Precio de venta al público.
+          example: 120.0
+        compareAtPrice:
+          type: number
+          format: float
+          nullable: true
+          description: >
+            Precio de comparación. Si está definido y es mayor que `price`,
+            la variante está en oferta.
+          example: 150.0
+        color:
+          type: string
+          nullable: true
+          description: Nombre del color de la variante.
+          example: "Rosa"
+        colorId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID del color (referencia a la entidad Color).
+          example: "col-0000-0002"
+        size:
+          type: string
+          nullable: true
+          description: Talla de la variante.
+          example: "S"
+        stock:
+          type: integer
+          description: Unidades disponibles en inventario.
+          minimum: 0
+          example: 8
+        createdAt:
+          type: string
+          format: date-time
+          description: Fecha de creación (ISO 8601).
+          example: "2026-01-15T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Fecha de última actualización (ISO 8601).
+          example: "2026-03-20T08:30:00Z"
+
+    ProductImage:
+      type: object
+      description: Imagen asociada a un producto.
+      required:
+        - id
+        - productId
+        - url
+        - position
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la imagen.
+          example: "i1b2c3d4-0000-0000-0000-000000000001"
+        productId:
+          type: string
+          format: uuid
+          description: ID del producto al que pertenece.
+          example: "a1b2c3d4-0000-0000-0000-000000000001"
+        url:
+          type: string
+          format: uri
+          description: >
+            URL pública de la imagen. Las imágenes son servidas en formato
+            **WebP** (máx. 1280px) desde Supabase Storage.
+          example: "https://example.com/storage/productos/blusa-floral-rosa.webp"
+        position:
+          type: integer
+          description: Orden de presentación de la imagen (base 0).
+          example: 1
+        color:
+          type: string
+          nullable: true
+          description: Nombre del color al que está asociada la imagen, si aplica.
+          example: "Rosa"
+        colorId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID del color asociado.
+          example: "col-0000-0002"
+        createdAt:
+          type: string
+          format: date-time
+          description: Fecha de carga de la imagen.
+          example: "2026-01-15T10:05:00Z"
+
+    PublicProductWithDetails:
+      type: object
+      description: >
+        Producto completo con sus variantes (sin costos) e imágenes.
+        Es la representación pública expuesta por el catálogo.
+      required:
+        - id
+        - name
+        - slug
+        - active
+        - variants
+        - images
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único del producto.
+          example: "a1b2c3d4-0000-0000-0000-000000000001"
+        name:
+          type: string
+          description: Nombre del producto.
+          example: "Blusa Floral Verano"
+        slug:
+          type: string
+          description: Identificador URL-amigable, único por producto.
+          example: "blusa-floral-verano"
+        description:
+          type: string
+          nullable: true
+          description: Descripción larga del producto.
+          example: "Blusa liviana con estampado floral de temporada."
+        category:
+          type: string
+          nullable: true
+          description: Nombre de la categoría a la que pertenece.
+          example: "Blusas"
+        categoryId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID de la categoría.
+          example: "cat-0000-0001"
+        categoryCode:
+          type: string
+          nullable: true
+          description: Código corto de la categoría.
+          example: "BLU"
+        brand:
+          type: string
+          nullable: true
+          description: Marca del producto.
+          example: null
+        active:
+          type: boolean
+          description: Indica si el producto está activo y visible en el catálogo.
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-01-15T10:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-03-20T08:30:00Z"
+        variants:
+          type: array
+          description: Variantes del producto con stock incluido.
+          items:
+            $ref: "#/components/schemas/PublicProductVariant"
+        images:
+          type: array
+          description: Imágenes del producto ordenadas por `position`.
+          items:
+            $ref: "#/components/schemas/ProductImage"
+
+    # ── Respuestas compuestas ───────────────────────────────────────────────
+
+    ProductListResponse:
+      type: object
+      description: Resultado paginado del listado de productos del catálogo.
+      required:
+        - products
+        - total
+      properties:
+        products:
+          type: array
+          description: Página de productos.
+          items:
+            $ref: "#/components/schemas/PublicProductWithDetails"
+        total:
+          type: integer
+          description: Total de productos que coinciden con los filtros aplicados.
+          example: 42
+
+    CatalogFiltersResponse:
+      type: object
+      description: >
+        Metadata de filtros disponibles para construir los controles
+        del catálogo en el frontend.
+      required:
+        - categories
+        - colors
+        - sizes
+      properties:
+        categories:
+          type: array
+          description: Nombres de categorías con productos activos.
+          items:
+            type: string
+          example:
+            - "Blusas"
+            - "Pantalones"
+            - "Accesorios"
+        colors:
+          type: array
+          description: Nombres de colores con variantes activas.
+          items:
+            type: string
+          example:
+            - "Negro"
+            - "Blanco"
+            - "Rosa"
+        sizes:
+          type: array
+          description: Tallas disponibles en el catálogo activo.
+          items:
+            type: string
+          example:
+            - "XS"
+            - "S"
+            - "M"
+            - "L"
+            - "XL"
+
+    ErrorResponse:
+      type: object
+      description: Respuesta de error estándar de la API.
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Mensaje descriptivo del error.
+          example: "Producto no encontrado"

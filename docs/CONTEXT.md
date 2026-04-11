@@ -146,6 +146,8 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
 
 ### 9. API de Catálogo & Metadata
 
+La API pública está documentada bajo el estándar OpenAPI 3.0 en [`docs/openapi.yaml`](./openapi.yaml) y cuenta con una guía de referencia en [`docs/api_reference.md`](./api_reference.md).
+
 - `GET /api/products`: Listado de productos activos para el catálogo web.
 - `GET /api/products/[slug]`: Detalle de un producto por slug.
 - `GET /api/products/filters`: Metadata de categorías, colores y tallas para filtros dinámicos.
