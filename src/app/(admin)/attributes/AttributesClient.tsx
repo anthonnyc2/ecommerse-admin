@@ -20,6 +20,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface AttributesClientProps {
   initialCategories: Category[];
@@ -129,7 +130,7 @@ export default function AttributesClient({
           <td colSpan={4} className="px-6 py-4 animate-in slide-in-from-left-1">
             <form action={catAction} className="flex items-center gap-4">
               <input type="hidden" name="id" value={cat.id} />
-              <input
+              <Input
                 required
                 name="name"
                 value={tempName}
@@ -139,16 +140,18 @@ export default function AttributesClient({
                   setTempSlug(generateSlug(val));
                 }}
                 autoFocus
-                className="flex-1 min-w-[120px] bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                containerClassName="flex-1 min-w-[120px]"
+                className="py-2"
               />
-              <input
+              <Input
                 required
                 name="slug"
                 value={tempSlug}
                 readOnly
-                className="flex-1 min-w-[120px] bg-neutral-100 dark:bg-neutral-800/50 border border-card-border rounded-xl px-4 py-2 text-sm text-muted cursor-not-allowed transition-all"
+                containerClassName="flex-1 min-w-[120px]"
+                className="bg-neutral-100 dark:bg-neutral-800/50 text-muted cursor-not-allowed py-2"
               />
-              <input
+              <Input
                 required
                 name="code"
                 value={tempCode}
@@ -157,8 +160,9 @@ export default function AttributesClient({
                 onChange={(e) =>
                   setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
                 }
-                placeholder="Cod"
-                className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                placeholder="Codigo"
+                containerClassName="w-24"
+                className="py-2"
               />
               <div className="flex items-center gap-2">
                 <Button variant="primary" size="icon" disabled={isAnyPending}>
@@ -242,20 +246,22 @@ export default function AttributesClient({
           <td colSpan={3} className="px-6 py-4 animate-in slide-in-from-left-1">
             <form action={colorAction} className="flex items-center gap-4">
               <input type="hidden" name="id" value={clr.id} />
-              <input
+              <Input
                 required
                 name="name"
                 value={tempName}
                 onChange={(e) => setTempName(e.target.value)}
                 autoFocus
-                className="flex-1 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                containerClassName="flex-1"
+                className="py-2"
               />
-              <input
+              <Input
                 name="hexCode"
                 value={tempCode}
                 onChange={(e) => setTempCode(e.target.value)}
                 placeholder="#FFFFFF"
-                className="w-32 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                containerClassName="w-32"
+                className="py-2"
               />
               <div className="flex items-center gap-2">
                 <Button variant="primary" size="icon" disabled={isAnyPending}>
@@ -425,7 +431,7 @@ export default function AttributesClient({
                     >
                       {activeTab === "categories" ? (
                         <>
-                          <input
+                          <Input
                             required
                             name="name"
                             placeholder="Nombre..."
@@ -435,45 +441,50 @@ export default function AttributesClient({
                               setTempName(val);
                               setTempSlug(generateSlug(val));
                             }}
-                            className="flex-1 min-w-[120px] bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                            containerClassName="flex-1 min-w-[120px]"
+                            className="py-2"
                           />
-                          <input
+                          <Input
                             required
                             name="slug"
                             placeholder="Slug"
                             value={tempSlug}
                             readOnly
-                            className="flex-1 min-w-[120px] bg-neutral-100 dark:bg-neutral-800/50 border border-card-border rounded-xl px-4 py-2 text-sm text-muted cursor-not-allowed transition-all"
+                            containerClassName="flex-1 min-w-[120px]"
+                            className="bg-neutral-100 dark:bg-neutral-800/50 text-muted cursor-not-allowed py-2"
                           />
-                          <input
+                          <Input
                             required
                             name="code"
-                            placeholder="Cod"
+                            placeholder="Codigo"
                             value={tempCode}
                             minLength={2}
                             maxLength={4}
                             onChange={(e) =>
                               setTempCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
                             }
-                            className="w-24 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                            containerClassName="w-24"
+                            className="py-2"
                           />
                         </>
                       ) : (
                         <>
-                          <input
+                          <Input
                             required
                             name="name"
                             placeholder="Nombre..."
                             value={tempName}
                             onChange={(e) => setTempName(e.target.value)}
-                            className="flex-1 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                            containerClassName="flex-1"
+                            className="py-2"
                           />
-                          <input
+                          <Input
                             name="hexCode"
                             placeholder="#FFFFFF..."
                             value={tempCode}
                             onChange={(e) => setTempCode(e.target.value)}
-                            className="w-32 bg-card border border-card-border rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-foreground transition-all"
+                            containerClassName="w-32"
+                            className="py-2"
                           />
                         </>
                       )}

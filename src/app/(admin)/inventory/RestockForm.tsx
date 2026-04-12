@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { restockAction } from "./actions";
 import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 
 interface RestockFormProps {
@@ -78,22 +79,14 @@ export function RestockForm({ variants, onClose }: RestockFormProps) {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="quantity"
-              className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1 ml-1"
-            >
-              Cantidad Entrante
-            </label>
-            <input
-              type="number"
-              id="quantity"
-              name="quantity"
-              min="1"
-              required
-              className="mt-1 block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
-            />
-          </div>
+          <Input
+            label="Cantidad Entrante"
+            id="quantity"
+            name="quantity"
+            type="number"
+            min="1"
+            required
+          />
 
           <div className="mt-6 flex justify-end gap-3">
             <Button type="button" onClick={onClose} variant="secondary">

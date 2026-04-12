@@ -6,6 +6,7 @@ import { updateVariantAction } from "./actions";
 import { ProductVariant } from "@/core/domain/entities/Product";
 import ColorSelect from "@/components/ColorSelect";
 import SizeSelect from "@/components/SizeSelect";
+import { Input } from "@/components/ui/Input";
 
 interface VariantEditRowProps {
   variant: ProductVariant;
@@ -34,9 +35,6 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
   // For existing variants, we disable SKU and Size changes to maintain traceability.
   // We also remove the reactive SKU update logic for existing items.
 
-  const inputClass =
-    "block w-full rounded-xl border border-card-border bg-card py-2 px-3 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all disabled:bg-neutral-100 dark:disabled:bg-neutral-900/50 disabled:text-muted disabled:border-card-border/50 disabled:cursor-not-allowed";
-
   return (
     <form
       action={formAction}
@@ -62,44 +60,36 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 items-end">
         {/* SKU */}
-        <div className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-            SKU (Fijo)
-          </label>
-          <input type="text" value={variant.sku} disabled className={inputClass} />
-        </div>
+        <Input
+          label="SKU (Fijo)"
+          type="text"
+          value={variant.sku}
+          disabled
+          containerClassName="col-span-2 sm:col-span-1 lg:col-span-2"
+        />
 
         {/* Price */}
-        <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-            Venta (Bs.)
-          </label>
-          <input
-            type="number"
-            name="price"
-            defaultValue={variant.price}
-            min="0.01"
-            step="0.01"
-            required
-            className={`${inputClass} font-black`}
-          />
-        </div>
+        <Input
+          label="Venta (Bs.)"
+          type="number"
+          name="price"
+          defaultValue={variant.price}
+          min="0.01"
+          step="0.01"
+          required
+          className="font-black"
+        />
 
         {/* Compare At Price */}
-        <div>
-          <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1 text-nowrap">
-            Original <span className="text-[9px] font-medium">(Opc)</span>
-          </label>
-          <input
-            type="number"
-            name="compareAtPrice"
-            defaultValue={variant.compareAtPrice ?? ""}
-            min="0.01"
-            step="0.01"
-            placeholder="—"
-            className={inputClass}
-          />
-        </div>
+        <Input
+          label="Original (Opc)"
+          type="number"
+          name="compareAtPrice"
+          defaultValue={variant.compareAtPrice ?? ""}
+          min="0.01"
+          step="0.01"
+          placeholder="—"
+        />
 
         {/* Size */}
         <div>
@@ -144,60 +134,52 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
-              Items (€)
-            </label>
-            <input
-              type="number"
-              name="costEur"
-              step="0.01"
-              value={costs.eur}
-              onChange={(e) => handleCostChange("eur", Number(e.target.value))}
-              placeholder="0.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
-              Envío (€)
-            </label>
-            <input
-              type="number"
-              name="shippingEur"
-              step="0.01"
-              value={costs.shipping}
-              onChange={(e) => handleCostChange("shipping", Number(e.target.value))}
-              placeholder="0.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label className="block text-[9px] font-bold uppercase text-muted/70 mb-1">
-              Cambio (Bs/€)
-            </label>
-            <input
-              type="number"
-              name="exchangeRate"
-              step="0.01"
-              value={costs.rate}
-              onChange={(e) => handleCostChange("rate", Number(e.target.value))}
-              placeholder="1.00"
-              className="block w-full rounded-lg border border-card-border/60 bg-card py-1.5 px-3 text-[11px] text-foreground focus:ring-1 focus:ring-foreground transition-all"
-            />
-          </div>
-          <div>
-            <label className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1">
-              Costo (Bs)
-            </label>
-            <input
-              type="number"
-              name="costPriceBs"
-              value={costs.totalBs.toFixed(2)}
-              readOnly
-              className="block w-full rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/10 py-1.5 px-3 text-[11px] font-black text-foreground cursor-not-allowed"
-            />
-          </div>
+          <Input
+            label="Items (€)"
+            type="number"
+            name="costEur"
+            step="0.01"
+            value={costs.eur}
+            onChange={(e) => handleCostChange("eur", Number(e.target.value))}
+            placeholder="0.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            label="Envío (€)"
+            type="number"
+            name="shippingEur"
+            step="0.01"
+            value={costs.shipping}
+            onChange={(e) => handleCostChange("shipping", Number(e.target.value))}
+            placeholder="0.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            label="Cambio (Bs/€)"
+            type="number"
+            name="exchangeRate"
+            step="0.01"
+            value={costs.rate}
+            onChange={(e) => handleCostChange("rate", Number(e.target.value))}
+            placeholder="1.00"
+            py="py-1.5"
+            className="text-[11px]"
+            labelClassName="text-[9px] text-muted/70 mb-1"
+          />
+          <Input
+            label="Costo (Bs)"
+            type="number"
+            name="costPriceBs"
+            value={costs.totalBs.toFixed(2)}
+            readOnly
+            py="py-1.5"
+            className="font-black text-[11px] cursor-not-allowed"
+            labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1"
+          />
         </div>
       </div>
 

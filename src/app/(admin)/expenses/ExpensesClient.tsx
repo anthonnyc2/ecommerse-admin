@@ -19,6 +19,8 @@ import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { Expense } from "@/core/domain/entities/Expense";
 import { Pagination } from "@/components/Pagination";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 
 const CATEGORIES = [
   "Marketing & Publicidad",
@@ -103,7 +105,7 @@ export default function ExpensesClient({
         <div className="mt-4 sm:ml-16 sm:mt-0 flex gap-3">
           <div className="flex flex-col items-end mr-6 pr-6 border-r border-card-border/50">
             <span className="text-[10px] font-black uppercase tracking-widest text-muted">
-              Total Gastos
+              Gastos Este Mes
             </span>
             <span className="text-xl font-black text-red-600 dark:text-red-400">
               {formatCurrency(totalAmount)}
@@ -283,51 +285,36 @@ export default function ExpensesClient({
                 </div>
               )}
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                  Descripción
-                </label>
-                <input
-                  type="text"
-                  name="description"
-                  required
-                  defaultValue={editingExpense?.description || ""}
-                  placeholder="Ej: Bolsas de boutique"
-                  className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
-              </div>
+              <Input
+                label="Descripción"
+                type="text"
+                name="description"
+                required
+                defaultValue={editingExpense?.description || ""}
+                placeholder="Ej: Bolsas de boutique"
+              />
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Monto (Bs.)
-                  </label>
-                  <input
-                    type="number"
-                    name="amount"
-                    step="0.01"
-                    required
-                    defaultValue={editingExpense?.amount || ""}
-                    placeholder="0.00"
-                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Fecha
-                  </label>
-                  <input
-                    type="date"
-                    name="date"
-                    required
-                    defaultValue={
-                      editingExpense?.date
-                        ? new Date(editingExpense.date).toISOString().split("T")[0]
-                        : new Date().toISOString().split("T")[0]
-                    }
-                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                  />
-                </div>
+                <Input
+                  label="Monto (Bs.)"
+                  type="number"
+                  name="amount"
+                  step="0.01"
+                  required
+                  defaultValue={editingExpense?.amount || ""}
+                  placeholder="0.00"
+                />
+                <Input
+                  label="Fecha"
+                  type="date"
+                  name="date"
+                  required
+                  defaultValue={
+                    editingExpense?.date
+                      ? new Date(editingExpense.date).toISOString().split("T")[0]
+                      : new Date().toISOString().split("T")[0]
+                  }
+                />
               </div>
 
               <div>
@@ -348,17 +335,12 @@ export default function ExpensesClient({
                 </select>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                  Nota (Opcional)
-                </label>
-                <textarea
-                  name="note"
-                  rows={2}
-                  defaultValue={editingExpense?.note || ""}
-                  className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
-              </div>
+              <TextArea
+                label="Nota (Opcional)"
+                name="note"
+                rows={2}
+                defaultValue={editingExpense?.note || ""}
+              />
 
               <div className="flex gap-3 pt-4">
                 <Button

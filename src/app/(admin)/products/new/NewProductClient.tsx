@@ -10,6 +10,8 @@ import ImageUpload, { ImageMetadata } from "@/components/ImageUpload";
 import { generateProductCode, formatSKU } from "@/lib/sku";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 import { XMarkIcon, PlusIcon } from "@heroicons/react/24/outline";
 
 interface NewProductClientProps {
@@ -139,23 +141,14 @@ export default function NewProductClient({ action = createProductAction }: NewPr
           )}
 
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-            <div className="sm:col-span-4">
-              <label
-                htmlFor="name"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Nombre del Producto *
-              </label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  name="name"
-                  id="name"
-                  required
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                />
-              </div>
-            </div>
+            <Input
+              label="Nombre del Producto *"
+              type="text"
+              name="name"
+              id="name"
+              required
+              containerClassName="sm:col-span-4"
+            />
 
             <div className="sm:col-span-3">
               <label
@@ -176,39 +169,21 @@ export default function NewProductClient({ action = createProductAction }: NewPr
               </div>
             </div>
 
-            <div className="sm:col-span-3">
-              <label
-                htmlFor="brand"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Marca
-              </label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  name="brand"
-                  id="brand"
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                />
-              </div>
-            </div>
+            <Input
+              label="Marca"
+              type="text"
+              name="brand"
+              id="brand"
+              containerClassName="sm:col-span-3"
+            />
 
-            <div className="col-span-full">
-              <label
-                htmlFor="description"
-                className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-              >
-                Descripción
-              </label>
-              <div className="mt-1">
-                <textarea
-                  id="description"
-                  name="description"
-                  rows={3}
-                  className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all resize-none"
-                />
-              </div>
-            </div>
+            <TextArea
+              label="Descripción"
+              id="description"
+              name="description"
+              rows={3}
+              containerClassName="col-span-full"
+            />
 
             <div className="sm:col-span-6 relative flex items-start">
               <div className="flex h-6 items-center">
@@ -266,24 +241,17 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                     </Button>
                   )}
 
-                  <div className="sm:col-span-4">
-                    <label
-                      htmlFor={`sku-${variant.id}`}
-                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                    >
-                      SKU *
-                    </label>
-                    <input
-                      readOnly
-                      type="text"
-                      id={`sku-${variant.id}`}
-                      name="variant_sku"
-                      value={variant.sku}
-                      onChange={(e) => updateVariant(variant.id, { sku: e.target.value })}
-                      required
-                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                    />
-                  </div>
+                  <Input
+                    label="SKU *"
+                    readOnly
+                    type="text"
+                    id={`sku-${variant.id}`}
+                    name="variant_sku"
+                    value={variant.sku}
+                    onChange={(e) => updateVariant(variant.id, { sku: e.target.value })}
+                    required
+                    containerClassName="sm:col-span-4"
+                  />
 
                   <div className="sm:col-span-3">
                     <label
@@ -318,41 +286,27 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                     <input type="hidden" name="variant_color" value={variant.color} />
                     <input type="hidden" name="variant_color_id" value={variant.colorId} />
                   </div>
-                  <div className="sm:col-span-6">
-                    <label
-                      htmlFor={`price-${variant.id}`}
-                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                    >
-                      Precio de Venta *
-                    </label>
-                    <input
-                      type="number"
-                      id={`price-${variant.id}`}
-                      min={1}
-                      name="variant_price"
-                      required
-                      placeholder="Bs. 0.00"
-                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
-                    />
-                  </div>
+                  <Input
+                    label="Precio de Venta *"
+                    type="number"
+                    id={`price-${variant.id}`}
+                    min={1}
+                    name="variant_price"
+                    required
+                    placeholder="Bs. 0.00"
+                    containerClassName="sm:col-span-6"
+                  />
 
-                  <div className="sm:col-span-6">
-                    <label
-                      htmlFor={`compare-price-${variant.id}`}
-                      className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1"
-                    >
-                      Precio Original
-                    </label>
-                    <input
-                      type="number"
-                      id={`compare-price-${variant.id}`}
-                      min={0}
-                      step="0.01"
-                      name="variant_compare_at_price"
-                      placeholder="Bs. 0.00 (tachado)"
-                      className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all"
-                    />
-                  </div>
+                  <Input
+                    label="Precio Original"
+                    type="number"
+                    id={`compare-price-${variant.id}`}
+                    min={0}
+                    step="0.01"
+                    name="variant_compare_at_price"
+                    placeholder="Bs. 0.00 (tachado)"
+                    containerClassName="sm:col-span-6"
+                  />
 
                   {/* Calculator Section */}
                   <div className="sm:col-span-12 mt-4 pt-6 border-t border-card-border/30">
@@ -378,106 +332,82 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
-                      <div>
-                        <label
-                          htmlFor={`cost-eur-${variant.id}`}
-                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
-                        >
-                          Costo en proveedor(€)
-                        </label>
-                        <input
-                          type="number"
-                          id={`cost-eur-${variant.id}`}
-                          step="0.01"
-                          name="variant_cost_eur"
-                          value={variant.costEur}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            const eur = Number(val) || 0;
-                            const ship = Number(variant.shippingEur) || 0;
-                            const rate = Number(variant.exchangeRate) || 0;
-                            const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, {
-                              costEur: val,
-                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                            });
-                          }}
-                          placeholder="0.00"
-                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor={`ship-eur-${variant.id}`}
-                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
-                        >
-                          Envío (€)
-                        </label>
-                        <input
-                          type="number"
-                          id={`ship-eur-${variant.id}`}
-                          step="0.01"
-                          name="variant_shipping_eur"
-                          value={variant.shippingEur}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            const eur = Number(variant.costEur) || 0;
-                            const ship = Number(val) || 0;
-                            const rate = Number(variant.exchangeRate) || 0;
-                            const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, {
-                              shippingEur: val,
-                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                            });
-                          }}
-                          placeholder="0.00"
-                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor={`rate-eur-${variant.id}`}
-                          className="block text-[9px] font-bold uppercase text-muted/80 mb-1.5 ml-1"
-                        >
-                          Cambio (Bs/€)
-                        </label>
-                        <input
-                          type="number"
-                          id={`rate-eur-${variant.id}`}
-                          step="0.01"
-                          name="variant_exchange_rate"
-                          value={variant.exchangeRate}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            const eur = Number(variant.costEur) || 0;
-                            const ship = Number(variant.shippingEur) || 0;
-                            const rate = Number(val) || 0;
-                            const totalBs = (eur + ship) * rate;
-                            updateVariant(variant.id, {
-                              exchangeRate: val,
-                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                            });
-                          }}
-                          placeholder="7.50"
-                          className="block w-full rounded-lg border border-card-border/60 bg-card py-2 px-3 text-xs text-foreground focus:ring-1 focus:ring-foreground transition-all"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor={`total-bs-${variant.id}`}
-                          className="block text-[9px] font-bold uppercase text-amber-700 dark:text-amber-500 mb-1.5 ml-1"
-                        >
-                          Costo Total (Bs)
-                        </label>
-                        <input
-                          type="number"
-                          id={`total-bs-${variant.id}`}
-                          name="variant_cost_price_bs"
-                          value={variant.costPriceBs}
-                          readOnly
-                          className="block w-full rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/30 dark:bg-amber-950/10 py-2 px-3 text-xs font-black text-foreground cursor-not-allowed"
-                        />
-                      </div>
+                      <Input
+                        label="Costo en proveedor(€)"
+                        type="number"
+                        id={`cost-eur-${variant.id}`}
+                        step="0.01"
+                        name="variant_cost_eur"
+                        value={variant.costEur}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const eur = Number(val) || 0;
+                          const ship = Number(variant.shippingEur) || 0;
+                          const rate = Number(variant.exchangeRate) || 0;
+                          const totalBs = (eur + ship) * rate;
+                          updateVariant(variant.id, {
+                            costEur: val,
+                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                          });
+                        }}
+                        placeholder="0.00"
+                        className="text-xs"
+                        labelClassName="text-[9px] text-muted/80 mb-1.5"
+                      />
+                      <Input
+                        label="Envío (€)"
+                        type="number"
+                        id={`ship-eur-${variant.id}`}
+                        step="0.01"
+                        name="variant_shipping_eur"
+                        value={variant.shippingEur}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const eur = Number(variant.costEur) || 0;
+                          const ship = Number(val) || 0;
+                          const rate = Number(variant.exchangeRate) || 0;
+                          const totalBs = (eur + ship) * rate;
+                          updateVariant(variant.id, {
+                            shippingEur: val,
+                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                          });
+                        }}
+                        placeholder="0.00"
+                        className="text-xs"
+                        labelClassName="text-[9px] text-muted/80 mb-1.5"
+                      />
+                      <Input
+                        label="Cambio (Bs/€)"
+                        type="number"
+                        id={`rate-eur-${variant.id}`}
+                        step="0.01"
+                        name="variant_exchange_rate"
+                        value={variant.exchangeRate}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const eur = Number(variant.costEur) || 0;
+                          const ship = Number(variant.shippingEur) || 0;
+                          const rate = Number(val) || 0;
+                          const totalBs = (eur + ship) * rate;
+                          updateVariant(variant.id, {
+                            exchangeRate: val,
+                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                          });
+                        }}
+                        placeholder="7.50"
+                        className="text-xs"
+                        labelClassName="text-[9px] text-muted/80 mb-1.5"
+                      />
+                      <Input
+                        label="Costo Total (Bs)"
+                        type="number"
+                        id={`total-bs-${variant.id}`}
+                        name="variant_cost_price_bs"
+                        value={variant.costPriceBs}
+                        readOnly
+                        className="font-black text-xs cursor-not-allowed"
+                        labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1.5"
+                      />
                     </div>
                   </div>
                 </div>

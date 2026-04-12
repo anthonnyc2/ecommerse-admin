@@ -5,6 +5,39 @@ import { DbCustomer, DbPayment, DbSaleWithRelations } from "./types";
 import { PaymentMethod } from "@/lib/sales-constants";
 import { MESSAGES } from "@/lib/messages";
 
+interface DbSalesMetricRow {
+  quantity: number;
+  price: number;
+  cost_price: number;
+  sales: {
+    status: string;
+    created_at: string;
+  };
+  product_variants:
+    | {
+        products:
+          | {
+              category: string | null;
+              categories: { name: string } | null;
+            }
+          | {
+              category: string | null;
+              categories: { name: string } | null;
+            }[];
+      }
+    | {
+        products:
+          | {
+              category: string | null;
+              categories: { name: string } | null;
+            }
+          | {
+              category: string | null;
+              categories: { name: string } | null;
+            }[];
+      }[];
+}
+
 export class SupabaseSaleRepository implements ISaleRepository {
   constructor(private supabase: SupabaseClient) {}
 
@@ -20,13 +53,11 @@ export class SupabaseSaleRepository implements ISaleRepository {
       `);
 
     if (filters?.startDate) {
-      // Si solo viene la fecha YYYY-MM-DD, aseguramos que empiece al inicio del día
       const start =
         filters.startDate.length === 10 ? `${filters.startDate}T00:00:00` : filters.startDate;
       query = query.gte("created_at", start);
     }
     if (filters?.endDate) {
-      // Si solo viene la fecha YYYY-MM-DD, aseguramos que incluya el día completo hasta el final
       const end =
         filters.endDate.length === 10 ? `${filters.endDate}T23:59:59.999` : filters.endDate;
       query = query.lte("created_at", end);
@@ -205,7 +236,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
   ): Promise<SaleWithDetails> {
     const supabase = this.supabase;
 
-    // 1. Create the Sale
     const { data: sale, error: saleError } = await supabase
       .from("sales")
       .insert({
@@ -225,7 +255,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (saleError) throw new Error(saleError.message);
 
-    // 2. Fetch current cost prices for variants
     const variantIds = items.map((i) => i.variantId);
     const { data: variantCosts, error: costError } = await supabase
       .from("product_variants")
@@ -236,7 +265,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     const costMap = new Map(variantCosts?.map((v) => [v.id, Number(v.cost_price_bs || 0)]) || []);
 
-    // 3. Create the Sale Items with historical cost
     const saleItemsToInsert = items.map((item) => ({
       sale_id: sale.id,
       variant_id: item.variantId,
@@ -253,7 +281,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
       throw new Error("Failed to insert sale items: " + itemsError.message);
     }
 
-    // 4. Create Initial Payments if provided
     if (initialPayments && initialPayments.length > 0) {
       const paymentsToInsert = initialPayments.map((p) => ({
         sale_id: sale.id,
@@ -266,14 +293,12 @@ export class SupabaseSaleRepository implements ISaleRepository {
       const { error: paymentsError } = await supabase.from("payments").insert(paymentsToInsert);
 
       if (paymentsError) {
-        // Technically we should rollback items too, but keep it simple as per current pattern
         throw new Error(
           "Sale created but failed to register initial payments: " + paymentsError.message,
         );
       }
     }
 
-    // Retorna la venta recién creada con sus items y cliente
     const result = await this.getSaleById(sale.id);
     if (!result) throw new Error("Sale created but cannot be retrieved right now");
 
@@ -358,7 +383,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
     note?: string | null;
   }) {
     const supabase = this.supabase;
-    // 1. Inserción del pago
     const { error: paymentError } = await supabase.from("payments").insert({
       sale_id: payment.saleId,
       amount: payment.amount,
@@ -368,8 +392,6 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (paymentError) throw new Error(paymentError.message);
 
-    // 2. Actualización de la venta (recalcular amount_paid desde la tabla payments)
-    // Usamos SUM en vez de acumular para evitar desincronización si algún paso falla parcialmente
     const { data: sale, error: saleError } = await supabase
       .from("sales")
       .select("total")
@@ -494,5 +516,73 @@ export class SupabaseSaleRepository implements ISaleRepository {
       const debt = Number(sale.total) - Number(sale.amount_paid || 0);
       return sum + (debt > 0 ? debt : 0);
     }, 0);
+  }
+
+  async getSalesMetricsByCategory(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<{ category: string; quantity: number; revenue: number; profit: number }[]> {
+    const supabase = this.supabase;
+
+    const { data, error } = await supabase
+      .from("sale_items")
+      .select(
+        `
+        quantity,
+        price,
+        cost_price,
+        sales!inner (
+          status,
+          created_at
+        ),
+        product_variants (
+          products (
+            category,
+            categories (
+              name
+            )
+          )
+        )
+      `,
+      )
+      .eq("sales.status", "COMPLETED")
+      .gte("sales.created_at", startDate.toISOString())
+      .lte("sales.created_at", endDate.toISOString());
+
+    if (error) {
+      throw new Error(`Failed to fetch sales metrics: ${error.message}`);
+    }
+
+    const metricsMap = new Map<string, { quantity: number; revenue: number; profit: number }>();
+
+    for (const row of data as unknown as DbSalesMetricRow[]) {
+      const pv = row.product_variants;
+      const productObj = Array.isArray(pv) ? pv[0]?.products : pv?.products;
+      const firstProduct = Array.isArray(productObj) ? productObj[0] : productObj;
+
+      const categoryName =
+        firstProduct?.categories?.name || firstProduct?.category || "Sin Categoría";
+
+      const quantity = Number(row.quantity);
+      const revenue = quantity * Number(row.price);
+      const cost = quantity * Number(row.cost_price || 0);
+      const profit = revenue - cost;
+
+      const existing = metricsMap.get(categoryName) || { quantity: 0, revenue: 0, profit: 0 };
+      existing.quantity += quantity;
+      existing.revenue += revenue;
+      existing.profit += profit;
+
+      metricsMap.set(categoryName, existing);
+    }
+
+    return Array.from(metricsMap.entries())
+      .map(([category, stats]) => ({
+        category,
+        quantity: stats.quantity,
+        revenue: stats.revenue,
+        profit: stats.profit,
+      }))
+      .sort((a, b) => b.revenue - a.revenue);
   }
 }

@@ -6,6 +6,8 @@ import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/re
 import { Fragment } from "react";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
+import { TextArea } from "./ui/TextArea";
 
 interface Customer {
   id: string;
@@ -35,9 +37,6 @@ export default function CreateCustomerModal({
       onClose();
     }
   }, [state, onSuccess, onClose]);
-
-  const inputClass =
-    "block w-full rounded-xl border border-card-border bg-card py-2.5 px-3 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-medium transition-all shadow-sm";
 
   return (
     <Transition show={isOpen} as={Fragment}>
@@ -94,55 +93,35 @@ export default function CreateCustomerModal({
                   )}
 
                   <div className="grid grid-cols-1 gap-5">
-                    <div>
-                      <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-                        Nombre Completo *
-                      </label>
-                      <input
-                        type="text"
-                        name="name"
-                        required
-                        placeholder="Ej. Maria Garcia"
-                        className={inputClass}
-                      />
-                    </div>
+                    <Input
+                      label="Nombre Completo *"
+                      type="text"
+                      name="name"
+                      required
+                      placeholder="Ej. Maria Garcia"
+                    />
 
-                    <div>
-                      <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-                        Teléfono / WhatsApp *
-                      </label>
-                      <input
-                        type="text"
-                        name="phone"
-                        required
-                        placeholder="78901234"
-                        className={inputClass}
-                      />
-                    </div>
+                    <Input
+                      label="Teléfono / WhatsApp *"
+                      type="text"
+                      name="phone"
+                      required
+                      placeholder="78901234"
+                    />
 
-                    <div>
-                      <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-                        Email (Opcional)
-                      </label>
-                      <input
-                        type="email"
-                        name="email"
-                        placeholder="maria@ejemplo.com"
-                        className={inputClass}
-                      />
-                    </div>
+                    <Input
+                      label="Email (Opcional)"
+                      type="email"
+                      name="email"
+                      placeholder="maria@ejemplo.com"
+                    />
 
-                    <div>
-                      <label className="block text-[10px] font-black uppercase text-muted mb-2 tracking-widest ml-1">
-                        Notas Internas
-                      </label>
-                      <textarea
-                        name="note"
-                        rows={2}
-                        placeholder="Cliente de zona norte, prefiere talle M..."
-                        className={inputClass}
-                      />
-                    </div>
+                    <TextArea
+                      label="Notas Internas"
+                      name="note"
+                      rows={2}
+                      placeholder="Cliente de zona norte, prefiere talle M..."
+                    />
                   </div>
 
                   <div className="flex justify-end gap-3 pt-4 border-t border-card-border/50">

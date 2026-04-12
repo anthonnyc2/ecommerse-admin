@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import { inventoryAdjustmentAction } from "../actions";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface Props {
   variantId: string;
@@ -64,23 +65,16 @@ export default function InventoryActionModal({ variantId, sku, mode, onClose }: 
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="quantity"
-              className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-2 ml-1"
-            >
-              Cantidad a {mode === "RESTOCK" ? "Añadir" : "Ajustar"}
-            </label>
-            <input
-              autoFocus
-              type="number"
-              id="quantity"
-              name="quantity"
-              required
-              className="block w-full rounded-xl border border-card-border bg-card py-3 px-4 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm font-black transition-all"
-              placeholder={mode === "RESTOCK" ? "Ej: 10" : "Ej: -2 para una reducción en stock"}
-            />
-          </div>
+          <Input
+            autoFocus
+            type="number"
+            id="quantity"
+            name="quantity"
+            required
+            label={`Cantidad a ${mode === "RESTOCK" ? "Añadir" : "Ajustar"}`}
+            placeholder={mode === "RESTOCK" ? "Ej: 10" : "Ej: -2 para una reducción en stock"}
+            className="font-black"
+          />
 
           <div className="pt-4 flex gap-3">
             <Button type="button" onClick={onClose} variant="secondary" className="flex-1">

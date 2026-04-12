@@ -26,13 +26,18 @@ export default async function ExpensesPage({
   let totalAmount = 0;
 
   try {
+    const now = new Date();
+    // Start and end of current month
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+
     const results = await Promise.all([
       getAccountsWithBalancesAction(),
       repository.getPaginatedExpenses({
         page: currentPage,
         limit: ITEMS_PER_PAGE,
       }),
-      repository.getTotalAmount(),
+      repository.getTotalAmount(startOfMonth, endOfMonth),
     ]);
 
     accounts = results[0];

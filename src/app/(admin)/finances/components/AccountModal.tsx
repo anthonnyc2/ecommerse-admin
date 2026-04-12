@@ -9,6 +9,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { createAccountAction } from "../actions";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 type AccountModalProps = {
   isOpen: boolean;
@@ -84,22 +85,15 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
 
         <form onSubmit={handleCreate} className="p-6 space-y-5">
           {/* Nombre */}
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-            >
-              Nombre de la Cuenta *
-            </label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              required
-              className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-semibold focus:ring-2 focus:ring-foreground transition-all"
-              placeholder="Ej: Banco Mercantil, Caja Fuerte, Meru..."
-            />
-          </div>
+          <Input
+            label="Nombre de la Cuenta"
+            type="text"
+            id="name"
+            name="name"
+            required
+            placeholder="Ej: Banco Mercantil, Caja Fuerte, Meru..."
+            className="font-semibold"
+          />
 
           {/* Tipo e Icono Preview */}
           <div className="grid grid-cols-1 gap-4">
@@ -164,24 +158,16 @@ export default function AccountModal({ isOpen, onClose, onSuccess }: AccountModa
               </select>
             </div>
             {/* Saldo Inicial */}
-            <div>
-              <label
-                htmlFor="initialBalance"
-                className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1"
-              >
-                Saldo Inicial
-              </label>
-              <input
-                type="number"
-                id="initialBalance"
-                step="0.01"
-                name="initialBalance"
-                min="0"
-                defaultValue="0"
-                className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground font-bold focus:ring-2 focus:ring-foreground transition-all"
-                placeholder="0.00"
-              />
-            </div>
+            <Input
+              label="Saldo Inicial"
+              type="number"
+              id="initialBalance"
+              step="0.01"
+              name="initialBalance"
+              min="0"
+              defaultValue="0"
+              placeholder="0.00"
+            />
           </div>
 
           {/* Color Picker */}

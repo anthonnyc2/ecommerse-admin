@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useActionState, useCallback } from "react";
+import { cn } from "@/lib/utils/cn";
 import { processSaleAction } from "./actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -12,6 +13,8 @@ import CustomerSearch from "@/components/CustomerSearch";
 import CreateCustomerModal from "@/components/CreateCustomerModal";
 import { PlusIcon } from "@heroicons/react/20/solid";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 
 interface PosClientProps {
   customers: { id: string; name: string; phone: string | null }[];
@@ -410,49 +413,28 @@ export default function PosClient({
               </div>
 
               {/* Date Selector */}
-              <div>
-                <label
-                  htmlFor="createdAt"
-                  className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1.5 ml-1"
-                >
-                  Fecha de la Venta (Opcional)
-                </label>
-                <div className="mt-1">
-                  <input
-                    type="date"
-                    id="createdAt"
-                    value={createdAt}
-                    onChange={(e) => setCreatedAt(e.target.value)}
-                    max={localISODate}
-                    className="block w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-3 text-foreground focus:ring-2 focus:ring-foreground sm:text-sm transition-all font-bold"
-                  />
-                  {createdAt !== localISODate && (
-                    <input type="hidden" name="createdAt" value={createdAt} />
-                  )}
-                  <p className="mt-1 text-[9px] text-muted italic ml-1">
-                    Cambiar solo si estás registrando una venta de un día anterior.
-                  </p>
-                </div>
-              </div>
+              <Input
+                label="Fecha de la Venta (Opcional)"
+                type="date"
+                id="createdAt"
+                value={createdAt}
+                onChange={(e) => setCreatedAt(e.target.value)}
+                max={localISODate}
+                className="font-bold"
+                description="Cambiar solo si estás registrando una venta de un día anterior."
+              />
+              {createdAt !== localISODate && (
+                <input type="hidden" name="createdAt" value={createdAt} />
+              )}
 
               {/* Internal Notes */}
-              <div>
-                <label
-                  htmlFor="note"
-                  className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-1.5 ml-1"
-                >
-                  Notas de la Venta (Opcional)
-                </label>
-                <div className="mt-1">
-                  <textarea
-                    id="note"
-                    name="note"
-                    rows={2}
-                    className="block w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-2 px-3 text-foreground placeholder:text-muted/40 focus:ring-2 focus:ring-foreground sm:text-sm transition-all"
-                    placeholder="Ej. Entregar en portería, cliente habitual..."
-                  />
-                </div>
-              </div>
+              <TextArea
+                label="Notas de la Venta (Opcional)"
+                id="note"
+                name="note"
+                rows={2}
+                placeholder="Ej. Entregar en portería, cliente habitual..."
+              />
 
               <div className="border-t border-card-border/50 pt-4 space-y-4">
                 <div className="flex items-center justify-between text-sm">
@@ -463,11 +445,9 @@ export default function PosClient({
                 </div>
 
                 <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="discount" className="text-muted font-medium">
-                    Descuento (Bs.)
-                  </label>
-                  <div className="flex flex-col items-end gap-1">
-                    <input
+                  <div className="flex flex-col items-end gap-1 w-full">
+                    <Input
+                      label="Descuento (Bs.)"
                       type="number"
                       id="discount"
                       name="discount"
@@ -476,37 +456,35 @@ export default function PosClient({
                       onChange={(e) =>
                         setDiscount(e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
                       }
-                      className={`w-28 rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-3 text-right shadow-sm focus:ring-2 sm:text-sm font-bold transition-all ${
-                        discount > subtotal
-                          ? "text-red-900 dark:text-red-400 ring-2 ring-red-500"
-                          : "text-foreground focus:ring-foreground"
-                      }`}
-                      placeholder="0.00"
+                      className={cn(
+                        "text-right font-bold w-28",
+                        discount > subtotal && "text-red-900 dark:text-red-400",
+                      )}
+                      py="py-1"
+                      error={discount > subtotal ? "Excede el subtotal" : undefined}
+                      containerClassName="flex-row items-center justify-between gap-4 w-full"
+                      labelClassName="text-sm font-medium text-muted normal-case tracking-normal mb-0"
                       aria-label="discount-input"
                     />
-                    {discount > subtotal && (
-                      <span className="text-xs text-red-500">Excede el subtotal</span>
-                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-sm">
-                  <label htmlFor="shipping" className="text-muted font-medium">
-                    Costo de Envío (Bs.)
-                  </label>
-                  <input
-                    type="number"
-                    id="shipping"
-                    name="shipping"
-                    min="0"
-                    value={shipping === 0 ? "" : shipping}
-                    onChange={(e) =>
-                      setShipping(e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
-                    }
-                    className="w-28 rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-1 px-3 text-right text-foreground focus:ring-2 focus:ring-foreground sm:text-sm font-bold transition-all"
-                    placeholder="0.00"
-                  />
-                </div>
+                <Input
+                  label="Costo de Envío (Bs.)"
+                  type="number"
+                  id="shipping"
+                  name="shipping"
+                  min="0"
+                  value={shipping === 0 ? "" : shipping}
+                  onChange={(e) =>
+                    setShipping(e.target.value === "" ? 0 : parseFloat(e.target.value) || 0)
+                  }
+                  className="text-right font-bold w-28"
+                  py="py-1"
+                  placeholder="0.00"
+                  containerClassName="flex-row items-center justify-between gap-4 w-full"
+                  labelClassName="text-sm font-medium text-muted normal-case tracking-normal mb-0"
+                />
 
                 <div className="flex items-center justify-between border-t border-card-border pt-4">
                   <span className="text-base font-black text-foreground uppercase tracking-tight">
@@ -550,27 +528,26 @@ export default function PosClient({
                     </p>
                     {payments.map((p, index) => (
                       <div key={index} className="flex items-center gap-3">
-                        <span className="flex-1 text-sm font-bold text-foreground">{p.method}</span>
-                        <div className="relative w-32">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-[10px]">
-                            Bs.
-                          </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={p.amount === 0 ? "" : p.amount}
-                            onChange={(e) =>
-                              updatePaymentAmount(
-                                index,
-                                e.target.value === "" ? 0 : parseFloat(e.target.value) || 0,
-                              )
-                            }
-                            className="w-full rounded-lg border-card-border bg-card py-1.5 pl-8 pr-3 text-right text-sm font-black text-foreground focus:ring-2 focus:ring-foreground"
-                            placeholder="0.00"
-                            aria-label={`amount-${p.method}`}
-                          />
-                        </div>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          label={p.method}
+                          value={p.amount === 0 ? "" : p.amount}
+                          onChange={(e) =>
+                            updatePaymentAmount(
+                              index,
+                              e.target.value === "" ? 0 : parseFloat(e.target.value) || 0,
+                            )
+                          }
+                          className="text-right text-sm font-black"
+                          py="py-1.5"
+                          placeholder="0.00"
+                          leftIcon={<span className="text-muted text-[10px]">Bs.</span>}
+                          containerClassName="flex-row items-center justify-between gap-3 w-full"
+                          labelClassName="flex-1 text-sm font-bold text-foreground normal-case tracking-normal mb-0"
+                          aria-label={`amount-${p.method}`}
+                        />
                         <Button
                           type="button"
                           variant="ghost"
@@ -637,13 +614,8 @@ export default function PosClient({
 
                 {isCredit && (
                   <div className="mt-4 p-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl border border-card-border animate-in fade-in slide-in-from-top-1">
-                    <label
-                      htmlFor="amountPaid"
-                      className="block text-[10px] font-bold uppercase tracking-wider text-muted mb-2.5"
-                    >
-                      Abono Inicial (Bs.)
-                    </label>
-                    <input
+                    <Input
+                      label="Abono Inicial (Bs.)"
                       type="number"
                       id="amountPaid"
                       min="0"
@@ -651,14 +623,9 @@ export default function PosClient({
                       step="0.01"
                       value={totalPaid.toFixed(2)}
                       disabled
-                      className="block w-full rounded-xl border-card-border bg-neutral-100 dark:bg-neutral-800 py-2.5 text-muted shadow-sm sm:text-sm text-center font-black"
+                      className="text-center font-black"
+                      description={`Saldo restante: ${formatCurrency(total - totalPaid)}`}
                     />
-                    <p className="mt-2 text-[10px] text-muted text-center tracking-tight">
-                      Saldo restante:{" "}
-                      <span className="font-bold text-red-600 dark:text-red-400">
-                        {formatCurrency(total - totalPaid)}
-                      </span>
-                    </p>
                     <p className="mt-1 text-[9px] text-center text-muted italic">
                       Modifica los montos en el desglose superior.
                     </p>

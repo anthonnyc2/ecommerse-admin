@@ -2,6 +2,7 @@
 
 import { MagnifyingGlassIcon, FunnelIcon, ArrowsUpDownIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 export interface FilterState {
   search: string;
@@ -33,18 +34,14 @@ export default function ProductFilters({
     <div className="bg-card p-6 rounded-2xl border border-card-border shadow-sm space-y-6 mb-8 mt-2 animate-in fade-in slide-in-from-top-4 duration-500">
       <div className="flex flex-col lg:flex-row gap-4">
         {/* Search Bar */}
-        <div className="relative flex-1 group">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-            <MagnifyingGlassIcon className="h-5 w-5 text-muted group-focus-within:text-foreground transition-colors" />
-          </div>
-          <input
-            type="text"
-            placeholder="Buscar por nombre o descripción..."
-            value={filters.search}
-            onChange={(e) => updateFilter("search", e.target.value)}
-            className="block w-full pl-11 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground placeholder:text-muted/60 focus:ring-2 focus:ring-foreground focus:bg-card focus:border-card-border transition-all"
-          />
-        </div>
+        <Input
+          type="text"
+          placeholder="Buscar por nombre o descripción..."
+          value={filters.search}
+          onChange={(e) => updateFilter("search", e.target.value)}
+          leftIcon={<MagnifyingGlassIcon className="h-5 w-5" />}
+          containerClassName="flex-1"
+        />
 
         {/* Sort By */}
         <div className="relative lg:w-48 group">

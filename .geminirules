@@ -30,6 +30,7 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
 - **Meaningful Comments**: Always include block comments for complex functions, especially heavy logic in Use Cases or data mappings in Repositories. Explain the "why" and not just the "what".
 - **Error Handling**: Any external or DB flow must be wrapped in try/catch. Handle errors explicitly so that the web client receives a clear, understandable response (e.g., HTTP 500 with a useful message, or proper server-side logging).
 - **Context & Documentation Maintenance**: Every time a significant change, new module, or architectural shift occurs, the `docs/CONTEXT.md` file **MUST** be updated immediately. This document is the primary source of truth for the project's state, and keeping it current is a high-priority task.
+- **API Documentation**: Any change to existing API routes or the creation of new resources MUST be reflected in the OpenAPI specification at `docs/openapi.yaml` and the `docs/api_reference.md` documentation.
 - **Roadmap Alignment**: Ensure that completed tasks are marked in `ROADMAP.md` as they are finalized.
 
 ## 6. General Agentic Rules

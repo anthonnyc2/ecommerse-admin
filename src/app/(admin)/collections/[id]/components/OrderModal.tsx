@@ -12,6 +12,8 @@ import { createPurchaseOrderAction, updatePurchaseOrderAction } from "../actions
 import { STYLES, formatVariantLabel, OrderLine } from "../utils";
 import { MESSAGES } from "@/lib/messages";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -202,53 +204,41 @@ export default function OrderModal({
         </div>
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={STYLES.LABEL_CAPS}>Proveedor</label>
-              <input
-                type="text"
-                value={orderForm.supplier}
-                onChange={(e) => setOrderForm((f) => ({ ...f, supplier: e.target.value }))}
-                placeholder="Ej: AliExpress..."
-                className={STYLES.INPUT_FIELD}
-              />
-            </div>
-            <div>
-              <label className={STYLES.LABEL_CAPS}>Fecha *</label>
-              <input
-                type="date"
-                required
-                value={orderForm.orderDate}
-                onChange={(e) => setOrderForm((f) => ({ ...f, orderDate: e.target.value }))}
-                className={STYLES.INPUT_FIELD}
-              />
-            </div>
+            <Input
+              label="Proveedor"
+              type="text"
+              value={orderForm.supplier}
+              onChange={(e) => setOrderForm((f) => ({ ...f, supplier: e.target.value }))}
+              placeholder="Ej: AliExpress..."
+            />
+            <Input
+              label="Fecha *"
+              type="date"
+              required
+              value={orderForm.orderDate}
+              onChange={(e) => setOrderForm((f) => ({ ...f, orderDate: e.target.value }))}
+            />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={STYLES.LABEL_CAPS}>Tasa EUR→Bs. *</label>
-              <input
-                type="number"
-                required
-                step="0.01"
-                min="0"
-                value={orderForm.exchangeRate}
-                onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))}
-                placeholder="42.50"
-                className={STYLES.INPUT_FIELD}
-              />
-            </div>
-            <div>
-              <label className={STYLES.LABEL_CAPS}>Envío estimado (EUR)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={orderForm.shippingEur}
-                onChange={(e) => setOrderForm((f) => ({ ...f, shippingEur: e.target.value }))}
-                placeholder="0.00"
-                className={STYLES.INPUT_FIELD}
-              />
-            </div>
+            <Input
+              label="Tasa EUR→Bs. *"
+              type="number"
+              required
+              step="0.01"
+              min="0"
+              value={orderForm.exchangeRate}
+              onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))}
+              placeholder="42.50"
+            />
+            <Input
+              label="Envío estimado (EUR)"
+              type="number"
+              step="0.01"
+              min="0"
+              value={orderForm.shippingEur}
+              onChange={(e) => setOrderForm((f) => ({ ...f, shippingEur: e.target.value }))}
+              placeholder="0.00"
+            />
           </div>
           <div>
             <label className={STYLES.LABEL_CAPS}>Buscar y Agregar Productos</label>
@@ -278,7 +268,7 @@ export default function OrderModal({
                         </div>
                       </td>
                       <td className="py-2.5 px-4">
-                        <input
+                        <Input
                           type="number"
                           min="1"
                           value={line.quantityOrdered}
@@ -289,11 +279,11 @@ export default function OrderModal({
                               parseInt(e.target.value) || 1,
                             )
                           }
-                          className={STYLES.INPUT_FIELD_SMALL}
+                          className="py-1 px-2 text-center font-bold"
                         />
                       </td>
                       <td className="py-2.5 px-4">
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           step="0.01"
@@ -302,7 +292,7 @@ export default function OrderModal({
                             updateLine(line.variantId, "costEur", parseFloat(e.target.value) || 0)
                           }
                           placeholder="0.00"
-                          className={STYLES.INPUT_FIELD_SMALL}
+                          className="py-1 px-2 text-center font-bold"
                         />
                       </td>
                       <td className="py-2.5 px-4">
@@ -321,16 +311,13 @@ export default function OrderModal({
               </table>
             </div>
           )}
-          <div>
-            <label className={STYLES.LABEL_CAPS}>Notas (Opcional)</label>
-            <textarea
-              rows={2}
-              value={orderForm.notes}
-              onChange={(e) => setOrderForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Comentarios..."
-              className={STYLES.INPUT_FIELD}
-            />
-          </div>
+          <TextArea
+            label="Notas (Opcional)"
+            rows={2}
+            value={orderForm.notes}
+            onChange={(e) => setOrderForm((f) => ({ ...f, notes: e.target.value }))}
+            placeholder="Comentarios..."
+          />
 
           <div className="pt-4 border-t border-card-border flex justify-between items-center">
             <span className="text-[11px] font-black uppercase tracking-widest">
@@ -363,13 +350,13 @@ export default function OrderModal({
 
               {orderAccountId !== "none" &&
                 allAccounts.find((a) => a.id === orderAccountId)?.currency !== "EUR" && (
-                  <input
+                  <Input
                     type="number"
                     step="0.01"
                     value={orderCustomRate}
                     onChange={(e) => setOrderCustomRate(e.target.value)}
                     placeholder={`Tasa EUR a ${allAccounts.find((a) => a.id === orderAccountId)?.currency} (Opcional)`}
-                    className={STYLES.INPUT_FIELD + " font-bold"}
+                    className="font-bold"
                   />
                 )}
 

@@ -11,6 +11,7 @@ import {
 import { importCustomersCsvAction, ParsedCustomer } from "./actions";
 import { processGoogleContactsCsv } from "@/lib/utils/csv";
 import { Button } from "@/components/ui/Button";
+import { TextArea } from "@/components/ui/TextArea";
 
 /** Step 1: File upload and manual text area */
 function UploadStep({
@@ -56,11 +57,11 @@ function UploadStep({
         </span>
       </div>
 
-      <textarea
+      <TextArea
         value={csvText}
         onChange={(e) => onCsvChange(e.target.value)}
         placeholder="First Name,Last Name,Phone 1 - Value..."
-        className="w-full h-32 bg-card border border-card-border rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-foreground transition-all font-mono whitespace-pre"
+        className="h-32 font-mono whitespace-pre"
       />
     </div>
   );

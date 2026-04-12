@@ -7,6 +7,8 @@ import { PlusIcon, ArchiveBoxIcon } from "@heroicons/react/20/solid";
 import { LockClosedIcon, LockOpenIcon, TrashIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 import { CollectionWithStats } from "@/core/domain/entities/Collection";
 import {
   createCollectionAction,
@@ -212,42 +214,16 @@ export default function CollectionsClient({
               }}
               className="space-y-5"
             >
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                  Nombre *
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  required
-                  placeholder="Ej: Colección Verano 2026"
-                  className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
-              </div>
+              <Input label="Nombre" name="name" required placeholder="Ej: Colección Verano 2026" />
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                  Temporada (Opcional)
-                </label>
-                <input
-                  type="text"
-                  name="season"
-                  placeholder="Ej: 2026-VERANO"
-                  className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
-              </div>
+              <Input label="Temporada (Opcional)" name="season" placeholder="Ej: 2026-VERANO" />
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                  Notas (Opcional)
-                </label>
-                <textarea
-                  name="notes"
-                  rows={2}
-                  placeholder="Descripción o comentarios de la colección..."
-                  className="w-full rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                />
-              </div>
+              <TextArea
+                label="Notas (Opcional)"
+                name="notes"
+                rows={2}
+                placeholder="Descripción o comentarios de la colección..."
+              />
 
               <div className="flex gap-3 pt-2">
                 <Button
