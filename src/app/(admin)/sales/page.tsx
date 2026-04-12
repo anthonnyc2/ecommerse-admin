@@ -60,6 +60,12 @@ export default async function SalesPage({
         </div>
         <div className="mt-6 sm:mt-0 flex items-center gap-4">
           <Link
+            href="/sales/stats"
+            className="inline-flex items-center justify-center rounded-2xl bg-neutral-100 dark:bg-neutral-800 px-6 py-3 text-sm font-bold text-foreground shadow-sm hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-all active:scale-[0.98]"
+          >
+            Estadísticas
+          </Link>
+          <Link
             href="/sales/new"
             className="inline-flex items-center justify-center rounded-2xl bg-black dark:bg-neutral-800 px-6 py-3 text-sm font-bold text-white shadow-xl hover:bg-neutral-800 transition-all hover:scale-[1.02] active:scale-[0.98]"
           >

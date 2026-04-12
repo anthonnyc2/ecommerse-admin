@@ -38,4 +38,10 @@ export interface ISaleRepository {
     id: string,
     customer: Partial<Omit<Customer, "id" | "createdAt">>,
   ): Promise<Customer>;
+
+  // Analytics
+  getSalesMetricsByCategory(
+    startDate: Date,
+    endDate: Date,
+  ): Promise<{ category: string; quantity: number; revenue: number; profit: number }[]>;
 }
