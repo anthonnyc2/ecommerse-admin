@@ -105,7 +105,7 @@ export default function ExpensesClient({
         <div className="mt-4 sm:ml-16 sm:mt-0 flex gap-3">
           <div className="flex flex-col items-end mr-6 pr-6 border-r border-card-border/50">
             <span className="text-[10px] font-black uppercase tracking-widest text-muted">
-              Total Gastos
+              Gastos Este Mes
             </span>
             <span className="text-xl font-black text-red-600 dark:text-red-400">
               {formatCurrency(totalAmount)}
