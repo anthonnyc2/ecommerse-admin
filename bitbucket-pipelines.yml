@@ -1,0 +1,20 @@
+# Bitbucket Pipelines configuration for Supabase Backup
+image: atlassian/default-image:latest
+
+pipelines:
+  custom: # Este bloque permite ejecutarlo manualmente o programarlo (Schedule)
+    scheduled-backup:
+      - step:
+          name: "Generar Backup de Supabase"
+          image: supabase/cli:latest
+          script:
+            - mkdir -p backups
+            # Generamos un nombre de archivo único con la fecha actual
+            - export BACKUP_NAME="backups/supabase_backup_$(date +'%Y%m%d_%H%M%S').sql"
+            - echo "Iniciando backup en $BACKUP_NAME..."
+            # Ejecutamos el dump. Importante: $SUPABASE_DB_URL debe estar configurada en Bitbucket
+            - supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_NAME"
+            - echo "Backup completado exitosamente."
+          artifacts:
+            # Esto guarda los archivos en Bitbucket por 14 días
+            - backups/**
