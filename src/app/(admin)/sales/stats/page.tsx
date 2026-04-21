@@ -3,6 +3,8 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import SalesStatsClient from "./SalesStatsClient";
 import { TIMEZONE } from "@/lib/utils/date";
+import { toZonedTime, fromZonedTime } from "date-fns-tz";
+import { startOfMonth, endOfMonth } from "date-fns";
 
 export const dynamic = "force-dynamic";
 
@@ -16,22 +18,20 @@ export default async function SalesStatsPage({
   searchParams: Promise<{ start?: string; end?: string }>;
 }) {
   const params = await searchParams;
-  const { fromZonedTime, toZonedTime } = await import("date-fns-tz");
+  const zonedNow = toZonedTime(new Date(), TIMEZONE);
 
-  const nowZoned = toZonedTime(new Date(), TIMEZONE);
-  const curY = nowZoned.getFullYear();
-  const curM = nowZoned.getMonth();
-  const lastDay = new Date(Date.UTC(curY, curM + 1, 0)).getUTCDate();
+  const defaultStart = startOfMonth(zonedNow);
+  const defaultEnd = endOfMonth(zonedNow);
 
-  const defaultStartStr = `${curY}-${String(curM + 1).padStart(2, "0")}-01T00:00:00`;
-  const defaultEndStr = `${curY}-${String(curM + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}T23:59:59.999`;
-
-  let startDate = fromZonedTime(defaultStartStr, TIMEZONE);
-  let endDate = fromZonedTime(defaultEndStr, TIMEZONE);
+  let startDate: Date;
+  let endDate: Date;
 
   if (params.start && params.end) {
     startDate = fromZonedTime(`${params.start}T00:00:00`, TIMEZONE);
     endDate = fromZonedTime(`${params.end}T23:59:59.999`, TIMEZONE);
+  } else {
+    startDate = defaultStart;
+    endDate = defaultEnd;
   }
 
   const supabase = await createClient();

@@ -14,6 +14,7 @@ import { MESSAGES } from "@/lib/messages";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
+import { getCurrentZonedDate } from "@/lib/utils/date";
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export default function OrderModal({
 
   const [orderForm, setOrderForm] = useState({
     supplier: editingOrder?.supplier ?? "",
-    orderDate: editingOrder?.orderDate ?? new Date().toISOString().split("T")[0],
+    orderDate: editingOrder?.orderDate ?? getCurrentZonedDate(),
     exchangeRate: editingOrder?.exchangeRate.toString() ?? "",
     shippingEur: editingOrder?.shippingEur?.toString() ?? "",
     notes: editingOrder?.notes ?? "",

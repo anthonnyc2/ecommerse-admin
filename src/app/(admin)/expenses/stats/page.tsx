@@ -2,8 +2,10 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import StatsClient from "./StatsClient";
-import { format } from "date-fns";
+import { format, startOfMonth, endOfMonth } from "date-fns";
 import { TIMEZONE } from "@/lib/utils/date";
+import { toZonedTime, fromZonedTime } from "date-fns-tz";
+// ... (rest of imports)
 
 export const dynamic = "force-dynamic";
 
@@ -22,27 +24,18 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const expensesRepo = new SupabaseExpenseRepository(supabase);
   const salesRepo = new SupabaseSaleRepository(supabase);
 
-  const { fromZonedTime, toZonedTime } = await import("date-fns-tz");
+  const zonedNow = toZonedTime(new Date(), TIMEZONE);
 
-  const nowZoned = toZonedTime(new Date(), TIMEZONE);
-  const curY = nowZoned.getFullYear();
-  const curM = nowZoned.getMonth();
-  const lastDay = new Date(Date.UTC(curY, curM + 1, 0)).getUTCDate();
-
-  const defaultStartStr = `${curY}-${String(curM + 1).padStart(2, "0")}-01T00:00:00`;
-  const defaultEndStr = `${curY}-${String(curM + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}T23:59:59.999`;
+  const defaultStart = startOfMonth(zonedNow);
+  const defaultEnd = endOfMonth(zonedNow);
 
   const startDate = params.start
     ? fromZonedTime(`${params.start}T00:00:00`, TIMEZONE)
-    : fromZonedTime(defaultStartStr, TIMEZONE);
-  const endDate = params.end
-    ? fromZonedTime(`${params.end}T23:59:59.999`, TIMEZONE)
-    : fromZonedTime(defaultEndStr, TIMEZONE);
+    : defaultStart;
+  const endDate = params.end ? fromZonedTime(`${params.end}T23:59:59.999`, TIMEZONE) : defaultEnd;
 
-  const validStart = isNaN(startDate.getTime())
-    ? fromZonedTime(defaultStartStr, TIMEZONE)
-    : startDate;
-  const validEnd = isNaN(endDate.getTime()) ? fromZonedTime(defaultEndStr, TIMEZONE) : endDate;
+  const validStart = isNaN(startDate.getTime()) ? defaultStart : startDate;
+  const validEnd = isNaN(endDate.getTime()) ? defaultEnd : endDate;
 
   // Pasamos fechas completas ISO para exactitud
   const [manualExpenses, sales] = await Promise.all([

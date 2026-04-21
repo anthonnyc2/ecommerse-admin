@@ -13,7 +13,7 @@ import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from ".
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { formatDate } from "@/lib/utils/date";
+import { formatDate, formatToZonedISODate, getCurrentZonedDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
 import { Expense } from "@/core/domain/entities/Expense";
@@ -311,8 +311,8 @@ export default function ExpensesClient({
                   required
                   defaultValue={
                     editingExpense?.date
-                      ? new Date(editingExpense.date).toISOString().split("T")[0]
-                      : new Date().toISOString().split("T")[0]
+                      ? formatToZonedISODate(new Date(editingExpense.date))
+                      : getCurrentZonedDate()
                   }
                 />
               </div>
