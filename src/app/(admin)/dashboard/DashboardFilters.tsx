@@ -4,7 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { TIMEZONE } from "@/lib/utils/date";
+import { formatToZonedISODate, TIMEZONE } from "@/lib/utils/date";
+import { toZonedTime } from "date-fns-tz";
+import { subDays, startOfMonth, endOfMonth, subMonths } from "date-fns";
 
 export default function DashboardFilters() {
   const router = useRouter();
@@ -56,61 +58,25 @@ export default function DashboardFilters() {
 
     setIsCustom(false);
 
-    // Requerimos importar dynamícamente o tener a toZonedTime configurado.
-    // Aunque para no romper la UI client-side, usaremos una aproximación pura con Intl o date-fns-tz.
-    // Usaremos Intl nativo si date-fns-tz pesa mucho en el cliente, pero es mejor estandarizar:
-    // Creamos una función que saca el año/mes/dia actual de Caracas
-    const getCaracasParts = (date: Date) => {
-      const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: TIMEZONE,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).formatToParts(date);
-
-      const year = parts.find((p) => p.type === "year")?.value;
-      const month = parts.find((p) => p.type === "month")?.value;
-      const day = parts.find((p) => p.type === "day")?.value;
-      return { year: Number(year), month: Number(month) - 1, day: Number(day) };
-    };
-
-    const formatDateStr = (y: number, m: number, d: number) => {
-      return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    };
+    // Usaremos date-fns y nuestras utilidades centralizadas
+    const zonedNow = toZonedTime(new Date(), TIMEZONE);
 
     let start = "";
     let end = "";
 
-    const now = new Date();
-    const { year: curY, month: curM, day: curD } = getCaracasParts(now);
-
-    const todayStr = formatDateStr(curY, curM, curD);
-
     if (preset === "today") {
-      start = todayStr;
-      end = todayStr;
+      start = formatToZonedISODate(zonedNow);
+      end = start;
     } else if (preset === "week") {
-      const weekAgo = new Date(Date.UTC(curY, curM, curD - 7));
-      start = formatDateStr(weekAgo.getUTCFullYear(), weekAgo.getUTCMonth(), weekAgo.getUTCDate());
-      end = todayStr;
+      start = formatToZonedISODate(subDays(zonedNow, 7));
+      end = formatToZonedISODate(zonedNow);
     } else if (preset === "month") {
-      start = formatDateStr(curY, curM, 1);
-      // get last day of the month
-      const lastDay = new Date(Date.UTC(curY, curM + 1, 0)).getUTCDate();
-      end = formatDateStr(curY, curM, lastDay);
+      start = formatToZonedISODate(startOfMonth(zonedNow));
+      end = formatToZonedISODate(endOfMonth(zonedNow));
     } else if (preset === "lastMonth") {
-      const firstDayLastMonth = new Date(Date.UTC(curY, curM - 1, 1));
-      const lastDayLastMonth = new Date(Date.UTC(curY, curM, 0));
-      start = formatDateStr(
-        firstDayLastMonth.getUTCFullYear(),
-        firstDayLastMonth.getUTCMonth(),
-        firstDayLastMonth.getUTCDate(),
-      );
-      end = formatDateStr(
-        lastDayLastMonth.getUTCFullYear(),
-        lastDayLastMonth.getUTCMonth(),
-        lastDayLastMonth.getUTCDate(),
-      );
+      const lastMonth = subMonths(zonedNow, 1);
+      start = formatToZonedISODate(startOfMonth(lastMonth));
+      end = formatToZonedISODate(endOfMonth(lastMonth));
     }
 
     setStartDate(start);

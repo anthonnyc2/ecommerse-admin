@@ -54,12 +54,12 @@ export class SupabaseSaleRepository implements ISaleRepository {
 
     if (filters?.startDate) {
       const start =
-        filters.startDate.length === 10 ? `${filters.startDate}T00:00:00` : filters.startDate;
+        filters.startDate.length === 10 ? `${filters.startDate}T00:00:00-04:00` : filters.startDate;
       query = query.gte("created_at", start);
     }
     if (filters?.endDate) {
       const end =
-        filters.endDate.length === 10 ? `${filters.endDate}T23:59:59.999` : filters.endDate;
+        filters.endDate.length === 10 ? `${filters.endDate}T23:59:59.999-04:00` : filters.endDate;
       query = query.lte("created_at", end);
     }
 

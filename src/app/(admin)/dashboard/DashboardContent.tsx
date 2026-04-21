@@ -4,8 +4,10 @@ import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExp
 import { GetProductCount } from "@/core/use-cases/GetProductCount";
 import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
 import { createClient } from "@/infrastructure/supabase/server";
-import { formatDate } from "@/lib/utils/date";
+import { formatDate, formatToZonedISODate, TIMEZONE } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
+import { toZonedTime } from "date-fns-tz";
+import { startOfMonth, endOfMonth } from "date-fns";
 import Link from "next/link";
 
 export default async function DashboardContent({
@@ -14,15 +16,10 @@ export default async function DashboardContent({
   searchParams: { start?: string; end?: string };
 }) {
   const now = new Date();
-  const formatToISO = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
+  const zonedNow = toZonedTime(now, TIMEZONE);
 
-  const defaultStart = formatToISO(new Date(now.getFullYear(), now.getMonth(), 1));
-  const defaultEnd = formatToISO(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  const defaultStart = formatToZonedISODate(startOfMonth(zonedNow));
+  const defaultEnd = formatToZonedISODate(endOfMonth(zonedNow));
 
   const start = searchParams.start || defaultStart;
   const end = searchParams.end || defaultEnd;

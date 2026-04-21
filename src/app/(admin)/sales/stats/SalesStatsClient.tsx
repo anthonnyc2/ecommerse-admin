@@ -64,14 +64,14 @@ const CHART_TOOLTIP_STYLE = {
   color: "var(--foreground)",
 };
 
+import { formatToZonedISODate } from "@/lib/utils/date";
+
 export default function SalesStatsClient({ initialMetrics, startDate, endDate }: Props) {
   const router = useRouter();
 
-  const toISODate = (d: Date) => d.toISOString().split("T")[0];
-
   const [dateRange, setDateRange] = useState({
-    start: toISODate(startDate),
-    end: toISODate(endDate),
+    start: formatToZonedISODate(startDate),
+    end: formatToZonedISODate(endDate),
   });
 
   const handleFilter = () => {

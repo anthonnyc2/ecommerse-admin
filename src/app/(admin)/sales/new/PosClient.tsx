@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { SALE_TAGS, PAYMENT_METHODS } from "@/lib/sales-constants";
 import { formatCurrency } from "@/lib/utils/currency";
+import { getCurrentZonedDate } from "@/lib/utils/date";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductSearch, { Variant as ProductVariantSearch } from "@/components/ProductSearch";
 import CustomerSearch from "@/components/CustomerSearch";
@@ -55,10 +56,7 @@ export default function PosClient({
   const [localCustomers, setLocalCustomers] = useState(customers);
 
   // Obtenemos la fecha local exacta (evita cambios de día por usar ISO UTC directamente)
-  const [localISODate] = useState(() => {
-    const tzOffset = new Date().getTimezoneOffset() * 60000;
-    return new Date(Date.now() - tzOffset).toISOString().split("T")[0];
-  });
+  const [localISODate] = useState(() => getCurrentZonedDate());
   const [createdAt, setCreatedAt] = useState(localISODate);
 
   const toggleTag = (tag: string) => {

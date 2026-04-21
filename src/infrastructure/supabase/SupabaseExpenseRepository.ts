@@ -1,6 +1,7 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { IExpenseRepository } from "@/core/domain/repositories/IExpenseRepository";
 import { Expense } from "@/core/domain/entities/Expense";
+import { formatToZonedISODate } from "@/lib/utils/date";
 
 export class SupabaseExpenseRepository implements IExpenseRepository {
   constructor(private supabase: SupabaseClient) {}
@@ -13,7 +14,7 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
         description: expense.description,
         amount: expense.amount,
         category: expense.category,
-        date: expense.date.toISOString().split("T")[0],
+        date: formatToZonedISODate(expense.date),
         note: expense.note,
       })
       .select()
@@ -79,8 +80,8 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     const { data, error } = await supabase
       .from("expenses")
       .select("*")
-      .gte("date", startDate.toISOString().split("T")[0])
-      .lte("date", endDate.toISOString().split("T")[0])
+      .gte("date", formatToZonedISODate(startDate))
+      .lte("date", formatToZonedISODate(endDate))
       .order("date", { ascending: false });
 
     if (error) throw new Error(error.message);
@@ -103,7 +104,7 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     if (expense.description) updateData.description = expense.description;
     if (expense.amount !== undefined) updateData.amount = expense.amount;
     if (expense.category) updateData.category = expense.category;
-    if (expense.date) updateData.date = expense.date.toISOString().split("T")[0];
+    if (expense.date) updateData.date = formatToZonedISODate(expense.date);
     if (expense.note !== undefined) updateData.note = expense.note;
 
     const { data, error } = await supabase
@@ -129,10 +130,10 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     let query = supabase.from("expenses").select("amount", { count: "exact" });
 
     if (startDate) {
-      query = query.gte("date", startDate.toISOString().split("T")[0]);
+      query = query.gte("date", formatToZonedISODate(startDate));
     }
     if (endDate) {
-      query = query.lte("date", endDate.toISOString().split("T")[0]);
+      query = query.lte("date", formatToZonedISODate(endDate));
     }
 
     const { data, error } = await query;

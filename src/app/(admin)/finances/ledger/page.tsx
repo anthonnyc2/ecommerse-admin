@@ -1,6 +1,9 @@
 import { Metadata } from "next";
 import { getAccountsWithBalancesAction, getPaginatedTransactionsAction } from "../actions";
 import LedgerClient from "./LedgerClient";
+import { TIMEZONE, formatToZonedISODate } from "@/lib/utils/date";
+import { toZonedTime } from "date-fns-tz";
+import { subDays } from "date-fns";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +15,11 @@ export default async function LedgerPage() {
   const accounts = await getAccountsWithBalancesAction();
 
   // Deault range: Last 30 days
-  const today = new Date();
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(today.getDate() - 30);
+  const zonedNow = toZonedTime(new Date(), TIMEZONE);
+  const thirtyDaysAgo = subDays(zonedNow, 30);
 
-  const startDate = thirtyDaysAgo.toISOString().split("T")[0];
-  const endDate = today.toISOString().split("T")[0];
+  const startDate = formatToZonedISODate(thirtyDaysAgo);
+  const endDate = formatToZonedISODate(zonedNow);
 
   const initialData = await getPaginatedTransactionsAction({
     page: 1,

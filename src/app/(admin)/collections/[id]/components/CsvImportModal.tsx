@@ -12,6 +12,7 @@ import { MESSAGES } from "@/lib/messages";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
+import { getCurrentZonedDate } from "@/lib/utils/date";
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -118,7 +119,7 @@ export default function CsvImportModal({
   const [importStep, setImportStep] = useState<1 | 2 | 3>(1);
   const [importConfig, setImportConfig] = useState<ImportConfig>({
     supplier: "",
-    orderDate: new Date().toISOString().split("T")[0],
+    orderDate: getCurrentZonedDate(),
     exchangeRate: "",
     shippingEur: "",
     notes: "",

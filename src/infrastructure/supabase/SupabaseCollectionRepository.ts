@@ -1,5 +1,6 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { ICollectionRepository } from "@/core/domain/repositories/ICollectionRepository";
+import { formatToZonedISODate } from "@/lib/utils/date";
 import {
   Collection,
   CollectionWithStats,
@@ -373,7 +374,7 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
         status: newStatus,
         shipping_eur: data.shippingEur,
         ...(data.exchangeRate !== undefined && { exchange_rate: data.exchangeRate }),
-        received_date: new Date().toISOString().split("T")[0],
+        received_date: formatToZonedISODate(new Date()),
       })
       .eq("id", orderId);
 
