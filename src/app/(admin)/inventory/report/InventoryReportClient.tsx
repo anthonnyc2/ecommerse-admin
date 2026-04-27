@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import ReportFilters, { ReportFilterState } from "./ReportFilters";
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
@@ -113,6 +114,9 @@ export default function InventoryReportClient({ initialStock }: InventoryReportC
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs
+        items={[{ label: "Inventario", href: "/inventory" }, { label: "Reporte Stock" }]}
+      />
       <div className="sm:flex sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
