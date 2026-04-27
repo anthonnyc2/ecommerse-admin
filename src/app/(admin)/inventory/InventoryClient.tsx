@@ -9,7 +9,12 @@ import InventoryFilters, { InventoryFilterState } from "./InventoryFilters";
 
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
-import { ChevronRightIcon, ChevronLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
+import {
+  ChevronRightIcon,
+  ChevronLeftIcon,
+  PlusIcon,
+  DocumentChartBarIcon,
+} from "@heroicons/react/24/outline";
 import { formatDate } from "@/lib/utils/date";
 import { Button } from "@/components/ui/Button";
 
@@ -90,6 +95,17 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
           </p>
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex items-center gap-3">
+          <Link href="/inventory/report">
+            <Button
+              type="button"
+              variant="outline"
+              isUppercase={false}
+              tracking="wide"
+              leftIcon={<DocumentChartBarIcon className="w-5 h-5" />}
+            >
+              Reporte Stock
+            </Button>
+          </Link>
           <Button
             type="button"
             isUppercase={false}
