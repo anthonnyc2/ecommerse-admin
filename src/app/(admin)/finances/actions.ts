@@ -243,6 +243,7 @@ export async function adjustFinancialTransactionAction(originalId: string, formD
       referenceType: original.referenceType,
       referenceId: original.referenceId,
       description: `AJUSTE: ${description || original.description || "Sin descripción"}`,
+      createdAt: original.createdAt,
     });
   } catch (error) {
     Sentry.captureException(error);
