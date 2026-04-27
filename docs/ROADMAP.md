@@ -9,6 +9,7 @@ Este archivo categoriza las ideas para el futuro del proyecto, priorizadas segú
 _Estas funcionalidades son indispensables para saber si el negocio está ganando dinero y evitar pérdidas._
 
 - [x] **Gestión de Tesorería**: Administración de múltiples cuentas (Banco/Efectivo) y libro mayor. ✅
+- [x] **Fotografía de Inventario (Reporte)**: Análisis cruzado de stock por atributos y valorización financiera. ✅
 - [ ] **Cierre de Caja Diario**: Reporte para cuadrar el dinero físico y digital al final del día. Previene "fugas" de dinero.
 - [ ] **Alertas de Stock Bajo**: Notificaciones visuales para evitar perder ventas por falta de producto (quiebre de stock).
 

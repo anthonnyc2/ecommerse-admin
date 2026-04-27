@@ -72,6 +72,7 @@ El esquema en PostgreSQL incluye las tablas:
 - Listado del stock por variante (solo productos **activos**).
 - **Detalle de Variante** (`/inventory/[id]`): Vista detallada con historial de movimientos y acciones específicas.
 - Modal de **Restock**: Permite ingresar unidades adicionales a una variante de forma manual.
+- **Fotografía de Inventario (Reporte)** (`/inventory/report`): Vista de análisis cruzado que permite filtrar el stock por Categoría, Talla y Color, mostrando el total de variantes, unidades y valor financiero del inventario (Kardex).
 
 ### 5. Ventas & POS (`/sales`)
 
