@@ -47,6 +47,7 @@ export class UpdateExpense {
           amount: updatedExpense.amount,
           currency: expense.currency || "BOB",
           description: `Gasto Operativo (Editado): ${updatedExpense.description}`,
+          date: updatedExpense.date.toISOString(),
         });
       } catch (error) {
         // ROLLBACK: Restauramos el gasto a su estado original si falla la parte financiera

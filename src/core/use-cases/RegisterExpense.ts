@@ -42,6 +42,7 @@ export class RegisterExpense {
         referenceType: "OPEX",
         referenceId: createdExpense.id,
         description: `Gasto Operativo: ${expenseInput.description}`,
+        createdAt: expenseInput.date.toISOString(),
       });
     } catch (error) {
       // ROLLBACK: Si falla la transacción financiera (ej: Fondos insuficientes),

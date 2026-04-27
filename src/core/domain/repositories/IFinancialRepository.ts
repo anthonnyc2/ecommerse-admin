@@ -63,6 +63,7 @@ export interface IFinancialRepository {
     amount: number;
     currency: string;
     description: string;
+    date?: string;
   }): Promise<void>;
   /** Atomically deletes an expense AND its financial ledger entry. */
   deleteExpenseFull(expenseId: string): Promise<void>;

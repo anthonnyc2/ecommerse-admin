@@ -60,6 +60,7 @@ describe("UpdateExpense Use Case", () => {
       amount: 150,
       currency: "BOB",
       description: "Gasto Operativo (Editado): Bolsas Editadas",
+      date: mockUpdatedExpense.date.toISOString(),
     });
   });
 

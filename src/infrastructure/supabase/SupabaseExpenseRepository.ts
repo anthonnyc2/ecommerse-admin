@@ -157,7 +157,7 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
       description: dbExpense.description,
       amount: Number(dbExpense.amount),
       category: dbExpense.category,
-      date: new Date(dbExpense.date),
+      date: new Date(`${dbExpense.date}T12:00:00`),
       note: dbExpense.note,
       createdAt: new Date(dbExpense.created_at),
       updatedAt: new Date(dbExpense.updated_at),
