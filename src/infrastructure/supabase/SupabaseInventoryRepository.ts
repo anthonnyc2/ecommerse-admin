@@ -33,7 +33,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
         size: string | null;
         color: string | null;
       } | null;
-      productData: { name: string; imageUrl?: string | null } | null;
+      productData: { name: string; imageUrl?: string | null; category?: string | null } | null;
     })[]
   > {
     const supabase = this.supabase;
@@ -75,6 +75,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       const productData = item.product_variants?.products
         ? {
             name: item.product_variants.products.name,
+            category: item.product_variants.products.category,
             imageUrl,
           }
         : null;
