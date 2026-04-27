@@ -225,24 +225,13 @@ export default function AccountDetailClient({
             </span>
           </div>
 
-          <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
-            <Button
-              onClick={() => setIsExportModalOpen(true)}
-              variant="outline"
-              leftIcon={<ArrowDownTrayIcon className="h-5 w-5" />}
-              className="w-full md:w-auto"
-            >
-              Descargar
-            </Button>
-            <Button
-              onClick={() => setIsModalOpen(true)}
-              variant="primary"
-              leftIcon={<PlusIcon className="h-5 w-5 stroke-[2.5]" />}
-              className="w-full md:w-auto"
-            >
-              Nueva Transacción
-            </Button>
-          </div>
+          <Button
+            onClick={() => setIsModalOpen(true)}
+            variant="primary"
+            leftIcon={<PlusIcon className="h-5 w-5 stroke-[2.5]" />}
+          >
+            Nueva Transacción
+          </Button>
         </div>
       </header>
 
@@ -250,6 +239,14 @@ export default function AccountDetailClient({
       <div className="bg-card rounded-2xl border border-card-border/50 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-card-border flex items-center justify-between">
           <h2 className="font-bold text-lg">Historial de Movimientos</h2>
+          <Button
+            onClick={() => setIsExportModalOpen(true)}
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+          >
+            Descargar
+          </Button>
         </div>
 
         {ledger.length === 0 ? (
@@ -511,9 +508,12 @@ export default function AccountDetailClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 flex flex-col">
             <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50 shrink-0">
-              <h3 className="font-bold text-lg text-foreground tracking-tight">
-                Descargar Reporte (CSV)
-              </h3>
+              <div>
+                <h3 className="font-bold text-lg text-foreground tracking-tight leading-tight">
+                  Descargar Reporte
+                </h3>
+                <p className="text-xs text-muted font-medium mt-0.5">{account.name}</p>
+              </div>
               <Button
                 type="button"
                 onClick={() => setIsExportModalOpen(false)}
@@ -529,7 +529,7 @@ export default function AccountDetailClient({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Fecha Desde (Opcional)
+                    Fecha Desde
                   </label>
                   <input
                     type="date"
@@ -540,7 +540,7 @@ export default function AccountDetailClient({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Fecha Hasta (Opcional)
+                    Fecha Hasta
                   </label>
                   <input
                     type="date"
@@ -555,6 +555,7 @@ export default function AccountDetailClient({
                 <Button
                   type="submit"
                   isLoading={isExporting}
+                  disabled={!exportStartDate || !exportEndDate}
                   variant="primary"
                   className="w-full md:py-3 md:h-14"
                 >
