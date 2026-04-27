@@ -447,6 +447,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     amount: number;
     currency: string;
     description: string;
+    date?: string;
   }): Promise<void> {
     const { error } = await this.supabase.rpc("upsert_expense_transaction", {
       p_expense_id: params.expenseId,
@@ -454,9 +455,13 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
       p_amount: params.amount,
       p_currency: params.currency,
       p_description: params.description,
+      p_created_at: params.date || new Date().toISOString(),
     });
 
     if (error) throw new Error(`upsert_expense_transaction failed: ${error.message}`);
+
+    // Si se especificó una fecha, o simplemente para asegurar consistencia al editar, recalculamos saldos
+    await this.recalculateRunningBalances(params.accountId);
   }
 
   async deleteExpenseFull(expenseId: string): Promise<void> {

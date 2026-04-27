@@ -4,7 +4,11 @@ import { useState, useTransition } from "react";
 import { formatCurrency } from "@/lib/utils/currency";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
-import { updateTransactionAction, adjustFinancialTransactionAction } from "../actions";
+import {
+  updateTransactionAction,
+  adjustFinancialTransactionAction,
+  getPaginatedTransactionsAction,
+} from "../actions";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -13,7 +17,9 @@ import {
   PencilIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ArrowDownTrayIcon,
 } from "@heroicons/react/24/outline";
+import Papa from "papaparse";
 import NewTransactionModal from "../components/NewTransactionModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Button } from "@/components/ui/Button";
@@ -40,6 +46,13 @@ export default function AccountDetailClient({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<FinancialTransaction | null>(null);
+
+  // Export State
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportStartDate, setExportStartDate] = useState("");
+  const [exportEndDate, setExportEndDate] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
+
   const [isPending, startTransition] = useTransition();
 
   const formatBalanceValue = (amount: number, currency: string) => {
@@ -58,6 +71,62 @@ export default function AccountDetailClient({
     const params = new URLSearchParams(searchParams.toString());
     params.set("page", newPage.toString());
     router.push(`?${params.toString()}`);
+  };
+
+  const handleExportCSV = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsExporting(true);
+
+    try {
+      const result = await getPaginatedTransactionsAction({
+        accountId: account.id,
+        startDate: exportStartDate || undefined,
+        endDate: exportEndDate || undefined,
+        page: 1,
+        limit: 10000,
+      });
+
+      if (!result || !result.data || result.data.length === 0) {
+        alert("No hay transacciones en este rango de fechas para exportar.");
+        setIsExporting(false);
+        return;
+      }
+
+      const csvData = result.data.map((tx) => {
+        const dt = new Date(tx.createdAt);
+        return {
+          Fecha: `${dt.getFullYear()}-${(dt.getMonth() + 1).toString().padStart(2, "0")}-${dt.getDate().toString().padStart(2, "0")} ${dt.getHours().toString().padStart(2, "0")}:${dt.getMinutes().toString().padStart(2, "0")}`,
+          Tipo: tx.type === "INCOME" ? "Ingreso" : "Egreso",
+          Referencia: tx.referenceType,
+          Concepto: tx.description || "-",
+          Monto: tx.type === "INCOME" ? tx.amount : -tx.amount,
+          Moneda: tx.currency,
+          Balance: tx.runningBalance,
+        };
+      });
+
+      const csv = Papa.unparse(csvData);
+      const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }); // UTF-8 BOM
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute(
+        "download",
+        `Reporte_${account.name.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.csv`,
+      );
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setIsExportModalOpen(false);
+      setExportStartDate("");
+      setExportEndDate("");
+    } catch (error) {
+      console.error(error);
+      alert("Error al exportar los datos.");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleUpdateTransaction = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -170,6 +239,14 @@ export default function AccountDetailClient({
       <div className="bg-card rounded-2xl border border-card-border/50 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-card-border flex items-center justify-between">
           <h2 className="font-bold text-lg">Historial de Movimientos</h2>
+          <Button
+            onClick={() => setIsExportModalOpen(true)}
+            variant="outline"
+            size="sm"
+            leftIcon={<ArrowDownTrayIcon className="h-4 w-4" />}
+          >
+            Descargar
+          </Button>
         </div>
 
         {ledger.length === 0 ? (
@@ -421,6 +498,70 @@ export default function AccountDetailClient({
                 Nota: Al guardar, se recalculará automáticamente el balance de las cuentas
                 involucradas.
               </p>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Exportar a CSV */}
+      {isExportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50 shrink-0">
+              <div>
+                <h3 className="font-bold text-lg text-foreground tracking-tight leading-tight">
+                  Descargar Reporte
+                </h3>
+                <p className="text-xs text-muted font-medium mt-0.5">{account.name}</p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => setIsExportModalOpen(false)}
+                variant="ghost"
+                size="icon"
+                className="-mr-2"
+                aria-label="Cerrar"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </Button>
+            </div>
+            <form onSubmit={handleExportCSV} className="p-6 space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Fecha Desde
+                  </label>
+                  <input
+                    type="date"
+                    value={exportStartDate}
+                    onChange={(e) => setExportStartDate(e.target.value)}
+                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                    Fecha Hasta
+                  </label>
+                  <input
+                    type="date"
+                    value={exportEndDate}
+                    onChange={(e) => setExportEndDate(e.target.value)}
+                    className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-4">
+                <Button
+                  type="submit"
+                  isLoading={isExporting}
+                  disabled={!exportStartDate || !exportEndDate}
+                  variant="primary"
+                  className="w-full md:py-3 md:h-14"
+                >
+                  Descargar Archivo CSV
+                </Button>
+              </div>
             </form>
           </div>
         </div>
