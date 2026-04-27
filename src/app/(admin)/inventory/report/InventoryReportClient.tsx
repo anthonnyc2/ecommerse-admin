@@ -6,11 +6,13 @@ import Link from "next/link";
 import ReportFilters, { ReportFilterState } from "./ReportFilters";
 import { Inventory } from "@/core/domain/entities/Inventory";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
+import { formatCurrency } from "@/lib/utils/currency";
 import {
   DocumentChartBarIcon,
   ArchiveBoxIcon,
   Square2StackIcon,
   ChevronRightIcon,
+  CurrencyDollarIcon,
 } from "@heroicons/react/24/outline";
 
 type StockItem = Inventory & {
@@ -18,6 +20,7 @@ type StockItem = Inventory & {
     sku: string;
     size: string | null;
     color: string | null;
+    price: number;
   } | null;
   productData: { name: string; imageUrl?: string | null; category?: string | null } | null;
 };
@@ -93,6 +96,10 @@ export default function InventoryReportClient({ initialStock }: InventoryReportC
   // Calculate totals
   const totalVariants = filteredStock.length;
   const totalItemsInStock = filteredStock.reduce((acc, item) => acc + item.stock, 0);
+  const totalInventoryValue = filteredStock.reduce(
+    (acc, item) => acc + item.stock * (item.variantData?.price || 0),
+    0,
+  );
 
   const getStockStatusClass = (stock: number) => {
     if (stock > 10) {
@@ -127,7 +134,7 @@ export default function InventoryReportClient({ initialStock }: InventoryReportC
       />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-card border border-card-border shadow-sm rounded-2xl p-6 flex items-center">
           <div className="p-4 bg-primary/10 rounded-xl mr-5">
             <Square2StackIcon className="w-8 h-8 text-primary" />
@@ -145,6 +152,18 @@ export default function InventoryReportClient({ initialStock }: InventoryReportC
           <div className="flex flex-col justify-between p-2">
             <p className="text-sm font-medium text-muted">Unidades Totales en Stock</p>
             <p className="text-3xl font-bold text-foreground">{totalItemsInStock}</p>
+          </div>
+        </div>
+
+        <div className="bg-card border border-card-border shadow-sm rounded-2xl p-6 flex items-center">
+          <div className="p-4 bg-yellow-500/10 rounded-xl mr-5">
+            <CurrencyDollarIcon className="w-8 h-8 text-yellow-600 dark:text-yellow-400" />
+          </div>
+          <div className="flex flex-col justify-between p-2">
+            <p className="text-sm font-medium text-muted">Valor del Inventario</p>
+            <p className="text-3xl font-bold text-foreground">
+              {formatCurrency(totalInventoryValue)}
+            </p>
           </div>
         </div>
       </div>

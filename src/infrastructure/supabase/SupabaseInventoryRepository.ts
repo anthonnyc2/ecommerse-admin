@@ -32,6 +32,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
         sku: string;
         size: string | null;
         color: string | null;
+        price: number;
       } | null;
       productData: { name: string; imageUrl?: string | null; category?: string | null } | null;
     })[]
@@ -61,6 +62,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
             sku: item.product_variants.sku,
             size: item.product_variants.size,
             color: item.product_variants.color,
+            price: item.product_variants.price,
           }
         : null;
 
