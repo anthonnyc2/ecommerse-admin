@@ -6,6 +6,7 @@ import {
 } from "../actions";
 import AccountDetailClient from "./AccountDetailClient";
 import Link from "next/link";
+import { TransactionType } from "@/core/domain/entities/Transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,21 @@ export default async function AccountDetailPage({
   searchParams,
 }: {
   params: Promise<{ accountId: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    type?: string;
+    startDate?: string;
+    endDate?: string;
+    search?: string;
+  }>;
 }) {
   const accountId = (await params).accountId;
   const searchParamsResolved = await searchParams;
   const page = parseInt(searchParamsResolved.page || "1");
+  const type = searchParamsResolved.type as TransactionType | undefined;
+  const startDate = searchParamsResolved.startDate;
+  const endDate = searchParamsResolved.endDate;
+  const search = searchParamsResolved.search;
   const limit = 20;
 
   const account = await getAccountByIdAction(accountId);
@@ -40,6 +51,10 @@ export default async function AccountDetailPage({
 
   const { data: ledger, total } = await getPaginatedTransactionsAction({
     accountId: account.id,
+    type,
+    startDate,
+    endDate,
+    search,
     page,
     limit,
   });

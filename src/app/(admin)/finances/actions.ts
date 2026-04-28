@@ -99,6 +99,7 @@ export async function getPaginatedTransactionsAction(params: {
   type?: TransactionType;
   startDate?: string;
   endDate?: string;
+  search?: string;
   page: number;
   limit: number;
 }) {

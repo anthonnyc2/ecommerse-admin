@@ -55,6 +55,12 @@ export default function AccountDetailClient({
   const [exportEndDate, setExportEndDate] = useState("");
   const [isExporting, setIsExporting] = useState(false);
 
+  // Filter State
+  const [filterType, setFilterType] = useState(searchParams.get("type") || "");
+  const [filterStartDate, setFilterStartDate] = useState(searchParams.get("startDate") || "");
+  const [filterEndDate, setFilterEndDate] = useState(searchParams.get("endDate") || "");
+  const [filterSearch, setFilterSearch] = useState(searchParams.get("search") || "");
+
   const [isPending, startTransition] = useTransition();
 
   const formatBalanceValue = (amount: number, currency: string) => {
@@ -272,6 +278,99 @@ export default function AccountDetailClient({
           >
             Descargar
           </Button>
+        </div>
+
+        {/* BARRA DE FILTROS */}
+        <div className="p-4 border-b border-card-border bg-neutral-50/50 dark:bg-neutral-900/30">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const params = new URLSearchParams(searchParams.toString());
+              params.set("page", "1");
+              if (filterType) params.set("type", filterType);
+              else params.delete("type");
+
+              if (filterStartDate) params.set("startDate", filterStartDate);
+              else params.delete("startDate");
+
+              if (filterEndDate) params.set("endDate", filterEndDate);
+              else params.delete("endDate");
+
+              if (filterSearch) params.set("search", filterSearch);
+              else params.delete("search");
+
+              router.push(`?${params.toString()}`);
+            }}
+            className="flex flex-col lg:flex-row gap-4 items-end"
+          >
+            <div className="w-full lg:w-auto">
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-1 ml-1">
+                Tipo
+              </label>
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="w-full lg:w-32 rounded-xl border-card-border bg-card py-2 px-3 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
+              >
+                <option value="">Todos</option>
+                <option value="INCOME">Ingresos</option>
+                <option value="EXPENSE">Egresos</option>
+              </select>
+            </div>
+            <div className="w-full lg:w-auto">
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-1 ml-1">
+                Desde
+              </label>
+              <input
+                type="date"
+                value={filterStartDate}
+                onChange={(e) => setFilterStartDate(e.target.value)}
+                className="w-full lg:w-36 rounded-xl border-card-border bg-card py-2 px-3 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
+              />
+            </div>
+            <div className="w-full lg:w-auto">
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-1 ml-1">
+                Hasta
+              </label>
+              <input
+                type="date"
+                value={filterEndDate}
+                onChange={(e) => setFilterEndDate(e.target.value)}
+                className="w-full lg:w-36 rounded-xl border-card-border bg-card py-2 px-3 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
+              />
+            </div>
+            <div className="flex-1 w-full lg:w-auto">
+              <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-1 ml-1">
+                Buscar (Concepto/Ref)
+              </label>
+              <input
+                type="text"
+                placeholder="Ej. Venta #12345"
+                value={filterSearch}
+                onChange={(e) => setFilterSearch(e.target.value)}
+                className="w-full rounded-xl border-card-border bg-card py-2 px-3 text-sm text-foreground focus:ring-2 focus:ring-foreground transition-all"
+              />
+            </div>
+            <div className="flex gap-2 w-full lg:w-auto">
+              <Button type="submit" variant="primary" className="flex-1 lg:flex-none">
+                Filtrar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 lg:flex-none"
+                onClick={() => {
+                  setFilterType("");
+                  setFilterStartDate("");
+                  setFilterEndDate("");
+                  setFilterSearch("");
+                  router.push("?");
+                }}
+              >
+                Limpiar
+              </Button>
+            </div>
+          </form>
         </div>
 
         {ledger.length === 0 ? (
