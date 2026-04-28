@@ -8,6 +8,7 @@ import {
   updateTransactionAction,
   adjustFinancialTransactionAction,
   getPaginatedTransactionsAction,
+  deleteManualTransactionAction,
 } from "../actions";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +16,7 @@ import {
   PlusIcon,
   XMarkIcon,
   PencilIcon,
+  TrashIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ArrowDownTrayIcon,
@@ -192,6 +194,29 @@ export default function AccountDetailClient({
     });
   };
 
+  const handleDeleteTransaction = async (tx: FinancialTransaction) => {
+    if (tx.referenceType !== "MANUAL") return;
+
+    if (
+      confirm(
+        "¿Estás seguro de que deseas eliminar permanentemente este registro manual? Esto recalculará los saldos posteriores automáticamente.",
+      )
+    ) {
+      startTransition(async () => {
+        try {
+          const res = await deleteManualTransactionAction(tx.id);
+          if (res.success) {
+            window.location.reload();
+          } else {
+            alert(res.error || "Error al eliminar la transacción.");
+          }
+        } catch {
+          alert("Ocurrió un error inesperado al eliminar.");
+        }
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* CABECERA (Breadcrumbs + Título + Botón) */}
@@ -349,6 +374,18 @@ export default function AccountDetailClient({
                             >
                               <PencilIcon className="w-4 h-4" />
                             </Button>
+                            {tx.referenceType === "MANUAL" && (
+                              <Button
+                                onClick={() => handleDeleteTransaction(tx)}
+                                variant="ghost"
+                                size="icon"
+                                title="Eliminar Registro Manual"
+                                aria-label="Eliminar"
+                                className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </Button>
+                            )}
                           </div>
                         </td>
                       </tr>

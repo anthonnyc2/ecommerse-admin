@@ -299,3 +299,28 @@ export async function deleteAccountAction(accountId: string) {
   revalidatePath(FINANCES_PATH);
   return { success: true };
 }
+
+export async function deleteManualTransactionAction(transactionId: string) {
+  const supabase = await createClient();
+  const repo = new SupabaseFinancialRepository(supabase);
+
+  try {
+    const transaction = await repo.getTransactionById(transactionId);
+    if (!transaction) throw new Error("Transacción no encontrada");
+
+    // Only allow deletion of MANUAL transactions directly from finances
+    if (transaction.referenceType !== "MANUAL") {
+      throw new Error(
+        `No se puede eliminar directamente una transacción de origen ${transaction.referenceType}. Debes anular la operación original.`,
+      );
+    }
+
+    await repo.deleteTransaction(transactionId);
+  } catch (error) {
+    Sentry.captureException(error);
+    return { error: getErrorMessage(error, "Error al eliminar la transacción manual") };
+  }
+
+  revalidatePath(FINANCES_PATH);
+  return { success: true };
+}
