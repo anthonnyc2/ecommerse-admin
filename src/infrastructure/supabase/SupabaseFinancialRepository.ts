@@ -150,7 +150,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   }
 
   async getPaginatedTransactions(params: TransactionFilterParams): Promise<PaginatedTransactions> {
-    const { accountId, type, startDate, endDate, page, limit } = params;
+    const { accountId, type, startDate, endDate, search, page, limit } = params;
     const from = (page - 1) * limit;
     const to = page * limit - 1;
 
@@ -175,6 +175,10 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     if (endDate) {
       // Append time to include the entire end day
       query = query.lte("created_at", `${endDate}T23:59:59.999Z`);
+    }
+
+    if (search) {
+      query = query.ilike("description", `%${search}%`);
     }
 
     const { data, error, count } = await query;
