@@ -19,6 +19,7 @@ When generating, refactoring, or reviewing code for this project, you MUST adher
 ## 3. Database & Supabase Usage
 - **Schema Confidence**: Our schema relies heavily on database triggers (like `process_sale_inventory` for stock reduction). Do not attempt to replicate database trigger logic inside Node.js/Next.js Use Cases. Let the DB do its job.
 - **Data Fetching**: Prefer Server Components for data fetching using the Repositories. Pass serializable data down to Client Components if interactivity is needed.
+- **Migrations & Grants**: Always include explicit `GRANT` statements at the end of new migration files when creating new tables in the `public` schema (e.g., `GRANT ALL ON TABLE public.new_table TO authenticated, service_role, postgres; GRANT SELECT ON TABLE public.new_table TO anon;`). This ensures the Supabase Data API can access them.
 
 ## 4. UI & Aesthetics (Tailwind CSS)
 - **Minimalist Dashboard**: Follow a clean, modern, neutral-toned design system (black, white, grays, with subtle borders and shadows). 

@@ -240,11 +240,10 @@ function CatalogProductCard({
         .sort((a, b) => a.position - b.position)
     : product.images.sort((a, b) => a.position - b.position);
 
-  let mainImage = null;
+  let mainImage: string | null = null;
   if (imagesForColor.length > 0) mainImage = imagesForColor[0].url;
   else if (product.images.length > 0) mainImage = product.images[0].url;
-
-  let secondImage = null;
+  let secondImage: string | null = null;
   if (imagesForColor.length > 1) secondImage = imagesForColor[1].url;
   else if (product.images.length > 1) secondImage = product.images[1].url;
 
