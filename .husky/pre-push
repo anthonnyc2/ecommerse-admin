@@ -5,7 +5,7 @@ echo "🔍 Validando el proyecto antes del push (build + tests + seguridad)..."
 
 # 1. Auditoría de seguridad de dependencias
 echo "🛡️  Revisando vulnerabilidades de seguridad..."
-npm audit --registry=https://registry.npmjs.org --audit-level=high
+pnpm audit --registry=https://registry.npmjs.org --audit-level=high
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Se encontraron vulnerabilidades críticas. El push ha sido cancelado."
@@ -22,8 +22,8 @@ if [ $? -ne 0 ]; then
 fi
 
 # 3. Test coverage
-npm run test
-npm run test:integration
+pnpm run test
+pnpm run test:integration
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Validación de código fallida. El push ha sido cancelado."

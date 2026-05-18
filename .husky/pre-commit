@@ -7,14 +7,14 @@ echo "🔍 Optimizando el commit (lint-staged + typecheck)..."
 npx lint-staged
 
 # Verificamos tipos de TypeScript en todo el proyecto
-npm run typecheck
+pnpm run typecheck
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Validación fallida. El commit ha sido cancelado."
   exit 1
 fi
 
-npm run build
+pnpm run build
 
 if [ $? -ne 0 ]; then
   echo "❌ Error: Validación de código fallida. El commit ha sido cancelado."
