@@ -54,3 +54,5 @@ next-env.d.ts
 
 # unlighthouse
 .unlighthouse
+
+.agents/skills/ 
