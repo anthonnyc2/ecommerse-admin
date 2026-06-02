@@ -119,6 +119,12 @@ export async function createManualTransactionAction(formData: FormData) {
   const referenceType = formData.get("referenceType") as FinanceReferenceType;
   const exchangeRateStr = formData.get("exchangeRate") as string | null;
   const description = formData.get("description") as string;
+  const dateStr = formData.get("date") as string | null;
+
+  let createdAt: string | undefined = undefined;
+  if (dateStr) {
+    createdAt = new Date(dateStr).toISOString();
+  }
 
   try {
     // Basic validation
@@ -133,6 +139,7 @@ export async function createManualTransactionAction(formData: FormData) {
       referenceType,
       exchangeRate: exchangeRateStr ? parseFloat(exchangeRateStr) : null,
       description: description || "Transacción manual",
+      createdAt,
     });
   } catch (error) {
     Sentry.captureException(error);
@@ -152,6 +159,12 @@ export async function createTransferAction(formData: FormData) {
   const amountStr = formData.get("amount");
   const exchangeRateStr = formData.get("exchangeRate");
   const description = formData.get("description") as string;
+  const dateStr = formData.get("date") as string | null;
+
+  let createdAt: string | undefined = undefined;
+  if (dateStr) {
+    createdAt = new Date(dateStr).toISOString();
+  }
 
   const amountOut = parseFloat(amountStr as string);
   const exchangeRate = exchangeRateStr ? parseFloat(exchangeRateStr as string) : 1;
@@ -171,6 +184,7 @@ export async function createTransferAction(formData: FormData) {
       amount: amountOut,
       exchangeRate,
       description,
+      createdAt,
     });
   } catch (error) {
     Sentry.captureException(error);

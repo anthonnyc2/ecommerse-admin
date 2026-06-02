@@ -6,6 +6,7 @@ export interface RegisterInternalTransferInput {
   amount: number;
   exchangeRate?: number;
   description?: string;
+  createdAt?: string;
 }
 
 /**
@@ -68,6 +69,7 @@ export class RegisterInternalTransfer {
       description: description
         ? `Traspaso a ${toAccount.name}: ${description}`
         : `Traspaso a ${toAccount.name}`,
+      createdAt: input.createdAt,
     });
 
     await this.financialRepository.createTransaction({
@@ -80,6 +82,7 @@ export class RegisterInternalTransfer {
       description: description
         ? `Recibido desde ${fromAccount.name}: ${description}`
         : `Recibido desde ${fromAccount.name}`,
+      createdAt: input.createdAt,
     });
 
     return { success: true };

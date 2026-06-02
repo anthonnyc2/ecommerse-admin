@@ -185,6 +185,14 @@ function ManualForm({
         placeholder="Motivo del movimiento..."
       />
 
+      <Input
+        id="manual-date"
+        label="Fecha y Hora (Opcional)"
+        type="datetime-local"
+        name="date"
+        description="Si dejas este campo vacío, se usará la fecha actual."
+      />
+
       <SubmitButton isPending={isPending} />
     </form>
   );
@@ -348,6 +356,14 @@ function TransferForm({
         type="text"
         name="description"
         placeholder="Motivo de la transferencia..."
+      />
+
+      <Input
+        id="transfer-date"
+        label="Fecha y Hora (Opcional)"
+        type="datetime-local"
+        name="date"
+        description="Si dejas este campo vacío, se usará la fecha actual."
       />
 
       <SubmitButton isPending={isPending} />
