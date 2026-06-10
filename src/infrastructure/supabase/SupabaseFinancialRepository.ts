@@ -230,7 +230,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     // Si se especificó una fecha personalizada, es probable que se haya alterado el orden cronológico.
     // Recalculamos balances para asegurar integridad.
     if (input.createdAt) {
-      await this.recalculateRunningBalances(input.accountId);
+      await this.recalculateRunningBalances(input.accountId, input.createdAt);
       const updatedTx = await this.getTransactionById(data.id);
       return updatedTx || this.mapToTransaction(data);
     }
@@ -354,27 +354,41 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     await this.recalculateRunningBalances(oldTx.account_id);
   }
 
-  async recalculateRunningBalances(accountId: string): Promise<void> {
-    // 1. Obtener todas las transacciones de esta cuenta en orden cronológico
-    const { data, error } = await this.supabase
+  async recalculateRunningBalances(accountId: string, fromDate?: string): Promise<void> {
+    let startingBalance = 0;
+    let transactionsQuery = this.supabase
       .from("financial_transactions")
       .select("*")
       .eq("account_id", accountId)
       .order("created_at", { ascending: true });
 
+    if (fromDate) {
+      const dayBefore = new Date(fromDate);
+      dayBefore.setDate(dayBefore.getDate() - 1);
+      dayBefore.setHours(23, 59, 59, 999);
+
+      const { data: priorTx, error: priorError } = await this.supabase
+        .from("financial_transactions")
+        .select("running_balance")
+        .eq("account_id", accountId)
+        .lte("created_at", dayBefore.toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1);
+
+      if (priorError) throw new Error(priorError.message);
+      startingBalance = priorTx?.[0]?.running_balance || 0;
+
+      transactionsQuery = transactionsQuery.gte("created_at", fromDate);
+    }
+
+    const { data, error } = await transactionsQuery;
     if (error) throw new Error(error.message);
 
-    let running = 0;
+    let running = startingBalance;
 
-    // 2. Iterar y actualizar cada una secuencialmente
-    // Optimizamos enviando actualizaciones individuales (Para volumen pequeño está bien)
     for (const tx of data) {
       const amount = Number(tx.amount);
-      if (tx.type === "INCOME") {
-        running += amount;
-      } else {
-        running -= amount;
-      }
+      running += tx.type === "INCOME" ? amount : -amount;
 
       await this.supabase
         .from("financial_transactions")

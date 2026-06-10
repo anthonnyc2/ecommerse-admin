@@ -128,6 +128,14 @@ export class RegisterSale {
     return [];
   }
 
+  private isBackdatedSale(dateStr?: string): boolean {
+    if (!dateStr) return false;
+    const saleDate = new Date(dateStr);
+    const now = new Date();
+    const oneHourMs = 3600000;
+    return now.getTime() - saleDate.getTime() > oneHourMs;
+  }
+
   private async registerTransactions(
     sale: SaleWithDetails,
     saleData: RegisterSaleInput,
@@ -139,6 +147,9 @@ export class RegisterSale {
       currency: CurrencyType;
     }[],
   ) {
+    const isBackdated = this.isBackdatedSale(saleData.createdAt);
+    const transactionDate = isBackdated ? saleData.createdAt : undefined;
+
     for (const payment of payments) {
       if (payment.amount > 0) {
         await this.financialRepository.createTransaction({
@@ -149,7 +160,7 @@ export class RegisterSale {
           referenceType: "SALE",
           referenceId: sale.id,
           description: `Cobro inicial de Venta (Método: ${payment.method})`,
-          createdAt: saleData.createdAt,
+          createdAt: transactionDate,
         });
       }
     }
@@ -163,7 +174,7 @@ export class RegisterSale {
         referenceType: "SALE",
         referenceId: sale.id,
         description: `Pago Delivery (Venta #${sale.id})`,
-        createdAt: saleData.createdAt,
+        createdAt: transactionDate,
       });
     }
   }
