@@ -649,8 +649,7 @@ export default function PosClient({
                   cart.length === 0 ||
                   discount > subtotal ||
                   tags.length === 0 ||
-                  (!isCredit && Math.abs(totalPaid - total) > 0.01) ||
-                  payments.length === 0
+                  (!isCredit && (Math.abs(totalPaid - total) > 0.01 || payments.length === 0))
                 }
                 className="w-full py-4 uppercase tracking-widest"
               >
