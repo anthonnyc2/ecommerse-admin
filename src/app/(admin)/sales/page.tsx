@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Pagination } from "@/components/Pagination";
 import { SaleWithDetails } from "@/core/domain/entities/Sale";
+import { getCachedSalesCounts } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function SalesPage({
       limit: ITEMS_PER_PAGE,
       status: statusFilter || null,
     }),
-    repository.getSalesCounts(),
+    getCachedSalesCounts(),
   ]).catch(() => [
     { sales: [], total: 0 },
     { total: 0, completed: 0, cancelled: 0 },

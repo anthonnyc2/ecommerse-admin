@@ -35,10 +35,9 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const [sale, payments, customers] = await Promise.all([
+  const [sale, payments] = await Promise.all([
     saleRepo.getSaleById(resolvedParams.id).catch(() => null),
     saleRepo.getPaymentsBySaleId(resolvedParams.id).catch(() => []),
-    saleRepo.getAllCustomers().catch(() => []),
   ]);
 
   if (sale) {
@@ -145,7 +144,6 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
               </h3>
               <EditCustomerButton
                 saleId={sale.id}
-                customers={customers}
                 currentCustomerId={sale.customerId}
                 saleStatus={sale.status}
               />

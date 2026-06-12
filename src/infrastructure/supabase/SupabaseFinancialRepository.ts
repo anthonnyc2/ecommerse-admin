@@ -355,46 +355,12 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   }
 
   async recalculateRunningBalances(accountId: string, fromDate?: string): Promise<void> {
-    let startingBalance = 0;
-    let transactionsQuery = this.supabase
-      .from("financial_transactions")
-      .select("*")
-      .eq("account_id", accountId)
-      .order("created_at", { ascending: true });
+    const { error } = await this.supabase.rpc("recalculate_account_balances", {
+      p_account_id: accountId,
+      p_from_date: fromDate || null,
+    });
 
-    if (fromDate) {
-      const dayBefore = new Date(fromDate);
-      dayBefore.setDate(dayBefore.getDate() - 1);
-      dayBefore.setHours(23, 59, 59, 999);
-
-      const { data: priorTx, error: priorError } = await this.supabase
-        .from("financial_transactions")
-        .select("running_balance")
-        .eq("account_id", accountId)
-        .lte("created_at", dayBefore.toISOString())
-        .order("created_at", { ascending: false })
-        .limit(1);
-
-      if (priorError) throw new Error(priorError.message);
-      startingBalance = priorTx?.[0]?.running_balance || 0;
-
-      transactionsQuery = transactionsQuery.gte("created_at", fromDate);
-    }
-
-    const { data, error } = await transactionsQuery;
     if (error) throw new Error(error.message);
-
-    let running = startingBalance;
-
-    for (const tx of data) {
-      const amount = Number(tx.amount);
-      running += tx.type === "INCOME" ? amount : -amount;
-
-      await this.supabase
-        .from("financial_transactions")
-        .update({ running_balance: running })
-        .eq("id", tx.id);
-    }
   }
 
   async deleteAccount(id: string): Promise<void> {

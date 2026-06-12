@@ -1,6 +1,7 @@
 import { Metadata } from "next";
-import { getAccountsWithBalancesAction, getLedgerTransactionsAction } from "./actions";
+import { getLedgerTransactionsAction } from "./actions";
 import FinancesClient from "./FinancesClient";
+import { getCachedAccountsWithBalances } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FinancesPage() {
-  const accounts = await getAccountsWithBalancesAction();
+  const accounts = await getCachedAccountsWithBalances();
   const ledger = await getLedgerTransactionsAction();
 
   return (

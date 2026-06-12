@@ -47,3 +47,15 @@ export async function updateSaleCustomerAction(saleId: string, customerId: strin
 
   return { success: true };
 }
+
+export async function getCustomersAction() {
+  try {
+    const supabase = await createClient();
+    const repository = new SupabaseSaleRepository(supabase);
+    const customers = await repository.getAllCustomers();
+    return customers.map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
+  } catch (error: unknown) {
+    Sentry.captureException(error);
+    return [];
+  }
+}

@@ -19,6 +19,7 @@ interface ChangeCustomerModalProps {
   onClose: () => void;
   customers: Customer[];
   currentCustomerId?: string | null;
+  isLoading?: boolean;
 }
 
 export default function ChangeCustomerModal({
@@ -27,6 +28,7 @@ export default function ChangeCustomerModal({
   onClose,
   customers,
   currentCustomerId,
+  isLoading = false,
 }: ChangeCustomerModalProps) {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(currentCustomerId || "");
   const [isPending, startTransition] = useTransition();
@@ -106,11 +108,17 @@ export default function ChangeCustomerModal({
                     <label className="block text-[10px] font-black uppercase text-muted mb-4 tracking-widest ml-1">
                       Seleccionar Cliente
                     </label>
-                    <CustomerSearch
-                      customers={customers}
-                      selectedId={selectedCustomerId}
-                      onSelect={setSelectedCustomerId}
-                    />
+                    {isLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground"></div>
+                      </div>
+                    ) : (
+                      <CustomerSearch
+                        customers={customers}
+                        selectedId={selectedCustomerId}
+                        onSelect={setSelectedCustomerId}
+                      />
+                    )}
                   </div>
 
                   <div className="bg-neutral-50 dark:bg-neutral-900/50 p-4 rounded-xl border border-dashed border-card-border">

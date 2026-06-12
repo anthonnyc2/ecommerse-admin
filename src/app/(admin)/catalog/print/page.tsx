@@ -3,6 +3,7 @@ import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabasePro
 import { GetCatalogProducts } from "@/core/use-cases/GetCatalogProducts";
 import { CatalogFilters } from "@/core/domain/repositories/IProductRepository";
 import CatalogPrintClient from "./CatalogPrintClient";
+import { getCachedCatalogFilters } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,8 @@ export default async function CatalogPrintPage({
   const hasFilters = params.category || params.color || params.size;
 
   const [catalogData, filtersData] = await Promise.all([
-    hasFilters
-      ? useCase.execute(filters)
-      : Promise.resolve({ products: [], total: 0 }),
-    repository.getCatalogFilters(),
+    hasFilters ? useCase.execute(filters) : Promise.resolve({ products: [], total: 0 }),
+    getCachedCatalogFilters(),
   ]);
 
   return (

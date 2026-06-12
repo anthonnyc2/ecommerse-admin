@@ -5,7 +5,7 @@ import Link from "next/link";
 import CustomersClient from "./CustomersClient";
 import CustomerCsvImportWrapper from "./CustomerCsvImportWrapper";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Mi Cartera de Clientes",

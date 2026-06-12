@@ -6,7 +6,7 @@ import ProductsClient from "./ProductsClient";
 import { Button } from "@/components/ui/Button";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 export const metadata: Metadata = {
   title: "Listado de Productos",

@@ -4,7 +4,7 @@ import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseI
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import InventoryClient from "./InventoryClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15;
 
 export const metadata: Metadata = {
   title: "Control de Stock",
