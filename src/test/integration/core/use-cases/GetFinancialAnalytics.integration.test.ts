@@ -130,7 +130,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
         description: "Publicidad",
         amount: 15,
         category: "Marketing",
-        date: new Date(testDate),
+        date: new Date(`${testDate}T12:00:00`),
       });
 
       // Venta Cancelada (No debería sumar)
