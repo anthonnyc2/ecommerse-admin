@@ -1,4 +1,5 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { ISaleRepository } from "@/core/domain/repositories/ISaleRepository";
 import { Customer, Sale, SaleItem, SaleWithDetails } from "@/core/domain/entities/Sale";
 import { DbCustomer, DbPayment, DbSaleWithRelations } from "./types";
@@ -174,7 +175,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
     };
   }
 
-  async getSaleById(id: string): Promise<SaleWithDetails | null> {
+  getSaleById = cache(async (id: string): Promise<SaleWithDetails | null> => {
     const supabase = this.supabase;
     const { data, error } = await supabase
       .from("sales")
@@ -227,7 +228,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         createdAt: si.created_at,
       })),
     };
-  }
+  });
 
   async createSale(
     saleData: Omit<Sale, "id">,
@@ -324,7 +325,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
     }));
   }
 
-  async getCustomerById(id: string): Promise<Customer | null> {
+  getCustomerById = cache(async (id: string): Promise<Customer | null> => {
     const supabase = this.supabase;
     const { data, error } = await supabase.from("customers").select("*").eq("id", id).single();
 
@@ -342,6 +343,33 @@ export class SupabaseSaleRepository implements ISaleRepository {
       note: item.note,
       createdAt: item.created_at,
     };
+  });
+
+  async getCustomerCount(): Promise<number> {
+    const { count, error } = await this.supabase
+      .from("customers")
+      .select("*", { count: "exact", head: true });
+
+    if (error) throw new Error(error.message);
+    return count || 0;
+  }
+
+  async getRecentSales(limit: number = 5): Promise<SaleWithDetails[]> {
+    const supabase = this.supabase;
+    const { data, error } = await supabase
+      .from("sales")
+      .select(
+        `
+        *,
+        customers (*),
+        sale_items (*)
+      `,
+      )
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) throw new Error(error.message);
+    return (data as unknown as DbSaleWithRelations[]).map(this.mapSale);
   }
 
   async cancelSaleFull(saleId: string): Promise<boolean> {

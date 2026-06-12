@@ -1,4 +1,5 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import { IInventoryRepository } from "@/core/domain/repositories/IInventoryRepository";
 import { Inventory, InventoryMovement, MovementType } from "@/core/domain/entities/Inventory";
 import { DbInventoryWithRelations, DbMovement } from "./types";
@@ -166,16 +167,16 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     }));
   }
 
-  async getVariantDetail(
-    variantId: string,
-  ): Promise<import("@/core/domain/entities/Inventory").VariantDetail | null> {
-    const supabase = this.supabase;
+  getVariantDetail = cache(
+    async (
+      variantId: string,
+    ): Promise<import("@/core/domain/entities/Inventory").VariantDetail | null> => {
+      const supabase = this.supabase;
 
-    // 1. Get Stock, Variant and Product info in one go
-    const { data, error } = await supabase
-      .from("inventory")
-      .select(
-        `
+      const { data, error } = await supabase
+        .from("inventory")
+        .select(
+          `
         *,
         product_variants (
           *,
@@ -185,46 +186,46 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
           )
         )
       `,
-      )
-      .eq("variant_id", variantId)
-      .single();
+        )
+        .eq("variant_id", variantId)
+        .single();
 
-    if (error) {
-      if (error.code === "PGRST116") return null;
-      throw new Error(error.message);
-    }
+      if (error) {
+        if (error.code === "PGRST116") return null;
+        throw new Error(error.message);
+      }
 
-    const item = data as unknown as DbInventoryWithRelations;
-    const movements = await this.getMovementsByVariant(variantId);
+      const item = data as unknown as DbInventoryWithRelations;
+      const movements = await this.getMovementsByVariant(variantId);
 
-    // Get the first image that matches the variant color or the first overall
-    const productImage =
-      item.product_variants?.products?.product_images?.find(
-        (img) => img.color === item.product_variants?.color,
-      )?.url ||
-      item.product_variants?.products?.product_images?.[0]?.url ||
-      null;
+      const productImage =
+        item.product_variants?.products?.product_images?.find(
+          (img) => img.color === item.product_variants?.color,
+        )?.url ||
+        item.product_variants?.products?.product_images?.[0]?.url ||
+        null;
 
-    return {
-      variantId: item.variant_id,
-      stock: item.stock,
-      updatedAt: item.updated_at,
-      variantData: {
-        id: item.product_variants!.id,
-        sku: item.product_variants!.sku,
-        size: item.product_variants!.size,
-        color: item.product_variants!.color,
-        price: item.product_variants!.price,
-        compareAtPrice: item.product_variants!.compare_at_price,
-      },
-      productData: {
-        id: item.product_variants!.products.id,
-        name: item.product_variants!.products.name,
-        category: item.product_variants!.products.category,
-        slug: item.product_variants!.products.slug,
-        imageUrl: productImage,
-      },
-      movements: movements,
-    };
-  }
+      return {
+        variantId: item.variant_id,
+        stock: item.stock,
+        updatedAt: item.updated_at,
+        variantData: {
+          id: item.product_variants!.id,
+          sku: item.product_variants!.sku,
+          size: item.product_variants!.size,
+          color: item.product_variants!.color,
+          price: item.product_variants!.price,
+          compareAtPrice: item.product_variants!.compare_at_price,
+        },
+        productData: {
+          id: item.product_variants!.products.id,
+          name: item.product_variants!.products.name,
+          category: item.product_variants!.products.category,
+          slug: item.product_variants!.products.slug,
+          imageUrl: productImage,
+        },
+        movements: movements,
+      };
+    },
+  );
 }

@@ -35,9 +35,8 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const [sale, products, payments, customers] = await Promise.all([
+  const [sale, payments, customers] = await Promise.all([
     saleRepo.getSaleById(resolvedParams.id).catch(() => null),
-    productRepo.getAllProducts().catch(() => []),
     saleRepo.getPaymentsBySaleId(resolvedParams.id).catch(() => []),
     saleRepo.getAllCustomers().catch(() => []),
   ]);
@@ -50,21 +49,21 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
     notFound();
   }
 
-  // Create a lookup dictionary for variants to easily find their SKU and Name
+  const variantIds = sale.items.map((i) => i.variantId);
+  const variants = await productRepo.getVariantsByIds(variantIds).catch(() => []);
+
   const variantLookup: Record<
     string,
     { name: string; sku: string; size: string | null; color: string | null }
   > = {};
 
-  products.forEach((p) => {
-    p.variants.forEach((v) => {
-      variantLookup[v.id] = {
-        name: p.name,
-        sku: v.sku,
-        size: v.size,
-        color: v.color,
-      };
-    });
+  variants.forEach((v) => {
+    variantLookup[v.id] = {
+      name: v.productName,
+      sku: v.sku,
+      size: v.size,
+      color: v.color,
+    };
   });
 
   const displayId = sale.id.split("-")[0].toUpperCase();

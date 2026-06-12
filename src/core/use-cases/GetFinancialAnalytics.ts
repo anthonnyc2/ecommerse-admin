@@ -1,5 +1,6 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
+import { SaleWithDetails } from "../domain/entities/Sale";
 
 export interface FinancialAnalytics {
   totalBilled: number;
@@ -29,10 +30,15 @@ export class GetFinancialAnalytics {
     private expenseRepository: IExpenseRepository,
   ) {}
 
-  async execute(startDate: string, endDate: string): Promise<FinancialAnalytics> {
-    // 1. Fetch raw data using repositories
+  async execute(
+    startDate: string,
+    endDate: string,
+    existingSales?: SaleWithDetails[],
+  ): Promise<FinancialAnalytics> {
     const [sales, expenses] = await Promise.all([
-      this.saleRepository.getAllSales({ startDate, endDate }),
+      existingSales
+        ? Promise.resolve(existingSales)
+        : this.saleRepository.getAllSales({ startDate, endDate }),
       this.expenseRepository.findByDateRange(new Date(startDate), new Date(endDate)),
     ]);
 

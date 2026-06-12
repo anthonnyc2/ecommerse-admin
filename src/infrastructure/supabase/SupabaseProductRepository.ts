@@ -1,4 +1,5 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
 import {
   CatalogFilters,
   CatalogSortBy,
@@ -465,7 +466,7 @@ export class SupabaseProductRepository implements IProductRepository {
     };
   }
 
-  async getProductById(id: string): Promise<ProductWithDetails | null> {
+  getProductById = cache(async (id: string): Promise<ProductWithDetails | null> => {
     const supabase = this.supabase;
     const { data, error } = await supabase
       .from("products")
@@ -502,6 +503,45 @@ export class SupabaseProductRepository implements IProductRepository {
       variants: typedData.product_variants.map(mapVariant),
       images: typedData.product_images.map(mapImage),
     };
+  });
+
+  async getVariantsByIds(ids: string[]): Promise<
+    {
+      id: string;
+      sku: string;
+      size: string | null;
+      color: string | null;
+      productName: string;
+    }[]
+  > {
+    if (ids.length === 0) return [];
+
+    const supabase = this.supabase;
+    const { data, error } = await supabase
+      .from("product_variants")
+      .select("id, sku, size, color, products(name)")
+      .in("id", ids);
+
+    if (error) throw new Error(error.message);
+
+    return (data || []).map(
+      (v: {
+        id: string;
+        sku: string;
+        size: string | null;
+        color: string | null;
+        products: { name: string } | { name: string }[] | null;
+      }) => {
+        const product = Array.isArray(v.products) ? v.products[0] : v.products;
+        return {
+          id: v.id,
+          sku: v.sku,
+          size: v.size,
+          color: v.color,
+          productName: product?.name || "Producto Desconocido",
+        };
+      },
+    );
   }
 
   async createProduct(

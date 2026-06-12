@@ -30,18 +30,12 @@ export default async function DashboardContent({
   const productRepo = new SupabaseProductRepository(supabase);
   const expenseRepo = new SupabaseExpenseRepository(supabase);
 
-  // Obtenemos datos para el dashboard con filtros
-  const analyticsTask = new GetFinancialAnalytics(saleRepo, expenseRepo).execute(start, end);
-  const productCountTask = new GetProductCount(productRepo).execute().catch(() => 0);
-  const customersTask = saleRepo.getAllCustomers().catch(() => []);
-  // Necesitamos las ventas completas para la lista de "Últimas Ventas"
-  const salesTask = saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
+  const allSales = await saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
 
-  const [analytics, productCount, customers, allSales] = await Promise.all([
-    analyticsTask,
-    productCountTask,
-    customersTask,
-    salesTask,
+  const [analytics, productCount, customerCount] = await Promise.all([
+    new GetFinancialAnalytics(saleRepo, expenseRepo).execute(start, end, allSales),
+    new GetProductCount(productRepo).execute().catch(() => 0),
+    saleRepo.getCustomerCount().catch(() => 0),
   ]);
 
   const completedSales = allSales.filter((sale) => sale.status !== "CANCELLED");
@@ -188,7 +182,7 @@ export default async function DashboardContent({
         {/* Card Clientes */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm">
           <dt className="text-sm font-medium text-muted truncate">Clientes Registrados</dt>
-          <dd className="mt-2 text-3xl font-semibold text-foreground">{customers.length}</dd>
+          <dd className="mt-2 text-3xl font-semibold text-foreground">{customerCount}</dd>
         </div>
       </div>
 
