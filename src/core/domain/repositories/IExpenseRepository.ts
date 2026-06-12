@@ -9,7 +9,7 @@ export interface IExpenseRepository {
     limit: number;
     category?: string | null;
   }): Promise<{ expenses: Expense[]; total: number }>;
-  findByDateRange(startDate: Date, endDate: Date): Promise<Expense[]>;
+  findByDateRange(startDate: string, endDate: string): Promise<Expense[]>;
   update(
     id: string,
     expense: Partial<Omit<Expense, "id" | "createdAt" | "updatedAt">>,

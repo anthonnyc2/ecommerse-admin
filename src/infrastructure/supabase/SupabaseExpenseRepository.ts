@@ -75,13 +75,16 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     };
   }
 
-  async findByDateRange(startDate: Date, endDate: Date): Promise<Expense[]> {
+  async findByDateRange(startDate: string, endDate: string): Promise<Expense[]> {
     const supabase = this.supabase;
+    const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+
     const { data, error } = await supabase
       .from("expenses")
       .select("*")
-      .gte("date", formatToZonedISODate(startDate))
-      .lte("date", formatToZonedISODate(endDate))
+      .gte("date", start)
+      .lte("date", end)
       .order("date", { ascending: false });
 
     if (error) throw new Error(error.message);

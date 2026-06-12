@@ -39,7 +39,7 @@ export class GetFinancialAnalytics {
       existingSales
         ? Promise.resolve(existingSales)
         : this.saleRepository.getAllSales({ startDate, endDate }),
-      this.expenseRepository.findByDateRange(new Date(startDate), new Date(endDate)),
+      this.expenseRepository.findByDateRange(startDate, endDate),
     ]);
 
     // 2. Filter out non-contributing operations

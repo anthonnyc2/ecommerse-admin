@@ -588,10 +588,12 @@ export class SupabaseSaleRepository implements ISaleRepository {
   }
 
   async getSalesMetricsByCategory(
-    startDate: Date,
-    endDate: Date,
+    startDate: string,
+    endDate: string,
   ): Promise<{ category: string; quantity: number; revenue: number; profit: number }[]> {
     const supabase = this.supabase;
+    const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
 
     const { data, error } = await supabase
       .from("sale_items")
@@ -615,8 +617,8 @@ export class SupabaseSaleRepository implements ISaleRepository {
       `,
       )
       .eq("sales.status", "COMPLETED")
-      .gte("sales.created_at", startDate.toISOString())
-      .lte("sales.created_at", endDate.toISOString());
+      .gte("sales.created_at", start)
+      .lte("sales.created_at", end);
 
     if (error) {
       throw new Error(`Failed to fetch sales metrics: ${error.message}`);

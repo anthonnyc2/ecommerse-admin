@@ -2,10 +2,9 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import StatsClient from "./StatsClient";
-import { format, startOfMonth, endOfMonth } from "date-fns";
-import { TIMEZONE } from "@/lib/utils/date";
-import { toZonedTime, fromZonedTime } from "date-fns-tz";
-// ... (rest of imports)
+import { format } from "date-fns";
+import { TIMEZONE, getZonedStartOfMonth, getZonedEndOfMonth } from "@/lib/utils/date";
+import { toZonedTime } from "date-fns-tz";
 
 export const dynamic = "force-dynamic";
 
@@ -26,23 +25,18 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
 
   const zonedNow = toZonedTime(new Date(), TIMEZONE);
 
-  const defaultStart = startOfMonth(zonedNow);
-  const defaultEnd = endOfMonth(zonedNow);
+  const defaultStart = getZonedStartOfMonth(zonedNow);
+  const defaultEnd = getZonedEndOfMonth(zonedNow);
 
-  const startDate = params.start
-    ? fromZonedTime(`${params.start}T00:00:00`, TIMEZONE)
-    : defaultStart;
-  const endDate = params.end ? fromZonedTime(`${params.end}T23:59:59.999`, TIMEZONE) : defaultEnd;
-
-  const validStart = isNaN(startDate.getTime()) ? defaultStart : startDate;
-  const validEnd = isNaN(endDate.getTime()) ? defaultEnd : endDate;
+  const startDate = params.start || defaultStart;
+  const endDate = params.end || defaultEnd;
 
   // Pasamos fechas completas ISO para exactitud
   const [manualExpenses, sales] = await Promise.all([
-    expensesRepo.findByDateRange(validStart, validEnd),
+    expensesRepo.findByDateRange(startDate, endDate),
     salesRepo.getAllSales({
-      startDate: validStart.toISOString(),
-      endDate: validEnd.toISOString(),
+      startDate,
+      endDate,
     }),
   ]);
 
@@ -59,7 +53,7 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
       description: "Sumatoria de descuentos otorgados en ventas",
       amount: totalDiscounts,
       category: "Descuento en Ventas", // Category for the chart
-      date: validEnd,
+      date: new Date(endDate),
       note: "Gasto virtual generado automáticamente desde las ventas del periodo",
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -70,8 +64,8 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
     <div className="space-y-6">
       <StatsClient
         initialExpenses={expenses}
-        startDate={format(validStart, DATE_FORMAT)}
-        endDate={format(validEnd, DATE_FORMAT)}
+        startDate={format(new Date(startDate), DATE_FORMAT)}
+        endDate={format(new Date(endDate), DATE_FORMAT)}
       />
     </div>
   );

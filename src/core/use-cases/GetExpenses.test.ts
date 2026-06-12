@@ -45,8 +45,8 @@ describe("GetExpenses Use Case", () => {
   });
 
   it("debería llamar a findByDateRange si se proporcionan fechas correctas", async () => {
-    const start = new Date(START_DATE_STR);
-    const end = new Date("2024-03-31");
+    const start = START_DATE_STR;
+    const end = "2024-03-31";
     vi.mocked(mockExpenseRepository.findByDateRange).mockResolvedValue(mockExpenses);
 
     await getExpenses.execute(start, end);
@@ -55,8 +55,8 @@ describe("GetExpenses Use Case", () => {
   });
 
   it("debería lanzar un error si la fecha de inicio es mayor a la de fin", async () => {
-    const start = new Date("2024-03-31");
-    const end = new Date(START_DATE_STR);
+    const start = "2024-03-31";
+    const end = START_DATE_STR;
 
     await expect(getExpenses.execute(start, end)).rejects.toThrow(
       "La fecha de inicio no puede ser posterior a la fecha de fin.",

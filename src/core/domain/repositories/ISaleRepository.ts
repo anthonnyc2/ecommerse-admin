@@ -47,7 +47,7 @@ export interface ISaleRepository {
 
   // Analytics
   getSalesMetricsByCategory(
-    startDate: Date,
-    endDate: Date,
+    startDate: string,
+    endDate: string,
   ): Promise<{ category: string; quantity: number; revenue: number; profit: number }[]>;
 }

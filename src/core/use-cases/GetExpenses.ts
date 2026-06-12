@@ -4,7 +4,7 @@ import { Expense } from "../domain/entities/Expense";
 export class GetExpenses {
   constructor(private expenseRepository: IExpenseRepository) {}
 
-  async execute(startDate?: Date, endDate?: Date): Promise<Expense[]> {
+  async execute(startDate?: string, endDate?: string): Promise<Expense[]> {
     if (startDate && endDate) {
       if (startDate > endDate) {
         throw new Error("La fecha de inicio no puede ser posterior a la fecha de fin.");

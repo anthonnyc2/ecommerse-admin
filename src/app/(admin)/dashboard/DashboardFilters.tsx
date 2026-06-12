@@ -4,9 +4,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { formatToZonedISODate, TIMEZONE } from "@/lib/utils/date";
+import {
+  getZonedStartOfDay,
+  getZonedEndOfDay,
+  getZonedStartOfMonth,
+  getZonedEndOfMonth,
+  TIMEZONE,
+} from "@/lib/utils/date";
 import { toZonedTime } from "date-fns-tz";
-import { subDays, startOfMonth, endOfMonth, subMonths } from "date-fns";
+import { subDays, subMonths } from "date-fns";
 
 export default function DashboardFilters() {
   const router = useRouter();
@@ -65,18 +71,18 @@ export default function DashboardFilters() {
     let end = "";
 
     if (preset === "today") {
-      start = formatToZonedISODate(zonedNow);
-      end = start;
+      start = getZonedStartOfDay(zonedNow);
+      end = getZonedEndOfDay(zonedNow);
     } else if (preset === "week") {
-      start = formatToZonedISODate(subDays(zonedNow, 7));
-      end = formatToZonedISODate(zonedNow);
+      start = getZonedStartOfDay(subDays(zonedNow, 7));
+      end = getZonedEndOfDay(zonedNow);
     } else if (preset === "month") {
-      start = formatToZonedISODate(startOfMonth(zonedNow));
-      end = formatToZonedISODate(endOfMonth(zonedNow));
+      start = getZonedStartOfMonth(zonedNow);
+      end = getZonedEndOfMonth(zonedNow);
     } else if (preset === "lastMonth") {
       const lastMonth = subMonths(zonedNow, 1);
-      start = formatToZonedISODate(startOfMonth(lastMonth));
-      end = formatToZonedISODate(endOfMonth(lastMonth));
+      start = getZonedStartOfMonth(lastMonth);
+      end = getZonedEndOfMonth(lastMonth);
     }
 
     setStartDate(start);
