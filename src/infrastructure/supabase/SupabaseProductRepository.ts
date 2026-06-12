@@ -152,6 +152,111 @@ export class SupabaseProductRepository implements IProductRepository {
     }));
   }
 
+  async getPaginatedProducts(options: {
+    page: number;
+    limit: number;
+    search?: string;
+    category?: string;
+    color?: string;
+    status?: "active" | "inactive";
+    stockLevel?: "low" | "out";
+    sortBy?: "recent" | "name" | "price-asc" | "price-desc";
+  }): Promise<{ products: ProductWithDetails[]; total: number }> {
+    const from = (options.page - 1) * options.limit;
+    const to = from + options.limit - 1;
+
+    let query = this.supabase.from("products").select(
+      `
+        *,
+        categories (code),
+        product_variants (*, inventory(*)),
+        product_images (*)
+      `,
+      { count: "exact" },
+    );
+
+    if (options.search) {
+      const term = options.search.trim();
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%`);
+      }
+    }
+
+    if (options.category) {
+      query = query.eq("category", options.category);
+    }
+
+    if (options.color) {
+      query = query.eq("product_variants.color", options.color);
+    }
+
+    if (options.status === "active") {
+      query = query.eq("active", true);
+    } else if (options.status === "inactive") {
+      query = query.eq("active", false);
+    }
+
+    if (options.sortBy === "name") {
+      query = query.order("name", { ascending: true });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
+
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) throw new Error(error.message);
+
+    const rawProducts = (data as unknown as DbProductWithRelations[]) || [];
+
+    let products = rawProducts.map((item) => ({
+      id: item.id,
+      name: item.name,
+      slug: item.slug,
+      description: item.description,
+      category: item.category,
+      categoryId: item.category_id,
+      categoryCode: item.categories?.code,
+      brand: item.brand,
+      active: item.active,
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      variants: item.product_variants.map(mapVariant),
+      images: item.product_images.map(mapImage),
+      _raw: item,
+    }));
+
+    if (options.stockLevel) {
+      products = products.filter((p) => {
+        const totalStock = p._raw.product_variants.reduce(
+          (acc, pv) => acc + getStock(pv.inventory),
+          0,
+        );
+        if (options.stockLevel === "out") return totalStock === 0;
+        if (options.stockLevel === "low") return totalStock > 0 && totalStock <= 10;
+        return true;
+      });
+    }
+
+    if (options.sortBy === "price-asc") {
+      products.sort((a, b) => {
+        const minA = Math.min(...a.variants.map((v) => v.price));
+        const minB = Math.min(...b.variants.map((v) => v.price));
+        return minA - minB;
+      });
+    } else if (options.sortBy === "price-desc") {
+      products.sort((a, b) => {
+        const minA = Math.min(...a.variants.map((v) => v.price));
+        const minB = Math.min(...b.variants.map((v) => v.price));
+        return minB - minA;
+      });
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const cleanProducts = products.map(({ _raw, ...p }) => p);
+
+    return { products: cleanProducts, total: count || 0 };
+  }
+
   async getProductCount(): Promise<number> {
     const { count, error } = await this.supabase
       .from("products")

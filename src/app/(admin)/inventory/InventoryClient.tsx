@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter, usePathname } from "next/navigation";
 import { RestockForm } from "./RestockForm";
 import { Variant as ProductVariantSearch } from "@/components/ProductSearch";
 import InventoryFilters, { InventoryFilterState } from "./InventoryFilters";
@@ -29,10 +30,26 @@ type StockItem = Inventory & {
 
 interface InventoryClientProps {
   initialStock: StockItem[];
+  total: number;
+  currentPage: number;
+  search: string;
+  stockStatus?: "in-stock" | "out-of-stock";
+  itemsPerPage: number;
   availableVariants: ProductVariantSearch[];
 }
 
-export default function InventoryClient({ initialStock, availableVariants }: InventoryClientProps) {
+export default function InventoryClient({
+  initialStock,
+  total,
+  currentPage,
+  search,
+  stockStatus,
+  itemsPerPage,
+  availableVariants,
+}: InventoryClientProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+
   const getStockStatusClass = (stock: number) => {
     if (stock > 10) {
       return "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-100 dark:border-green-900/50";
@@ -45,45 +62,38 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
 
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
   const [filters, setFilters] = useState<InventoryFilterState>({
-    search: "",
-    stockStatus: "all",
+    search,
+    stockStatus: stockStatus || "all",
   });
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
-  const handleSetFilters: typeof setFilters = (newVal) => {
+  const handleSetFilters = (newVal: InventoryFilterState) => {
     setFilters(newVal);
-    setCurrentPage(1);
   };
 
-  const filteredStock = useMemo(() => {
-    let result = [...initialStock];
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.stockStatus !== "all") params.set("stockStatus", filters.stockStatus);
 
-    // Search filter
-    if (filters.search) {
-      const query = filters.search.toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.productData?.name.toLowerCase().includes(query) ||
-          item.variantData?.sku.toLowerCase().includes(query),
-      );
-    }
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
 
-    // Stock status filter
-    if (filters.stockStatus === "in-stock") {
-      result = result.filter((item) => item.stock > 0);
-    } else if (filters.stockStatus === "out-of-stock") {
-      result = result.filter((item) => item.stock === 0);
-    }
+    router.push(url, { scroll: false });
+  }, [filters, pathname, router]);
 
-    return result;
-  }, [initialStock, filters]);
+  const totalPages = Math.ceil(total / itemsPerPage);
 
-  const totalPages = Math.ceil(filteredStock.length / itemsPerPage);
-  const paginatedStock = filteredStock.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  );
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.stockStatus !== "all") params.set("stockStatus", filters.stockStatus);
+    if (page > 1) params.set("page", page.toString());
+
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
+
+    router.push(url);
+  };
 
   return (
     <div className="space-y-6">
@@ -145,7 +155,7 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
-                  {paginatedStock.map((item) => (
+                  {initialStock.map((item) => (
                     <tr
                       key={item.variantId}
                       className="hover:bg-neutral-100/50 dark:hover:bg-neutral-900/40 transition-colors group"
@@ -191,7 +201,7 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                     </tr>
                   ))}
 
-                  {paginatedStock.length === 0 && (
+                  {initialStock.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-sm text-neutral-500">
                         {(() => {
@@ -218,10 +228,9 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                       </span>{" "}
                       a{" "}
                       <span className="font-black text-foreground">
-                        {Math.min(currentPage * itemsPerPage, filteredStock.length)}
+                        {Math.min(currentPage * itemsPerPage, total)}
                       </span>{" "}
-                      de <span className="font-black text-foreground">{filteredStock.length}</span>{" "}
-                      resultados
+                      de <span className="font-black text-foreground">{total}</span> resultados
                     </p>
                   </div>
                   <div>
@@ -230,7 +239,7 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                       aria-label="Pagination"
                     >
                       <Button
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        onClick={() => handlePageChange(currentPage - 1)}
                         disabled={currentPage === 1}
                         variant="outline"
                         size="icon"
@@ -249,7 +258,7 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                           return (
                             <Button
                               key={i + 1}
-                              onClick={() => setCurrentPage(i + 1)}
+                              onClick={() => handlePageChange(i + 1)}
                               variant={currentPage === i + 1 ? "primary" : "outline"}
                               className="rounded-none border-x-0"
                             >
@@ -283,7 +292,7 @@ export default function InventoryClient({ initialStock, availableVariants }: Inv
                       })}
 
                       <Button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        onClick={() => handlePageChange(currentPage + 1)}
                         disabled={currentPage === totalPages}
                         variant="outline"
                         size="icon"

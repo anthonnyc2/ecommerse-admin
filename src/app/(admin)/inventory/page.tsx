@@ -10,17 +10,34 @@ export const metadata: Metadata = {
   title: "Control de Stock",
 };
 
-export default async function InventoryPage() {
+const ITEMS_PER_PAGE = 10;
+
+export default async function InventoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; stockStatus?: string; page?: string }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const search = resolvedSearch.q || "";
+  const stockStatus = (resolvedSearch.stockStatus as "in-stock" | "out-of-stock") || undefined;
+  const currentPage = Number(resolvedSearch.page) || 1;
+
   const supabase = await createClient();
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const [stockItems, allProducts] = await Promise.all([
-    inventoryRepo.getAllStock().catch(() => []),
+  const [paginatedResult, allProducts] = await Promise.all([
+    inventoryRepo
+      .getPaginatedStock({
+        page: currentPage,
+        limit: ITEMS_PER_PAGE,
+        search,
+        stockStatus,
+      })
+      .catch(() => ({ stock: [], total: 0 })),
     productRepo.getAllProducts().catch(() => []),
   ]);
 
-  // Only show variants from ACTIVE products in the restock dropdown
   const availableVariants = allProducts
     .filter((p) => p.active)
     .flatMap((p) =>
@@ -31,7 +48,7 @@ export default async function InventoryPage() {
         sku: v.sku,
         price: v.price,
         compareAtPrice: v.compareAtPrice,
-        stock: stockItems.find((s) => s.variantId === v.id)?.stock || 0,
+        stock: 0,
         color: v.color,
         size: v.size,
         imageUrl: p.images[0]?.url || null,
@@ -40,7 +57,12 @@ export default async function InventoryPage() {
 
   return (
     <InventoryClient
-      initialStock={stockItems}
+      initialStock={paginatedResult.stock}
+      total={paginatedResult.total}
+      currentPage={currentPage}
+      search={search}
+      stockStatus={stockStatus}
+      itemsPerPage={ITEMS_PER_PAGE}
       availableVariants={availableVariants}
     />
   );

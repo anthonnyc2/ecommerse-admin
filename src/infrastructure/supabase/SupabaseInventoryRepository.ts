@@ -93,6 +93,106 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     });
   }
 
+  async getPaginatedStock(options: {
+    page: number;
+    limit: number;
+    search?: string;
+    stockStatus?: "in-stock" | "out-of-stock";
+  }): Promise<{
+    stock: (Inventory & {
+      variantData: {
+        sku: string;
+        size: string | null;
+        color: string | null;
+      } | null;
+      productData: {
+        name: string;
+        imageUrl?: string | null;
+      } | null;
+    })[];
+    total: number;
+  }> {
+    const from = (options.page - 1) * options.limit;
+    const to = from + options.limit - 1;
+
+    let query = this.supabase.from("inventory").select(
+      `
+        *,
+        product_variants (
+          sku, size, color,
+          products (
+            name,
+            product_images (url, color)
+          )
+        )
+      `,
+      { count: "exact" },
+    );
+
+    if (options.search) {
+      const term = options.search.trim();
+      if (term) {
+        query = query.or(`sku.ilike.%${term}%,products.name.ilike.%${term}%`, {
+          referencedTable: "product_variants",
+        });
+      }
+    }
+
+    if (options.stockStatus === "in-stock") {
+      query = query.gt("stock", 0);
+    } else if (options.stockStatus === "out-of-stock") {
+      query = query.eq("stock", 0);
+    }
+
+    query = query.order("updated_at", { ascending: false });
+
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) throw new Error(error.message);
+
+    const stock = (data as unknown as DbInventoryWithRelations[]).map((item) => {
+      const variantData = item.product_variants
+        ? {
+            sku: item.product_variants.sku,
+            size: item.product_variants.size,
+            color: item.product_variants.color,
+          }
+        : null;
+
+      const imageUrl =
+        item.product_variants?.products?.product_images?.find(
+          (img) => img.color === item.product_variants?.color,
+        )?.url ||
+        item.product_variants?.products?.product_images?.[0]?.url ||
+        null;
+
+      const productData = item.product_variants?.products
+        ? {
+            name: item.product_variants.products.name,
+            imageUrl,
+          }
+        : null;
+
+      return {
+        variantId: item.variant_id,
+        stock: item.stock,
+        updatedAt: item.updated_at,
+        variantData,
+        productData,
+      };
+    });
+
+    return { stock, total: count || 0 };
+  }
+
+  async getStockMap(): Promise<Map<string, number>> {
+    const { data, error } = await this.supabase.from("inventory").select("variant_id, stock");
+
+    if (error) throw new Error(error.message);
+
+    return new Map((data || []).map((r) => [r.variant_id, r.stock]));
+  }
+
   async updateStock(
     variantId: string,
     quantity: number,

@@ -32,6 +32,12 @@ export interface ISaleRepository {
 
   // Customers
   getAllCustomers(): Promise<Customer[]>;
+  getPaginatedCustomers(options: {
+    page: number;
+    limit: number;
+    search?: string;
+    sortBy?: "name" | "recent";
+  }): Promise<{ customers: Customer[]; total: number }>;
   getCustomerById(id: string): Promise<Customer | null>;
   createCustomer(customer: Omit<Customer, "id" | "createdAt">): Promise<Customer>;
   updateCustomer(

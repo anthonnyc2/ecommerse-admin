@@ -22,6 +22,16 @@ export type CatalogSortBy = "price-asc" | "price-desc" | "name-asc" | "name-desc
 
 export interface IProductRepository {
   getAllProducts(): Promise<ProductWithDetails[]>;
+  getPaginatedProducts(options: {
+    page: number;
+    limit: number;
+    search?: string;
+    category?: string;
+    color?: string;
+    status?: "active" | "inactive";
+    stockLevel?: "low" | "out";
+    sortBy?: "recent" | "name" | "price-asc" | "price-desc";
+  }): Promise<{ products: ProductWithDetails[]; total: number }>;
   getProductCount(): Promise<number>;
   getCatalogProducts(
     filters?: CatalogFilters,

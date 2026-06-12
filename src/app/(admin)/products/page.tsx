@@ -12,14 +12,49 @@ export const metadata: Metadata = {
   title: "Listado de Productos",
 };
 
-export default async function ProductsPage() {
+const ITEMS_PER_PAGE = 10;
+
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    color?: string;
+    status?: string;
+    stock?: string;
+    sort?: string;
+    page?: string;
+  }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const search = resolvedSearch.q || "";
+  const category = resolvedSearch.category || "";
+  const color = resolvedSearch.color || "";
+  const status = (resolvedSearch.status as "active" | "inactive") || undefined;
+  const stock = (resolvedSearch.stock as "low" | "out") || undefined;
+  const sortBy =
+    (resolvedSearch.sort as "recent" | "name" | "price-asc" | "price-desc") || "recent";
+  const currentPage = Number(resolvedSearch.page) || 1;
+
   const supabase = await createClient();
   const repository = new SupabaseProductRepository(supabase);
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
-  const [products, stock] = await Promise.all([
-    repository.getAllProducts().catch(() => []),
-    inventoryRepo.getAllStock().catch(() => []),
+  const [paginatedResult, stockMap] = await Promise.all([
+    repository
+      .getPaginatedProducts({
+        page: currentPage,
+        limit: ITEMS_PER_PAGE,
+        search,
+        category,
+        color,
+        status,
+        stockLevel: stock,
+        sortBy,
+      })
+      .catch(() => ({ products: [], total: 0 })),
+    inventoryRepo.getStockMap().catch(() => new Map<string, number>()),
   ]);
 
   return (
@@ -38,7 +73,19 @@ export default async function ProductsPage() {
         </div>
       </div>
 
-      <ProductsClient products={products} stock={stock} />
+      <ProductsClient
+        products={paginatedResult.products}
+        total={paginatedResult.total}
+        currentPage={currentPage}
+        search={search}
+        category={category}
+        color={color}
+        status={status}
+        stock={stock}
+        sortBy={sortBy}
+        itemsPerPage={ITEMS_PER_PAGE}
+        stockMap={stockMap}
+      />
     </div>
   );
 }

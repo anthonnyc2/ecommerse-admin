@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
 import {
   UserIcon,
   PhoneIcon,
@@ -16,50 +17,57 @@ import { Button } from "@/components/ui/Button";
 
 interface CustomersClientProps {
   customers: Customer[];
+  total: number;
+  currentPage: number;
+  search: string;
+  sortBy: string;
+  itemsPerPage: number;
 }
 
-export default function CustomersClient({ customers: initialCustomers }: CustomersClientProps) {
-  const [filters, setFilters] = useState<CustomerFilterState>({
-    search: "",
-    sortBy: "name",
-  });
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+export default function CustomersClient({
+  customers,
+  total,
+  currentPage,
+  search,
+  sortBy,
+  itemsPerPage,
+}: CustomersClientProps) {
+  const router = useRouter();
+  const pathname = usePathname();
 
-  const handleSetFilters: typeof setFilters = (newVal) => {
+  const [filters, setFilters] = useState<CustomerFilterState>({
+    search,
+    sortBy: sortBy as "name" | "recent",
+  });
+
+  const handleSetFilters = (newVal: CustomerFilterState) => {
     setFilters(newVal);
-    setCurrentPage(1);
   };
 
-  const filteredCustomers = useMemo(() => {
-    let result = [...initialCustomers];
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.sortBy !== "name") params.set("sort", filters.sortBy);
 
-    // Search
-    if (filters.search) {
-      const query = filters.search.toLowerCase();
-      result = result.filter(
-        (c) =>
-          c.name.toLowerCase().includes(query) ||
-          c.email?.toLowerCase().includes(query) ||
-          c.phone?.toLowerCase().includes(query),
-      );
-    }
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
 
-    // Sort
-    result.sort((a, b) => {
-      if (filters.sortBy === "name") return a.name.localeCompare(b.name);
-      // Default: recent (by createdAt)
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-    });
+    router.push(url, { scroll: false });
+  }, [filters, pathname, router]);
 
-    return result;
-  }, [initialCustomers, filters]);
+  const totalPages = Math.ceil(total / itemsPerPage);
 
-  const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage);
-  const paginatedCustomers = filteredCustomers.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  );
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.sortBy !== "name") params.set("sort", filters.sortBy);
+    if (page > 1) params.set("page", page.toString());
+
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
+
+    router.push(url);
+  };
 
   return (
     <div className="space-y-2">
@@ -84,7 +92,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
-                  {paginatedCustomers.map((customer) => (
+                  {customers.map((customer) => (
                     <tr
                       key={customer.id}
                       className="hover:bg-neutral-50/50 dark:hover:bg-neutral-900/50 transition-colors group"
@@ -153,7 +161,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                     </tr>
                   ))}
 
-                  {filteredCustomers.length === 0 && (
+                  {customers.length === 0 && (
                     <tr>
                       <td colSpan={3} className="py-20 text-center">
                         <div className="flex flex-col items-center gap-3">
@@ -195,11 +203,9 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                       </span>{" "}
                       a{" "}
                       <span className="font-black text-foreground">
-                        {Math.min(currentPage * itemsPerPage, filteredCustomers.length)}
+                        {Math.min(currentPage * itemsPerPage, total)}
                       </span>{" "}
-                      de{" "}
-                      <span className="font-black text-foreground">{filteredCustomers.length}</span>{" "}
-                      resultados
+                      de <span className="font-black text-foreground">{total}</span> resultados
                     </p>
                   </div>
                   <div>
@@ -208,7 +214,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                       aria-label="Pagination"
                     >
                       <Button
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        onClick={() => handlePageChange(currentPage - 1)}
                         disabled={currentPage === 1}
                         variant="outline"
                         size="icon"
@@ -218,9 +224,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                         <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
                       </Button>
 
-                      {/* Generating limited page numbers if there are too many */}
                       {[...Array(totalPages)].map((_, i) => {
-                        // Show first, last, current, and one before/after current
                         if (
                           i === 0 ||
                           i === totalPages - 1 ||
@@ -229,7 +233,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                           return (
                             <Button
                               key={i + 1}
-                              onClick={() => setCurrentPage(i + 1)}
+                              onClick={() => handlePageChange(i + 1)}
                               variant={currentPage === i + 1 ? "primary" : "outline"}
                               className={`rounded-none border-r-0 last:border-r ${
                                 currentPage === i + 1
@@ -242,7 +246,6 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                           );
                         }
 
-                        // Show ellipsis if there's a gap
                         if (i === 1 && currentPage > 3) {
                           return (
                             <span
@@ -268,7 +271,7 @@ export default function CustomersClient({ customers: initialCustomers }: Custome
                       })}
 
                       <Button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        onClick={() => handlePageChange(currentPage + 1)}
                         disabled={currentPage === totalPages}
                         variant="outline"
                         size="icon"

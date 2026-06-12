@@ -325,6 +325,47 @@ export class SupabaseSaleRepository implements ISaleRepository {
     }));
   }
 
+  async getPaginatedCustomers(options: {
+    page: number;
+    limit: number;
+    search?: string;
+    sortBy?: "name" | "recent";
+  }): Promise<{ customers: Customer[]; total: number }> {
+    const from = (options.page - 1) * options.limit;
+    const to = from + options.limit - 1;
+
+    let query = this.supabase.from("customers").select("*", { count: "exact" });
+
+    if (options.search) {
+      const term = options.search.trim();
+      if (term) {
+        query = query.or(`name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
+      }
+    }
+
+    if (options.sortBy === "recent") {
+      query = query.order("created_at", { ascending: false });
+    } else {
+      query = query.order("name", { ascending: true });
+    }
+
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) throw new Error(error.message);
+
+    return {
+      customers: (data as unknown as DbCustomer[]).map((item) => ({
+        id: item.id,
+        name: item.name,
+        email: item.email,
+        phone: item.phone,
+        note: item.note,
+        createdAt: item.created_at,
+      })),
+      total: count || 0,
+    };
+  }
+
   getCustomerById = cache(async (id: string): Promise<Customer | null> => {
     const supabase = this.supabase;
     const { data, error } = await supabase.from("customers").select("*").eq("id", id).single();

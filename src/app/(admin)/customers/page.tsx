@@ -11,10 +11,28 @@ export const metadata: Metadata = {
   title: "Mi Cartera de Clientes",
 };
 
-export default async function CustomersPage() {
+const ITEMS_PER_PAGE = 10;
+
+export default async function CustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; sort?: string; page?: string }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const search = resolvedSearch.q || "";
+  const sortBy = (resolvedSearch.sort as "name" | "recent") || "name";
+  const currentPage = Number(resolvedSearch.page) || 1;
+
   const supabase = await createClient();
   const repository = new SupabaseSaleRepository(supabase);
-  const customers = await repository.getAllCustomers().catch(() => []);
+  const { customers, total } = await repository
+    .getPaginatedCustomers({
+      page: currentPage,
+      limit: ITEMS_PER_PAGE,
+      search,
+      sortBy,
+    })
+    .catch(() => ({ customers: [], total: 0 }));
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
@@ -38,7 +56,14 @@ export default async function CustomersPage() {
         </div>
       </div>
 
-      <CustomersClient customers={customers} />
+      <CustomersClient
+        customers={customers}
+        total={total}
+        currentPage={currentPage}
+        search={search}
+        sortBy={sortBy}
+        itemsPerPage={ITEMS_PER_PAGE}
+      />
     </div>
   );
 }

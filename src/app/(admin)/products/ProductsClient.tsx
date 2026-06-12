@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import ProductFilters, { FilterState } from "./ProductFilters";
 import { ProductWithDetails } from "@/core/domain/entities/Product";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
@@ -16,34 +16,51 @@ import { Button } from "@/components/ui/Button";
 
 interface ProductsClientProps {
   products: ProductWithDetails[];
-  stock: { variantId: string; stock: number }[];
+  total: number;
+  currentPage: number;
+  search: string;
+  category: string;
+  color: string;
+  status?: "active" | "inactive";
+  stock?: "low" | "out";
+  sortBy: string;
+  itemsPerPage: number;
+  stockMap: Map<string, number>;
 }
 
 const calculateTotalStock = (product: ProductWithDetails, stockMap: Map<string, number>) => {
   return product.variants.reduce((acc, v) => acc + (stockMap.get(v.id) || 0), 0);
 };
 
-export default function ProductsClient({ products: initialProducts, stock }: ProductsClientProps) {
+export default function ProductsClient({
+  products,
+  total,
+  currentPage,
+  search,
+  category,
+  color,
+  status,
+  stock,
+  sortBy,
+  itemsPerPage,
+  stockMap,
+}: ProductsClientProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const pathname = usePathname();
 
   const [filters, setFilters] = useState<FilterState>({
-    search: searchParams.get("q") || "",
-    category: searchParams.get("category") || "",
-    color: searchParams.get("color") || "",
-    status: (searchParams.get("status") as FilterState["status"]) || "all",
-    stock: (searchParams.get("stock") as FilterState["stock"]) || "all",
-    sortBy: (searchParams.get("sort") as FilterState["sortBy"]) || "recent",
+    search,
+    category,
+    color,
+    status: status || "all",
+    stock: stock || "all",
+    sortBy: (sortBy as FilterState["sortBy"]) || "recent",
   });
-  const [currentPage, setCurrentPage] = useState(Number(searchParams.get("page")) || 1);
-  const itemsPerPage = 10;
 
-  const stockMap = useMemo(() => {
-    return new Map(stock.map((s) => [s.variantId, s.stock]));
-  }, [stock]);
+  const handleSetFilters = (newVal: FilterState) => {
+    setFilters(newVal);
+  };
 
-  // Sync state to URL
   useEffect(() => {
     const params = new URLSearchParams();
     if (filters.search) params.set("q", filters.search);
@@ -52,100 +69,38 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
     if (filters.status !== "all") params.set("status", filters.status);
     if (filters.stock !== "all") params.set("stock", filters.stock);
     if (filters.sortBy !== "recent") params.set("sort", filters.sortBy);
-    if (currentPage > 1) params.set("page", currentPage.toString());
 
     const queryString = params.toString();
     const url = queryString ? `${pathname}?${queryString}` : pathname;
 
-    router.replace(url, { scroll: false });
-  }, [filters, currentPage, pathname, router]);
+    router.push(url, { scroll: false });
+  }, [filters, pathname, router]);
 
-  const handleSetFilters = (newVal: FilterState) => {
-    setFilters(newVal);
-    setCurrentPage(1);
+  const totalPages = Math.ceil(total / itemsPerPage);
+
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set("q", filters.search);
+    if (filters.category) params.set("category", filters.category);
+    if (filters.color) params.set("color", filters.color);
+    if (filters.status !== "all") params.set("status", filters.status);
+    if (filters.stock !== "all") params.set("stock", filters.stock);
+    if (filters.sortBy !== "recent") params.set("sort", filters.sortBy);
+    if (page > 1) params.set("page", page.toString());
+
+    const queryString = params.toString();
+    const url = queryString ? `${pathname}?${queryString}` : pathname;
+
+    router.push(url);
   };
 
-  // Extract unique categories and colors for filters
-  const categories = useMemo(() => {
-    const cats = new Set(initialProducts.map((p) => p.category).filter(Boolean));
-    return Array.from(cats) as string[];
-  }, [initialProducts]);
+  const categories = Array.from(
+    new Set(products.map((p) => p.category).filter(Boolean)),
+  ) as string[];
 
-  const colors = useMemo(() => {
-    const cols = new Set<string>();
-    initialProducts.forEach((p) => {
-      p.variants.forEach((v) => {
-        if (v.color) cols.add(v.color);
-      });
-    });
-    return Array.from(cols);
-  }, [initialProducts]);
-
-  const filteredProducts = useMemo(() => {
-    let result = [...initialProducts];
-
-    // Search
-    if (filters.search) {
-      const query = filters.search.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.description?.toLowerCase().includes(query) ||
-          p.variants.some((v) => v.sku.toLowerCase().includes(query)),
-      );
-    }
-
-    // Category
-    if (filters.category) {
-      result = result.filter((p) => p.category === filters.category);
-    }
-
-    // Color
-    if (filters.color) {
-      result = result.filter((p) => p.variants.some((v) => v.color === filters.color));
-    }
-
-    // Status
-    if (filters.status !== "all") {
-      result = result.filter((p) => p.active === (filters.status === "active"));
-    }
-
-    // Stock Level
-    if (filters.stock !== "all") {
-      result = result.filter((p) => {
-        const productStock = calculateTotalStock(p, stockMap);
-
-        if (filters.stock === "out") return productStock === 0;
-        if (filters.stock === "low") return productStock > 0 && productStock <= 10;
-        return true;
-      });
-    }
-
-    // Sort
-    result.sort((a, b) => {
-      if (filters.sortBy === "name") return a.name.localeCompare(b.name);
-      if (filters.sortBy === "price-asc") {
-        const priceA = a.variants[0]?.price || 0;
-        const priceB = b.variants[0]?.price || 0;
-        return priceA - priceB;
-      }
-      if (filters.sortBy === "price-desc") {
-        const priceA = a.variants[0]?.price || 0;
-        const priceB = b.variants[0]?.price || 0;
-        return priceB - priceA;
-      }
-      // Default: recent (by createdAt)
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-    });
-
-    return result;
-  }, [initialProducts, filters, stockMap]);
-
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
-  const paginatedProducts = filteredProducts.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  );
+  const colors = Array.from(
+    new Set(products.flatMap((p) => p.variants.map((v) => v.color).filter(Boolean))),
+  ) as string[];
 
   return (
     <div className="space-y-2">
@@ -181,7 +136,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
-                  {paginatedProducts.map((product) => (
+                  {products.map((product) => (
                     <tr
                       key={product.id}
                       onClick={() => router.push(`/products/${product.id}/detail`)}
@@ -308,7 +263,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                     </tr>
                   ))}
 
-                  {filteredProducts.length === 0 && (
+                  {products.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-20 text-center">
                         <div className="flex flex-col items-center gap-3">
@@ -354,11 +309,9 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                       </span>{" "}
                       a{" "}
                       <span className="font-black text-foreground">
-                        {Math.min(currentPage * itemsPerPage, filteredProducts.length)}
+                        {Math.min(currentPage * itemsPerPage, total)}
                       </span>{" "}
-                      de{" "}
-                      <span className="font-black text-foreground">{filteredProducts.length}</span>{" "}
-                      productos
+                      de <span className="font-black text-foreground">{total}</span> productos
                     </p>
                   </div>
                   <div>
@@ -367,7 +320,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                       aria-label="Pagination"
                     >
                       <button
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        onClick={() => handlePageChange(currentPage - 1)}
                         disabled={currentPage === 1}
                         className="relative inline-flex items-center rounded-l-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
                       >
@@ -384,7 +337,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                           return (
                             <button
                               key={i + 1}
-                              onClick={() => setCurrentPage(i + 1)}
+                              onClick={() => handlePageChange(i + 1)}
                               className={`relative inline-flex items-center px-4 py-2 text-sm font-bold ring-1 ring-inset ring-card-border focus:z-20 transition-colors ${
                                 currentPage === i + 1
                                   ? "z-10 bg-foreground text-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
@@ -421,7 +374,7 @@ export default function ProductsClient({ products: initialProducts, stock }: Pro
                       })}
 
                       <button
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        onClick={() => handlePageChange(currentPage + 1)}
                         disabled={currentPage === totalPages}
                         className="relative inline-flex items-center rounded-r-xl px-2 py-2 text-muted ring-1 ring-inset ring-card-border hover:bg-neutral-50 dark:hover:bg-neutral-800 focus:z-20 disabled:opacity-50 transition-colors"
                       >
