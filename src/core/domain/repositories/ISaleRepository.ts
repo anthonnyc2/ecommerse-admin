@@ -50,4 +50,15 @@ export interface ISaleRepository {
     startDate: string,
     endDate: string,
   ): Promise<{ category: string; quantity: number; revenue: number; profit: number }[]>;
+
+  getSalesOverview(
+    startDate: string,
+    endDate: string,
+  ): Promise<{
+    transactionCount: number;
+    totalDiscounts: number;
+    byPaymentMethod: { method: string; count: number; revenue: number }[];
+    byTag: { tag: string; count: number; revenue: number }[];
+    dailyTrend: { date: string; revenue: number; transactions: number }[];
+  }>;
 }

@@ -20,38 +20,34 @@ import {
   ChartPieIcon,
   ChartBarIcon,
   PresentationChartLineIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
 } from "@heroicons/react/24/outline";
-import { CurrencyDollarIcon } from "@heroicons/react/24/solid";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
-
-interface SalesMetric {
-  category: string;
-  quantity: number;
-  revenue: number;
-  profit: number;
-}
+import { formatToZonedISODate } from "@/lib/utils/date";
+import { SalesStatsResult } from "@/core/use-cases/GetSalesStats";
 
 type ChartValue = number | string | readonly (string | number)[] | undefined;
 
 interface Props {
-  initialMetrics: SalesMetric[];
+  stats: SalesStatsResult;
   startDate: Date;
   endDate: Date;
 }
 
 const COLORS = [
-  "#3b82f6", // Blue
-  "#10b981", // Emerald
-  "#f59e0b", // Amber
-  "#ef4444", // Red
-  "#8b5cf6", // Violet
-  "#ec4899", // Pink
-  "#06b6d4", // Cyan
-  "#84cc16", // Lime
-  "#6366f1", // Indigo
-  "#f97316", // Orange
+  "#3b82f6",
+  "#10b981",
+  "#f59e0b",
+  "#ef4444",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
+  "#84cc16",
+  "#6366f1",
+  "#f97316",
 ];
 
 const CHART_TOOLTIP_STYLE = {
@@ -64,9 +60,66 @@ const CHART_TOOLTIP_STYLE = {
   color: "var(--foreground)",
 };
 
-import { formatToZonedISODate } from "@/lib/utils/date";
+function DeltaBadge({ value }: { value: number }) {
+  if (value === 0) {
+    return (
+      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted">
+        0%
+      </span>
+    );
+  }
+  const isPositive = value > 0;
+  const color = isPositive
+    ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+    : "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400";
+  const Icon = isPositive ? ArrowUpIcon : ArrowDownIcon;
+  const absValue = Math.abs(value).toFixed(1);
+  return (
+    <span
+      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 ${color}`}
+    >
+      <Icon className="w-3 h-3" />
+      {absValue}%
+    </span>
+  );
+}
 
-export default function SalesStatsClient({ initialMetrics, startDate, endDate }: Props) {
+function KpiCard({
+  label,
+  value,
+  delta,
+  badge,
+  accentColor,
+}: {
+  label: string;
+  value: string;
+  delta?: number;
+  badge?: string;
+  accentColor?: "emerald" | "blue" | "orange";
+}) {
+  const BORDER_COLORS: Record<string, string> = {
+    emerald: "ring-2 ring-emerald-500/10",
+    orange: "ring-2 ring-orange-500/10",
+  };
+  const borderColor = accentColor ? BORDER_COLORS[accentColor] || "" : "";
+  const cardClasses = `bg-card p-5 rounded-3xl border border-card-border shadow-sm transition-all ${borderColor}`;
+  return (
+    <div className={cardClasses}>
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none">
+          {label}
+        </p>
+        {delta !== undefined && <DeltaBadge value={delta} />}
+      </div>
+      <p className="text-2xl font-black text-foreground">{value}</p>
+      {badge && (
+        <p className="mt-2 text-[10px] text-muted font-bold uppercase tracking-tight">{badge}</p>
+      )}
+    </div>
+  );
+}
+
+export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
   const router = useRouter();
 
   const [dateRange, setDateRange] = useState({
@@ -79,15 +132,15 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
   };
 
   const totals = useMemo(() => {
-    const revenue = initialMetrics.reduce((sum, item) => sum + item.revenue, 0);
-    const quantity = initialMetrics.reduce((sum, item) => sum + item.quantity, 0);
-    const profit = initialMetrics.reduce((sum, item) => sum + item.profit, 0);
+    const revenue = stats.categoryMetrics.reduce((sum, item) => sum + item.revenue, 0);
+    const quantity = stats.categoryMetrics.reduce((sum, item) => sum + item.quantity, 0);
+    const profit = stats.categoryMetrics.reduce((sum, item) => sum + item.profit, 0);
     const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
     return { revenue, quantity, profit, margin };
-  }, [initialMetrics]);
+  }, [stats.categoryMetrics]);
 
   const chartData = useMemo(() => {
-    return initialMetrics.map((m) => ({
+    return stats.categoryMetrics.map((m) => ({
       name: m.category,
       revenue: m.revenue,
       quantity: m.quantity,
@@ -95,7 +148,7 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
       margin: m.revenue > 0 ? ((m.profit / m.revenue) * 100).toFixed(1) : "0.0",
       percentage: totals.revenue > 0 ? Number(((m.revenue / totals.revenue) * 100).toFixed(1)) : 0,
     }));
-  }, [initialMetrics, totals.revenue]);
+  }, [stats.categoryMetrics, totals.revenue]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 px-4 sm:px-0">
@@ -107,7 +160,6 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
         ]}
       />
 
-      {/* Header & Filters */}
       <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
         <div className="sm:flex sm:items-center sm:justify-between gap-6">
           <div className="flex items-center gap-3">
@@ -148,50 +200,48 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
         </div>
       </div>
 
-      {/* Main KPIs Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
-          <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none mb-2">
-            Ingresos Brutos
-          </p>
-          <p className="text-3xl font-black text-foreground">{formatCurrency(totals.revenue)}</p>
-          <div className="mt-4 flex items-center gap-2">
-            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-tight">
-              Total Facturado
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm ring-2 ring-emerald-500/10 active:ring-emerald-500/20 transition-all">
-          <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest leading-none mb-2">
-            Utilidad Bruta (Margen)
-          </p>
-          <div className="flex items-baseline gap-2">
-            <p className="text-3xl font-black text-foreground">{formatCurrency(totals.profit)}</p>
-            <span className="text-sm font-black text-emerald-600">{totals.margin.toFixed(1)}%</span>
-          </div>
-          <div className="mt-4 flex items-center gap-2 text-emerald-600">
-            <CurrencyDollarIcon className="w-4 h-4" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">
-              Ganancia Real Calculada
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
-          <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none mb-2">
-            Volumen de Entrega
-          </p>
-          <p className="text-3xl font-black text-foreground">{totals.quantity}</p>
-          <p className="mt-4 text-[10px] text-muted font-bold uppercase tracking-tight leading-none">
-            Ítems Producidos/Vendidos
-          </p>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <KpiCard
+          label="Ingresos Brutos"
+          value={formatCurrency(totals.revenue)}
+          delta={stats.deltas.revenue}
+          badge="Total Facturado"
+        />
+        <KpiCard
+          label="Utilidad Bruta"
+          value={formatCurrency(totals.profit)}
+          delta={stats.deltas.profit}
+          badge={`Margen ${totals.margin.toFixed(1)}%`}
+          accentColor="emerald"
+        />
+        <KpiCard
+          label="Volumen de Entrega"
+          value={totals.quantity.toLocaleString()}
+          delta={stats.deltas.quantity}
+          badge="Ítems Vendidos"
+        />
+        <KpiCard
+          label="Transacciones"
+          value={stats.overview.transactionCount.toLocaleString()}
+          delta={stats.deltas.transactionCount}
+          badge="Ventas Completadas"
+        />
+        <KpiCard
+          label="Ticket Promedio"
+          value={formatCurrency(stats.overview.averageTicket)}
+          delta={stats.deltas.averageTicket}
+          badge="Por Transacción"
+        />
+        <KpiCard
+          label="Descuentos"
+          value={formatCurrency(stats.overview.totalDiscounts)}
+          delta={stats.deltas.totalDiscounts}
+          badge="Total Otorgado"
+          accentColor="orange"
+        />
       </div>
 
-      {/* Charts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* Pie Chart: Participación en Ingresos */}
         <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
           <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-2 flex items-center gap-2">
             <ChartPieIcon className="w-4 h-4" />
@@ -228,7 +278,6 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
           </div>
         </div>
 
-        {/* Bar Chart: Volumen por Categoría */}
         <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
           <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
             <ChartBarIcon className="w-4 h-4" />
@@ -267,7 +316,6 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
           </div>
         </div>
 
-        {/* Percentage Share Chart */}
         <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
           <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
             <PresentationChartLineIcon className="w-4 h-4" />
@@ -317,7 +365,6 @@ export default function SalesStatsClient({ initialMetrics, startDate, endDate }:
         </div>
       </div>
 
-      {/* Detailed Summary Table */}
       <div className="bg-card rounded-3xl border border-card-border shadow-sm overflow-hidden flex flex-col">
         <div className="p-6 border-b border-card-border/50 bg-neutral-50/30 dark:bg-neutral-900/10">
           <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">

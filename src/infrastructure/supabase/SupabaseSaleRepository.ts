@@ -1,4 +1,5 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
+import { formatInTimeZone } from "date-fns-tz";
 import { cache } from "react";
 import { ISaleRepository } from "@/core/domain/repositories/ISaleRepository";
 import { Customer, Sale, SaleItem, SaleWithDetails } from "@/core/domain/entities/Sale";
@@ -655,5 +656,74 @@ export class SupabaseSaleRepository implements ISaleRepository {
         profit: stats.profit,
       }))
       .sort((a, b) => b.revenue - a.revenue);
+  }
+
+  async getSalesOverview(
+    startDate: string,
+    endDate: string,
+  ): Promise<{
+    transactionCount: number;
+    totalDiscounts: number;
+    byPaymentMethod: { method: string; count: number; revenue: number }[];
+    byTag: { tag: string; count: number; revenue: number }[];
+    dailyTrend: { date: string; revenue: number; transactions: number }[];
+  }> {
+    const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+
+    const { data, error } = await this.supabase
+      .from("sales")
+      .select("id, total, discount, payment_method, tags, created_at")
+      .eq("status", "COMPLETED")
+      .gte("created_at", start)
+      .lte("created_at", end);
+
+    if (error) throw new Error(`Failed to fetch sales overview: ${error.message}`);
+
+    let transactionCount = 0;
+    let totalDiscounts = 0;
+    const methodMap = new Map<string, { method: string; count: number; revenue: number }>();
+    const tagMap = new Map<string, { tag: string; count: number; revenue: number }>();
+    const trendMap = new Map<string, { date: string; revenue: number; transactions: number }>();
+
+    for (const row of data as {
+      id: string;
+      total: number;
+      discount: number | null;
+      payment_method: string | null;
+      tags: string[] | null;
+      created_at: string;
+    }[]) {
+      transactionCount++;
+      totalDiscounts += Number(row.discount || 0);
+      const total = Number(row.total);
+      const method = row.payment_method || "Otro";
+
+      const m = methodMap.get(method) || { method, count: 0, revenue: 0 };
+      m.count++;
+      m.revenue += total;
+      methodMap.set(method, m);
+
+      for (const tag of row.tags || []) {
+        const t = tagMap.get(tag) || { tag, count: 0, revenue: 0 };
+        t.count++;
+        t.revenue += total;
+        tagMap.set(tag, t);
+      }
+
+      const dateKey = formatInTimeZone(new Date(row.created_at), "America/Caracas", "yyyy-MM-dd");
+      const d = trendMap.get(dateKey) || { date: dateKey, revenue: 0, transactions: 0 };
+      d.revenue += total;
+      d.transactions++;
+      trendMap.set(dateKey, d);
+    }
+
+    return {
+      transactionCount,
+      totalDiscounts,
+      byPaymentMethod: Array.from(methodMap.values()).sort((a, b) => b.revenue - a.revenue),
+      byTag: Array.from(tagMap.values()).sort((a, b) => b.revenue - a.revenue),
+      dailyTrend: Array.from(trendMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
+    };
   }
 }
