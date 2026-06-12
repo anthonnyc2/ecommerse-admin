@@ -14,6 +14,8 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
+  AreaChart,
+  Area,
 } from "recharts";
 import {
   CalendarIcon,
@@ -22,6 +24,7 @@ import {
   PresentationChartLineIcon,
   ArrowUpIcon,
   ArrowDownIcon,
+  ArrowTrendingUpIcon,
 } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
@@ -149,6 +152,47 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
       percentage: totals.revenue > 0 ? Number(((m.revenue / totals.revenue) * 100).toFixed(1)) : 0,
     }));
   }, [stats.categoryMetrics, totals.revenue]);
+
+  const paymentData = useMemo(() => {
+    return stats.overview.byPaymentMethod.map((p) => ({
+      name: p.method,
+      value: p.revenue,
+      count: p.count,
+    }));
+  }, [stats.overview.byPaymentMethod]);
+
+  const channelData = useMemo(() => {
+    return stats.overview.byTag.map((t) => ({
+      name: t.tag,
+      revenue: t.revenue,
+      count: t.count,
+    }));
+  }, [stats.overview.byTag]);
+
+  const trendData = useMemo(() => {
+    const days = stats.overview.dailyTrend;
+    if (days.length === 0) return [];
+    const start = new Date(days[0].date);
+    const end = new Date(days[days.length - 1].date);
+    const rangeDays = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+    if (rangeDays > 60) {
+      const weekMap = new Map<string, { label: string; revenue: number; transactions: number }>();
+      for (const d of days) {
+        const date = new Date(d.date);
+        const month = date.getMonth();
+        const day = date.getDate();
+        const weekNum = Math.floor((day - 1) / 7) + 1;
+        const weekKey = `${month}-${weekNum}`;
+        const label = `Sem ${weekNum}`;
+        const existing = weekMap.get(weekKey) || { label, revenue: 0, transactions: 0 };
+        existing.revenue += d.revenue;
+        existing.transactions += d.transactions;
+        weekMap.set(weekKey, existing);
+      }
+      return Array.from(weekMap.values());
+    }
+    return days.map((d) => ({ label: d.date, revenue: d.revenue, transactions: d.transactions }));
+  }, [stats.overview.dailyTrend]);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 px-4 sm:px-0">
@@ -361,6 +405,144 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
+        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
+          <ArrowTrendingUpIcon className="w-4 h-4" />
+          Tendencia de Ventas
+          <span className="ml-2 text-[9px] font-bold text-neutral-400 normal-case tracking-normal">
+            {trendData.length > 0 && "transactions" in trendData[0] ? "Diario" : "Semanal"}
+          </span>
+        </h3>
+        <div className="h-[300px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={trendData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="trendGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#88888820" vertical={false} />
+              <XAxis
+                dataKey="label"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 9, fontWeight: "bold", fill: "currentColor" }}
+                interval="preserveStartEnd"
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 9, fontWeight: "bold", fill: "currentColor" }}
+                tickFormatter={(v: number) => formatCurrency(v).replace("Bs", "").trim()}
+              />
+              <Tooltip
+                cursor={{ fill: "#3b82f610" }}
+                contentStyle={CHART_TOOLTIP_STYLE}
+                formatter={(value: ChartValue) => formatCurrency(Number(value))}
+              />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="#3b82f6"
+                strokeWidth={2}
+                fill="url(#trendGradient)"
+                dot={false}
+                activeDot={{ r: 4, fill: "#3b82f6" }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
+          <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-2 flex items-center gap-2">
+            <ChartPieIcon className="w-4 h-4" />
+            Ventas por Método de Pago
+          </h3>
+          <div className="flex-1 w-full">
+            {paymentData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={paymentData}
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={60}
+                    outerRadius={85}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {paymentData.map((_, index) => (
+                      <Cell key={`payment-cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                  />
+                  <Legend
+                    verticalAlign="bottom"
+                    align="center"
+                    iconType="circle"
+                    wrapperStyle={{ paddingTop: "20px", fontSize: "10px", fontWeight: "bold" }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full text-[10px] text-muted font-black uppercase italic tracking-widest">
+                Sin datos en el periodo
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
+          <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-4 flex items-center gap-2">
+            <ChartBarIcon className="w-4 h-4" />
+            Ventas por Canal / Tag
+          </h3>
+          <div className="flex-1 w-full">
+            {channelData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={channelData} layout="vertical" margin={{ left: 10, right: 30 }}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    horizontal={true}
+                    vertical={false}
+                    stroke="#88888820"
+                  />
+                  <XAxis type="number" hide />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    width={100}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fontWeight: "bold", fill: "currentColor" }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "#88888810" }}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                  />
+                  <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
+                    {channelData.map((_, index) => (
+                      <Cell key={`channel-cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full text-[10px] text-muted font-black uppercase italic tracking-widest">
+                Sin datos en el periodo
+              </div>
+            )}
           </div>
         </div>
       </div>
