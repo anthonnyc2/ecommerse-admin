@@ -284,6 +284,9 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
           accentColor="orange"
         />
       </div>
+      <p className="text-[9px] text-muted italic text-center font-bold uppercase tracking-tighter -mt-2">
+        * Las flechas indican la variación % respecto al período anterior de igual duración
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm h-[400px] flex flex-col">
