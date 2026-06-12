@@ -1,6 +1,9 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
+# Disable interactive mode for pnpm operations in CI/hooks
+export CI=true
+
 echo "🔍 Validando el proyecto antes del push (build + tests + seguridad)..."
 
 # 1. Auditoría de seguridad de dependencias
