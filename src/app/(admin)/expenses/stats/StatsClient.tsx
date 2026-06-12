@@ -58,6 +58,8 @@ const CHART_TOOLTIP_STYLE = {
   color: "var(--foreground)",
 };
 
+const CHART_TOOLTIP_TEXT_COLOR = { color: "var(--foreground)" };
+
 function DeltaBadge({ value, isRatio }: { value: number; isRatio?: boolean }) {
   if (isRatio) {
     const prefix = value > 0 ? "+" : "";
@@ -286,12 +288,11 @@ export default function StatsClient({
                   </Pie>
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                    labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Monto"]}
                   />
                   <Legend
-                    verticalAlign="bottom"
-                    align="center"
-                    iconType="circle"
                     wrapperStyle={{ paddingTop: "25px", fontSize: "10px", fontWeight: "bold" }}
                   />
                 </PieChart>
@@ -325,7 +326,9 @@ export default function StatsClient({
                   <Tooltip
                     cursor={{ fill: "#88888810" }}
                     contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                    labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Monto"]}
                   />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]}>
                     {categoryStats.data.map((_, index) => (

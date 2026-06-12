@@ -63,6 +63,8 @@ const CHART_TOOLTIP_STYLE = {
   color: "var(--foreground)",
 };
 
+const CHART_TOOLTIP_TEXT_COLOR = { color: "var(--foreground)" };
+
 function DeltaBadge({ value }: { value: number }) {
   if (value === 0) {
     return (
@@ -312,7 +314,9 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                 </Pie>
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_STYLE}
-                  formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                  labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                  itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                  formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Ingresos"]}
                 />
                 <Legend
                   verticalAlign="bottom"
@@ -351,6 +355,8 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                 <Tooltip
                   cursor={{ fill: "#88888810" }}
                   contentStyle={CHART_TOOLTIP_STYLE}
+                  labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                  itemStyle={CHART_TOOLTIP_TEXT_COLOR}
                   formatter={(value: ChartValue) => [`${value} unidades`, "Cantidad"]}
                 />
                 <Bar dataKey="quantity" radius={[0, 4, 4, 0]}>
@@ -388,6 +394,8 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                 <Tooltip
                   cursor={{ fill: "#3b82f605" }}
                   contentStyle={CHART_TOOLTIP_STYLE}
+                  labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                  itemStyle={CHART_TOOLTIP_TEXT_COLOR}
                   formatter={(value: ChartValue) => [`${value}%`, "Participación"]}
                 />
                 <Bar
@@ -446,10 +454,11 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
               <Tooltip
                 cursor={{ fill: "#3b82f610" }}
                 contentStyle={CHART_TOOLTIP_STYLE}
-                formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Ventas"]}
               />
               <Area
-                type="monotone"
                 dataKey="revenue"
                 stroke="#3b82f6"
                 strokeWidth={2}
@@ -487,7 +496,9 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                   </Pie>
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                    labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Monto"]}
                   />
                   <Legend
                     verticalAlign="bottom"
@@ -532,7 +543,9 @@ export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
                   <Tooltip
                     cursor={{ fill: "#88888810" }}
                     contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
+                    labelStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    itemStyle={CHART_TOOLTIP_TEXT_COLOR}
+                    formatter={(value: ChartValue) => [formatCurrency(Number(value)), "Ingresos"]}
                   />
                   <Bar dataKey="revenue" radius={[0, 4, 4, 0]}>
                     {channelData.map((_, index) => (
