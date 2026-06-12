@@ -15,21 +15,22 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { CalendarIcon, ChartPieIcon, TableCellsIcon } from "@heroicons/react/24/outline";
+import {
+  CalendarIcon,
+  ChartPieIcon,
+  TableCellsIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+} from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
+import { ExpenseStatsResult } from "@/core/use-cases/GetExpenseStats";
 
-interface Expense {
-  id: string;
-  description: string;
-  amount: number;
-  category: string;
-  date: Date;
-}
+type ChartValue = number | string | readonly (string | number)[] | undefined;
 
 interface StatsClientProps {
-  initialExpenses: Expense[];
+  stats: ExpenseStatsResult;
   startDate: string;
   endDate: string;
 }
@@ -47,8 +48,94 @@ const COLORS = [
   "#f97316",
 ];
 
+const CHART_TOOLTIP_STYLE = {
+  borderRadius: "16px",
+  border: "1px solid var(--card-border)",
+  boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)",
+  fontSize: "12px",
+  fontWeight: "bold",
+  backgroundColor: "var(--card)",
+  color: "var(--foreground)",
+};
+
+function DeltaBadge({ value, isRatio }: { value: number; isRatio?: boolean }) {
+  if (isRatio) {
+    const prefix = value > 0 ? "+" : "";
+    const RATIO_COLORS: Record<string, string> = {
+      positive: "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400",
+      negative: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400",
+      zero: "bg-neutral-100 dark:bg-neutral-800 text-muted",
+    };
+    let key: "positive" | "negative" | "zero";
+    if (value > 0) {
+      key = "positive";
+    } else if (value < 0) {
+      key = "negative";
+    } else {
+      key = "zero";
+    }
+    const color = RATIO_COLORS[key];
+    return (
+      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${color}`}>
+        {prefix}
+        {value.toFixed(1)}pp
+      </span>
+    );
+  }
+  if (value === 0) {
+    return (
+      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted">
+        0%
+      </span>
+    );
+  }
+  const isPositive = value > 0;
+  const color = isPositive
+    ? "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400"
+    : "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400";
+  const Icon = isPositive ? ArrowUpIcon : ArrowDownIcon;
+  const absValue = Math.abs(value).toFixed(1);
+  return (
+    <span
+      className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 ${color}`}
+    >
+      <Icon className="w-3 h-3" />
+      {absValue}%
+    </span>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  delta,
+  isRatioDelta,
+  badge,
+}: {
+  label: string;
+  value: string;
+  delta?: number;
+  isRatioDelta?: boolean;
+  badge?: string;
+}) {
+  return (
+    <div className="bg-card p-5 rounded-3xl border border-card-border shadow-sm">
+      <div className="flex items-start justify-between gap-2 mb-1">
+        <p className="text-[10px] font-black text-muted uppercase tracking-widest leading-none">
+          {label}
+        </p>
+        {delta !== undefined && <DeltaBadge value={delta} isRatio={isRatioDelta} />}
+      </div>
+      <p className="text-2xl font-black text-foreground">{value}</p>
+      {badge && (
+        <p className="mt-2 text-[10px] text-muted font-bold uppercase tracking-tight">{badge}</p>
+      )}
+    </div>
+  );
+}
+
 export default function StatsClient({
-  initialExpenses,
+  stats,
   startDate: initialStart,
   endDate: initialEnd,
 }: StatsClientProps) {
@@ -60,11 +147,11 @@ export default function StatsClient({
     router.push(`/expenses/stats?start=${startDate}&end=${endDate}`);
   };
 
-  const stats = useMemo(() => {
+  const categoryStats = useMemo(() => {
     const categories: Record<string, { total: number; count: number }> = {};
     let totalAmount = 0;
 
-    initialExpenses.forEach((exp) => {
+    stats.expenses.forEach((exp) => {
       if (!categories[exp.category]) {
         categories[exp.category] = { total: 0, count: 0 };
       }
@@ -78,15 +165,17 @@ export default function StatsClient({
         name,
         value: total,
         count,
-        percentage: ((total / totalAmount) * 100).toFixed(1),
+        percentage: totalAmount > 0 ? ((total / totalAmount) * 100).toFixed(1) : "0.0",
       }))
       .sort((a, b) => b.value - a.value);
 
     return { data, totalAmount };
-  }, [initialExpenses]);
+  }, [stats.expenses]);
+
+  const totalExpenses = stats.expenses.length;
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="space-y-6 max-w-6xl mx-auto pb-12 px-4 sm:px-0">
       <div className="flex items-center justify-between">
         <Breadcrumbs
           items={[
@@ -97,7 +186,6 @@ export default function StatsClient({
         />
       </div>
 
-      {/* Header & Filters */}
       <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
         <div className="sm:flex sm:items-center sm:justify-between gap-6">
           <div className="flex items-center gap-3">
@@ -136,9 +224,32 @@ export default function StatsClient({
         </div>
       </div>
 
-      {/* Stats Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <KpiCard
+          label="Total Gastos"
+          value={formatCurrency(stats.totalAmount)}
+          delta={stats.deltas.totalAmount}
+          badge="En el periodo"
+        />
+        <KpiCard
+          label="Transacciones"
+          value={totalExpenses.toLocaleString()}
+          badge="Gastos registrados"
+        />
+        <KpiCard
+          label="% de Ingresos"
+          value={`${stats.expenseToRevenueRatio.toFixed(1)}%`}
+          delta={stats.deltas.expenseToRevenueRatio}
+          isRatioDelta
+          badge={`Sobre ${formatCurrency(stats.totalRevenue)} facturado`}
+        />
+      </div>
+      <p className="text-[9px] text-muted italic text-center font-bold uppercase tracking-tighter -mt-2">
+        * Las flechas indican la variación % respecto al período anterior de igual duración · pp =
+        puntos porcentuales
+      </p>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Charts Container */}
         <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm min-h-[450px] flex flex-col">
             <h3 className="text-[10px] font-black uppercase tracking-widest text-muted mb-2 flex items-center gap-2">
@@ -149,7 +260,7 @@ export default function StatsClient({
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart margin={{ top: 40, right: 20, bottom: 0, left: 20 }}>
                   <Pie
-                    data={stats.data}
+                    data={categoryStats.data}
                     cx="50%"
                     cy="40%"
                     innerRadius={40}
@@ -157,20 +268,13 @@ export default function StatsClient({
                     paddingAngle={5}
                     dataKey="value"
                   >
-                    {stats.data.map((entry, index) => (
+                    {categoryStats.data.map((_, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip
-                    contentStyle={{
-                      borderRadius: "16px",
-                      border: "1px solid #e5e5e5",
-                      boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                    }}
-                    // @ts-expect-error - Recharts type mismatch
-                    formatter={(value: number) => formatCurrency(value)}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
                   />
                   <Legend
                     verticalAlign="bottom"
@@ -190,7 +294,7 @@ export default function StatsClient({
             </h3>
             <div className="flex-1 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.data} layout="vertical" margin={{ left: 20 }}>
+                <BarChart data={categoryStats.data} layout="vertical" margin={{ left: 20 }}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     horizontal={true}
@@ -208,17 +312,11 @@ export default function StatsClient({
                   />
                   <Tooltip
                     cursor={{ fill: "#88888810" }}
-                    contentStyle={{
-                      borderRadius: "16px",
-                      border: "1px solid #e5e5e5",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                    }}
-                    // @ts-expect-error - Recharts type mismatch
-                    formatter={(value: number) => formatCurrency(value)}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    formatter={(value: ChartValue) => formatCurrency(Number(value))}
                   />
                   <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                    {stats.data.map((entry, index) => (
+                    {categoryStats.data.map((_, index) => (
                       <Cell key={`cell-bar-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Bar>
@@ -228,7 +326,6 @@ export default function StatsClient({
           </div>
         </div>
 
-        {/* Detailed Table */}
         <div className="bg-card rounded-3xl border border-card-border shadow-sm overflow-hidden flex flex-col h-full">
           <div className="p-6 border-b border-card-border/50">
             <h3 className="text-xs font-black uppercase tracking-widest text-muted">
@@ -236,7 +333,7 @@ export default function StatsClient({
             </h3>
             <div className="mt-2">
               <span className="text-2xl font-black text-red-600 dark:text-red-400">
-                {formatCurrency(stats.totalAmount)}
+                {formatCurrency(categoryStats.totalAmount)}
               </span>
               <p className="text-[10px] text-muted font-bold uppercase mt-1">
                 Total Gastos en este periodo
@@ -255,12 +352,15 @@ export default function StatsClient({
                     Monto
                   </th>
                   <th className="px-4 py-3 text-right text-[9px] font-black uppercase text-muted">
+                    Cant.
+                  </th>
+                  <th className="px-4 py-3 text-right text-[9px] font-black uppercase text-muted">
                     %
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-card-border/20">
-                {stats.data.map((item, index) => (
+                {categoryStats.data.map((item, index) => (
                   <tr key={item.name} className="hover:bg-neutral-50/50 transition-colors">
                     <td className="px-4 py-3 text-xs font-bold flex items-center gap-2">
                       <div
@@ -272,15 +372,18 @@ export default function StatsClient({
                     <td className="px-4 py-3 text-xs text-right font-black">
                       {formatCurrency(item.value)}
                     </td>
+                    <td className="px-4 py-3 text-[10px] text-right font-bold text-muted">
+                      {item.count}
+                    </td>
                     <td className="px-4 py-3 text-[10px] text-right text-muted font-black">
                       {item.percentage}%
                     </td>
                   </tr>
                 ))}
-                {stats.data.length === 0 && (
+                {categoryStats.data.length === 0 && (
                   <tr>
                     <td
-                      colSpan={3}
+                      colSpan={4}
                       className="px-4 py-12 text-center text-xs text-muted font-bold uppercase italic"
                     >
                       No hay datos para este periodo
