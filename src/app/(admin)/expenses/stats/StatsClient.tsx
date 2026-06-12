@@ -238,10 +238,22 @@ export default function StatsClient({
         />
         <KpiCard
           label="% de Ingresos"
-          value={`${stats.expenseToRevenueRatio.toFixed(1)}%`}
-          delta={stats.deltas.expenseToRevenueRatio}
+          value={
+            stats.totalRevenue === 0 && stats.totalAmount > 0
+              ? "N/A"
+              : `${stats.expenseToRevenueRatio.toFixed(1)}%`
+          }
+          delta={
+            stats.totalRevenue === 0 && stats.totalAmount > 0
+              ? undefined
+              : stats.deltas.expenseToRevenueRatio
+          }
           isRatioDelta
-          badge={`Sobre ${formatCurrency(stats.totalRevenue)} facturado`}
+          badge={
+            stats.totalRevenue === 0
+              ? "Sin ingresos en el periodo"
+              : `Sobre ${formatCurrency(stats.totalRevenue)} facturado`
+          }
         />
       </div>
       <p className="text-[9px] text-muted italic text-center font-bold uppercase tracking-tighter -mt-2">
