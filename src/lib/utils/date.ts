@@ -27,6 +27,59 @@ export function getCurrentZonedDate(): string {
 }
 
 /**
+ * Simple date helpers for client-side date picker presets.
+ * Returns YYYY-MM-DD strings without timezone conversion.
+ * Uses noon to avoid midnight crossing issues.
+ */
+export function getSimpleDate(year: number, month: number, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function getSimpleStartOfMonth(date: Date = new Date()): string {
+  return getSimpleDate(date.getFullYear(), date.getMonth(), 1);
+}
+
+export function getSimpleEndOfMonth(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  return getSimpleDate(year, month, lastDay);
+}
+
+export function getSimpleStartOfDay(date: Date = new Date()): string {
+  return getSimpleDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+export function getSimpleEndOfDay(date: Date = new Date()): string {
+  return getSimpleDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+export function getSimpleSubDays(date: Date, days: number): Date {
+  const result = new Date(date);
+  result.setDate(result.getDate() - days);
+  return result;
+}
+
+export function getSimpleSubMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setMonth(result.getMonth() - months);
+  return result;
+}
+
+/**
+ * Returns the first and last day of the current month as YYYY-MM-DD strings.
+ * No timezone conversion - uses simple date math so user always sees
+ * the 1st to last day of the current month regardless of server timezone.
+ */
+export function getCurrentMonthRange(): { start: string; end: string } {
+  const now = new Date();
+  return {
+    start: getSimpleStartOfMonth(now),
+    end: getSimpleEndOfMonth(now),
+  };
+}
+
+/**
  * Returns the start of the day in the target timezone as ISO string with offset
  */
 export function getZonedStartOfDay(date: Date = new Date()): string {

@@ -3,8 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { GetSalesStats } from "@/core/use-cases/GetSalesStats";
 import SalesStatsClient from "./SalesStatsClient";
-import { getZonedStartOfMonth, getZonedEndOfMonth } from "@/lib/utils/date";
-import { toZonedTime } from "date-fns-tz";
+import { getCurrentMonthRange } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +17,7 @@ export default async function SalesStatsPage({
   searchParams: Promise<{ start?: string; end?: string }>;
 }) {
   const params = await searchParams;
-  const zonedNow = toZonedTime(new Date(), "America/Caracas");
-
-  const defaultStart = getZonedStartOfMonth(zonedNow);
-  const defaultEnd = getZonedEndOfMonth(zonedNow);
+  const { start: defaultStart, end: defaultEnd } = getCurrentMonthRange();
 
   const startDate = params.start || defaultStart;
   const endDate = params.end || defaultEnd;

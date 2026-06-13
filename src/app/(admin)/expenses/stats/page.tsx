@@ -3,8 +3,7 @@ import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExp
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { GetExpenseStats } from "@/core/use-cases/GetExpenseStats";
 import StatsClient from "./StatsClient";
-import { getZonedStartOfMonth, getZonedEndOfMonth } from "@/lib/utils/date";
-import { toZonedTime } from "date-fns-tz";
+import { getCurrentMonthRange } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 
@@ -17,18 +16,14 @@ interface PageProps {
 
 export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const supabase = await createClient();
-  const expensesRepo = new SupabaseExpenseRepository(supabase);
-  const salesRepo = new SupabaseSaleRepository(supabase);
-
-  const zonedNow = toZonedTime(new Date(), "America/Caracas");
-
-  const defaultStart = getZonedStartOfMonth(zonedNow);
-  const defaultEnd = getZonedEndOfMonth(zonedNow);
+  const { start: defaultStart, end: defaultEnd } = getCurrentMonthRange();
 
   const startDate = params.start || defaultStart;
   const endDate = params.end || defaultEnd;
 
+  const supabase = await createClient();
+  const expensesRepo = new SupabaseExpenseRepository(supabase);
+  const salesRepo = new SupabaseSaleRepository(supabase);
   const useCase = new GetExpenseStats(expensesRepo, salesRepo);
   const stats = await useCase.execute(startDate, endDate);
 
