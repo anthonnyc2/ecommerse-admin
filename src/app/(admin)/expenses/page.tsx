@@ -4,6 +4,7 @@ import { getAccountsWithBalancesAction } from "../finances/actions";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { Expense } from "@/core/domain/entities/Expense";
 import { AccountWithBalance } from "@/core/use-cases/financial/GetAccounts";
+import { getCurrentMonthRange } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +27,7 @@ export default async function ExpensesPage({
   let totalAmount = 0;
 
   try {
-    const now = new Date();
-    // Start and end of current month
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    const { start: defaultStart, end: defaultEnd } = getCurrentMonthRange();
 
     const results = await Promise.all([
       getAccountsWithBalancesAction(),
@@ -37,7 +35,7 @@ export default async function ExpensesPage({
         page: currentPage,
         limit: ITEMS_PER_PAGE,
       }),
-      repository.getTotalAmount(startOfMonth, endOfMonth),
+      repository.getTotalAmount(defaultStart, defaultEnd),
     ]);
 
     accounts = results[0];

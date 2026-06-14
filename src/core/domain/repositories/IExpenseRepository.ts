@@ -15,5 +15,5 @@ export interface IExpenseRepository {
     expense: Partial<Omit<Expense, "id" | "createdAt" | "updatedAt">>,
   ): Promise<Expense>;
   delete(id: string): Promise<void>;
-  getTotalAmount(startDate?: Date, endDate?: Date): Promise<number>;
+  getTotalAmount(startDate?: string, endDate?: string): Promise<number>;
 }

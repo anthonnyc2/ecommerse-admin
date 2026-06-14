@@ -128,15 +128,18 @@ export class SupabaseExpenseRepository implements IExpenseRepository {
     if (error) throw new Error(error.message);
   }
 
-  async getTotalAmount(startDate?: Date, endDate?: Date): Promise<number> {
+  async getTotalAmount(startDate?: string, endDate?: string): Promise<number> {
     const supabase = this.supabase;
+    const start = startDate?.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate?.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+
     let query = supabase.from("expenses").select("amount", { count: "exact" });
 
-    if (startDate) {
-      query = query.gte("date", formatToZonedISODate(startDate));
+    if (start) {
+      query = query.gte("date", start);
     }
-    if (endDate) {
-      query = query.lte("date", formatToZonedISODate(endDate));
+    if (end) {
+      query = query.lte("date", end);
     }
 
     const { data, error } = await query;
