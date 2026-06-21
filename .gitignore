@@ -56,3 +56,5 @@ next-env.d.ts
 .unlighthouse
 
 .agents/skills/ 
+
+settings.local.json

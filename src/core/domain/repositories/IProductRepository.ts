@@ -16,6 +16,7 @@ export interface CatalogFilters {
   maxPrice?: number;
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 export type CatalogSortBy = "price-asc" | "price-desc" | "name-asc" | "name-desc" | "mix";

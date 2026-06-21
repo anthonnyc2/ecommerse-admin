@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
       sizes: searchParams.get("sizes")?.split(",").filter(Boolean),
       minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
       maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
+      search: searchParams.get("search") ?? undefined,
       page: requestedPage,
       limit: requestedLimit,
     };

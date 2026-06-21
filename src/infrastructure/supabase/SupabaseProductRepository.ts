@@ -295,6 +295,10 @@ export class SupabaseProductRepository implements IProductRepository {
       .gt(STOCK_QUERY_PATH, 0);
 
     // Apply filters (Case-insensitive)
+    if (filters?.search) {
+      query = query.ilike("name", `%${filters.search}%`);
+    }
+
     if (filters?.category && filters.category.length > 0) {
       const categoryOr = filters.category.map((c) => `category.ilike.${c}`).join(",");
       query = query.or(categoryOr);
