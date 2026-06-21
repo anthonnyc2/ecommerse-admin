@@ -13,7 +13,7 @@ import {
   getSimpleSubMonths,
 } from "@/lib/utils/date";
 
-export default function DashboardFilters() {
+export default function DashboardFilters({ basePath = "/dashboard" }: { basePath?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -52,7 +52,7 @@ export default function DashboardFilters() {
     if (endDate) params.set("end", endDate);
     else params.delete("end");
 
-    router.push(`/dashboard?${params.toString()}`);
+    router.push(`${basePath}?${params.toString()}`);
   };
 
   const setPreset = (preset: "today" | "week" | "month" | "lastMonth" | "all" | "custom") => {
@@ -92,7 +92,7 @@ export default function DashboardFilters() {
       if (end) params.set("end", end);
       params.set("preset", preset);
     }
-    router.push(`/dashboard?${params.toString()}`);
+    router.push(`${basePath}?${params.toString()}`);
   };
 
   const getPreset = () => {

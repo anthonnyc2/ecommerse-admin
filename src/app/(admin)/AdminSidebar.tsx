@@ -18,12 +18,14 @@ import {
   PrinterIcon,
   CurrencyDollarIcon,
   LifebuoyIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
 const navLinks = [
   { href: "/dashboard", label: "Dashboard", icon: Squares2X2Icon },
   { href: "/sales", label: "Ventas", icon: CreditCardIcon },
   { href: "/finances", label: "Finanzas", icon: CurrencyDollarIcon },
+  { href: "/bot", label: "Bot WhatsApp", icon: ChatBubbleLeftRightIcon },
   { href: "/products", label: "Productos", icon: ShoppingBagIcon },
   { href: "/customers", label: "Clientes", icon: UsersIcon },
   { href: "/inventory", label: "Inventario", icon: InboxStackIcon },

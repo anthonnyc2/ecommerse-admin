@@ -9,8 +9,8 @@ export async function middleware(request: NextRequest) {
   const allowedOrigins = [
     "https://rb-admin-panel.vercel.app",
     "https://raquelboutique.vercel.app",
-    // "http://localhost:3000",
-    // "http://localhost:4321", // Astro default port
+    "http://localhost:3000",
+    "http://localhost:4321", // Astro default port
   ];
 
   const origin = request.headers.get("origin");

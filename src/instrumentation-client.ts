@@ -37,11 +37,6 @@ Sentry.init({
       enableLongTask: true, // Detecta tareas que bloquean la UI (>50ms)
       enableInp: true, // Interaction to Next Paint (métrica Core Web Vital)
     }),
-    Sentry.feedbackIntegration({
-      colorScheme: "system",
-      formTitle: "Reportar Problema",
-      submitButtonLabel: "Enviar",
-    }),
   ],
 });
 

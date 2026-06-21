@@ -144,3 +144,19 @@ export interface DbSaleWithRelations extends DbSale {
   customers: DbCustomer | null;
   sale_items: DbSaleItem[];
 }
+
+// ── Bot Analytics ─────────────────────────────────────────────────────────────
+
+export interface DbBotEvent {
+  id: string;
+  session_id: string;
+  remote_jid: string;
+  event_type:
+    | "checkout_started"
+    | "human_requested"
+    | "product_queried"
+    | "recommendation_shown"
+    | "ad_interaction";
+  metadata: Record<string, string | number | boolean | null>;
+  created_at: string;
+}

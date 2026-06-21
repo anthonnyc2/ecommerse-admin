@@ -27,8 +27,10 @@ Cualquier otro origen recibirá **403 Forbidden**.
 
 ## Política de Caché
 
-Todos los endpoints tienen **ISR de 24 horas** (`revalidate = 86400`).
+Los endpoints principales del catálogo (`/api/products`, `/api/products/filters`, `/api/products/{slug}`) tienen **ISR de 24 horas** (`revalidate = 86400`).
 Los datos se actualizan automáticamente cuando se invalida la caché en Vercel.
+
+Los endpoints de soporte (`/api/categories` y `/api/colors`) son evaluados de forma **dinámica** en cada petición para soportar filtrado en tiempo real mediante parámetros de búsqueda.
 
 ---
 
