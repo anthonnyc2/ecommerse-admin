@@ -105,9 +105,6 @@ importers:
       prettier:
         specifier: ^3.8.1
         version: 3.8.4
-      supabase:
-        specifier: ^2.84.2
-        version: 2.106.0
       tailwindcss:
         specifier: ^4
         version: 4.3.0
@@ -3430,10 +3427,6 @@ packages:
         optional: true
       babel-plugin-macros:
         optional: true
-
-  supabase@2.106.0:
-    resolution: {integrity: sha512-jV0PJi5LqXUMZ4kriRLvST3DX1YDhrxOgnFJLOn6oUw3KQEFJPXhA60yLQ9aWG1E1uZCp4vUJwSuSGq3HPfaSQ==}
-    hasBin: true
 
   supports-color@7.2.0:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
@@ -7277,8 +7270,6 @@ snapshots:
       react: 19.2.3
     optionalDependencies:
       '@babel/core': 7.29.7
-
-  supabase@2.106.0: {}
 
   supports-color@7.2.0:
     dependencies:
