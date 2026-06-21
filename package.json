@@ -64,5 +64,10 @@
     "typescript": "^5",
     "vite": "^8.0.16",
     "vitest": "^4.1.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "undici": ">=7.28.0"
+    }
   }
 }
