@@ -7,12 +7,19 @@ import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { formatNumber } from "@/lib/utils/currency";
 import { importCsvAction } from "../actions";
 import { CsvImportRow } from "@/core/use-cases/ImportPurchaseOrderCsv";
+import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
 import { STYLES, ImportConfig } from "../utils";
 import { MESSAGES } from "@/lib/messages";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
 import { getCurrentZonedDate } from "@/lib/utils/date";
+
+interface PaymentRow {
+  accountId: string;
+  amount: string;
+  amountEur: string;
+}
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -125,8 +132,16 @@ export default function CsvImportModal({
     notes: "",
   });
   const [importRegisterFinance, setImportRegisterFinance] = useState(false);
-  const [importAccountId, setImportAccountId] = useState<string>("none");
-  const [importCustomRate, setImportCustomRate] = useState<string>("");
+  const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
+
+  const addPaymentRow = () =>
+    setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", amountEur: "" }]);
+  const removePaymentRow = (i: number) =>
+    setPaymentRows((prev) => prev.filter((_, idx) => idx !== i));
+  const updatePaymentRow = (i: number, field: keyof PaymentRow, value: string) =>
+    setPaymentRows((prev) =>
+      prev.map((row, idx) => (idx === i ? { ...row, [field]: value } : row)),
+    );
   const [csvText, setCsvText] = useState("");
   const [parsedRows, setParsedRows] = useState<CsvImportRow[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
@@ -166,6 +181,29 @@ export default function CsvImportModal({
       return;
     }
 
+    let payments: PaymentInput[] | undefined;
+    if (importRegisterFinance && paymentRows.length > 0) {
+      const validRows = paymentRows.filter(
+        (row) => row.accountId !== "none" && parseFloat(row.amount) > 0,
+      );
+      if (validRows.length > 0) {
+        payments = validRows.map((row) => {
+          const account = allAccounts.find((a) => a.id === row.accountId)!;
+          const amount = parseFloat(row.amount);
+          const amountEur = parseFloat(row.amountEur);
+          return {
+            accountId: row.accountId,
+            amount,
+            currency: account.currency,
+            exchangeRate:
+              account.currency !== "EUR" && amount > 0 && amountEur > 0
+                ? parseFloat((amount / amountEur).toFixed(6))
+                : undefined,
+          };
+        });
+      }
+    }
+
     startTransition(async () => {
       const result = await importCsvAction({
         collectionId,
@@ -175,6 +213,7 @@ export default function CsvImportModal({
         shippingEur: importConfig.shippingEur ? parseFloat(importConfig.shippingEur) : null,
         notes: importConfig.notes,
         rows: parsedRows,
+        payments,
       });
 
       if (result?.success) {
@@ -193,33 +232,29 @@ export default function CsvImportModal({
     });
   };
 
+  const orderTotalEur = useMemo(
+    () => parsedRows.reduce((sum, r) => sum + r.quantity * r.costEur, 0),
+    [parsedRows],
+  );
+
   const importFinancialPreview = useMemo(() => {
-    if (!importRegisterFinance || importAccountId === "none" || !parsedRows.length) return null;
-    const account = allAccounts.find((a) => a.id === importAccountId);
-    if (!account) return null;
+    if (!importRegisterFinance || paymentRows.length === 0) return null;
 
-    const itemsTotalEur = parsedRows.reduce((sum, r) => sum + r.quantity * (r.costEur || 0), 0);
-    const exRate = importCustomRate
-      ? parseFloat(importCustomRate)
-      : parseFloat(importConfig.exchangeRate) || 1;
-    const amountInAccCurrency = account.currency === "EUR" ? itemsTotalEur : itemsTotalEur * exRate;
-    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+    const rowPreviews = paymentRows.map((row) => {
+      const account = allAccounts.find((a) => a.id === row.accountId);
+      const amount = parseFloat(row.amount) || 0;
+      const amountEur = account?.currency === "EUR" ? amount : parseFloat(row.amountEur) || 0;
+      return { account, amount, amountEur };
+    });
 
-    return {
-      totalEur: itemsTotalEur,
-      totalAcc: amountInAccCurrency,
-      currency: account.currency,
-      balance: account.balance || 0,
-      isInsufficient,
-    };
-  }, [
-    importRegisterFinance,
-    importAccountId,
-    importCustomRate,
-    parsedRows,
-    importConfig.exchangeRate,
-    allAccounts,
-  ]);
+    const totalEur = rowPreviews.reduce((sum, r) => sum + r.amountEur, 0);
+    const hasInsufficientFunds = rowPreviews.some(
+      ({ account, amount }) => account && amount > 0 && amount > account.balance,
+    );
+    const isValid = !hasInsufficientFunds && Math.abs(totalEur - orderTotalEur) < 0.01;
+
+    return { totalEur, orderTotalEur, rowPreviews, hasInsufficientFunds, isValid };
+  }, [importRegisterFinance, paymentRows, allAccounts, orderTotalEur]);
 
   if (!isOpen) return null;
 
@@ -494,7 +529,10 @@ export default function CsvImportModal({
                     Registrar Pago de Productos
                   </span>
                   <button
-                    onClick={() => setImportRegisterFinance(!importRegisterFinance)}
+                    onClick={() => {
+                      setImportRegisterFinance(!importRegisterFinance);
+                      if (importRegisterFinance) setPaymentRows([]);
+                    }}
                     className={`w-12 h-6 rounded-full p-1 transition-colors ${importRegisterFinance ? STYLES.BG_FOREGROUND : STYLES.TOGGLE_BG_OFF}`}
                   >
                     <div
@@ -504,53 +542,100 @@ export default function CsvImportModal({
                 </div>
 
                 {importRegisterFinance && (
-                  <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-                    <select
-                      value={importAccountId}
-                      onChange={(e) => setImportAccountId(e.target.value)}
-                      className={STYLES.INPUT_FIELD + " font-bold opacity-80"}
+                  <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+                    {paymentRows.map((row, i) => {
+                      const account = allAccounts.find((a) => a.id === row.accountId);
+                      const selectedInOtherRows = new Set(
+                        paymentRows.filter((_, idx) => idx !== i).map((r) => r.accountId),
+                      );
+                      const availableAccounts = allAccounts.filter(
+                        (a) => !selectedInOtherRows.has(a.id),
+                      );
+                      const parsedAmount = parseFloat(row.amount);
+                      let amountError: string | undefined;
+                      if (account) {
+                        if (parsedAmount <= 0 || isNaN(parsedAmount)) {
+                          amountError = "Requerido";
+                        } else if (parsedAmount > account.balance) {
+                          amountError = "Saldo insuficiente";
+                        }
+                      }
+                      return (
+                        <div key={i} className="flex gap-2 items-start">
+                          <select
+                            value={row.accountId}
+                            onChange={(e) => updatePaymentRow(i, "accountId", e.target.value)}
+                            className={STYLES.INPUT_FIELD + " flex-1 min-w-0 font-bold"}
+                          >
+                            <option value="none">Seleccionar cuenta...</option>
+                            {availableAccounts.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.name} ({a.currency}) — {formatNumber(a.balance)}
+                              </option>
+                            ))}
+                          </select>
+                          <Input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={row.amount}
+                            onChange={(e) => updatePaymentRow(i, "amount", e.target.value)}
+                            placeholder="Monto"
+                            className="w-24 font-bold"
+                            containerClassName="w-24 shrink-0"
+                            error={row.amount !== "" ? amountError : undefined}
+                          />
+                          {account && account.currency !== "EUR" && (
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={row.amountEur}
+                              onChange={(e) => updatePaymentRow(i, "amountEur", e.target.value)}
+                              placeholder="≈ EUR"
+                              className="w-24 font-bold"
+                              containerClassName="w-24 shrink-0"
+                            />
+                          )}
+                          <Button
+                            onClick={() => removePaymentRow(i)}
+                            variant="ghost-danger"
+                            size="icon"
+                            className="p-1 shrink-0"
+                          >
+                            <XMarkIcon className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={addPaymentRow}
+                      className="text-xs font-bold text-muted hover:text-foreground underline underline-offset-2 transition-colors"
                     >
-                      <option value="none">Seleccionar cuenta...</option>
-                      {allAccounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}
-                        </option>
-                      ))}
-                    </select>
+                      + Agregar método de pago
+                    </button>
 
-                    {importAccountId !== "none" &&
-                      allAccounts.find((a) => a.id === importAccountId)?.currency !== "EUR" && (
-                        <Input
-                          type="number"
-                          step="0.001"
-                          value={importCustomRate}
-                          onChange={(e) => setImportCustomRate(e.target.value)}
-                          placeholder={`Tasa de recepción (Opcional, defecto: ${importConfig.exchangeRate || 1})`}
-                        />
-                      )}
-
-                    {importFinancialPreview && (
+                    {importFinancialPreview && importFinancialPreview.totalEur > 0 && (
                       <div
-                        className={`p-4 rounded-2xl shadow-xl transition-colors ${importFinancialPreview.isInsufficient ? STYLES.ALERT_DANGER : STYLES.ALERT_NEUTRAL}`}
+                        className={`p-4 rounded-2xl shadow-xl transition-colors ${importFinancialPreview.isValid ? STYLES.ALERT_NEUTRAL : STYLES.ALERT_DANGER}`}
                       >
                         <div className="flex justify-between items-center">
                           <div>
                             <p className="text-[9px] font-black uppercase opacity-60">
-                              Pago Productos (CSV)
+                              Total Pagado
                             </p>
                             <p className="text-lg font-black">
-                              {importFinancialPreview.currency === "BOB"
-                                ? "Bs."
-                                : importFinancialPreview.currency}{" "}
-                              {formatNumber(importFinancialPreview.totalAcc)}
+                              €{formatNumber(importFinancialPreview.totalEur)}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="text-[9px] font-black uppercase opacity-60">
-                              Saldo Disp.
+                              Total Pedido
                             </p>
-                            <p className="text-xs font-bold">
-                              {formatNumber(importFinancialPreview.balance)}
+                            <p className="text-lg font-black">
+                              €{formatNumber(importFinancialPreview.orderTotalEur)}
                             </p>
                           </div>
                         </div>
@@ -576,7 +661,8 @@ export default function CsvImportModal({
                   isLoading={isPending}
                   disabled={
                     importRegisterFinance &&
-                    (importAccountId === "none" || importFinancialPreview?.isInsufficient)
+                    paymentRows.length > 0 &&
+                    importFinancialPreview?.isValid !== true
                   }
                   className="flex-1"
                 >

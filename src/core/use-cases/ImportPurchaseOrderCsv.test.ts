@@ -229,8 +229,8 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     const result = await importUseCase.execute({
       ...baseInput,
       rows,
-      registrarPago: true,
-      accountId: "acc_1",
+      // 10 piezas * 50 EUR * 8.5 rate = 4250 BOB
+      payments: [{ accountId: "acc_1", amount: 4250, currency: "BOB", exchangeRate: 8.5 }],
     });
 
     expect(result.success).toBe(true);
@@ -240,7 +240,6 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     expect(mockProductRepo.createProductVariants).toHaveBeenCalled();
     expect(mockCollectionRepo.createPurchaseOrder).toHaveBeenCalled();
 
-    // Verificación financiera: 10 piezas * 50 EUR * 8.5 rate = 4250 BOB
     expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 4250,
@@ -283,8 +282,8 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     const result = await importUseCase.execute({
       ...baseInput,
       rows,
-      registrarPago: true,
-      accountId: "acc_1",
+      // 1 pieza * 5 EUR * 8.5 rate = 42.5 BOB
+      payments: [{ accountId: "acc_1", amount: 42.5, currency: "BOB", exchangeRate: 8.5 }],
     });
 
     expect(result.success).toBe(false);

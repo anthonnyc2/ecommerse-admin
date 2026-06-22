@@ -2,9 +2,9 @@ import { IProductRepository } from "../domain/repositories/IProductRepository";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
-import { CurrencyType } from "../domain/entities/Account";
 import { ProductWithDetails, ProductVariant } from "../domain/entities/Product";
 import { generateProductCode, formatSKU } from "@/lib/sku";
+import { PaymentInput } from "./RegisterPurchaseOrder";
 
 export interface CsvImportRow {
   productName: string;
@@ -27,10 +27,7 @@ export interface ImportPurchaseOrderCsvInput {
   shippingEur: number | null;
   notes: string | null;
   rows: CsvImportRow[];
-  registrarPago?: boolean;
-  accountId?: string;
-  customRate?: number;
-  accountCurrency?: CurrencyType;
+  payments?: PaymentInput[];
 }
 
 export interface ImportPurchaseOrderCsvResult {
@@ -99,8 +96,8 @@ export class ImportPurchaseOrderCsv {
         items: orderItems,
       });
 
-      if (input.registrarPago && input.accountId && input.accountId !== "none") {
-        await this.registerFinancialTransaction(input, order.id);
+      if (input.payments && input.payments.length > 0) {
+        await this.registerFinancialTransactions(input, order.id);
       }
 
       return { success: true, order };
@@ -329,26 +326,21 @@ export class ImportPurchaseOrderCsv {
     }
   }
 
-  private async registerFinancialTransaction(input: ImportPurchaseOrderCsvInput, orderId: string) {
-    const accCurrency = input.accountCurrency || "BOB";
-    const totalItemsEur = input.rows.reduce((sum, r) => sum + r.quantity * r.costEur, 0);
-
-    if (totalItemsEur <= 0) return;
-
-    const rateToUse = input.customRate || input.exchangeRate;
-    const amount = accCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-
+  private async registerFinancialTransactions(input: ImportPurchaseOrderCsvInput, orderId: string) {
+    const description = `Pago de productos (CSV) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`;
     try {
-      await this.financialRepo.createTransaction({
-        accountId: input.accountId!,
-        type: "EXPENSE",
-        amount,
-        currency: accCurrency,
-        referenceType: "PURCHASE_ORDER",
-        referenceId: orderId,
-        description: `Pago de productos (CSV) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
-        exchangeRate: accCurrency === "EUR" ? undefined : rateToUse,
-      });
+      for (const payment of input.payments!) {
+        await this.financialRepo.createTransaction({
+          accountId: payment.accountId,
+          type: "EXPENSE",
+          amount: payment.amount,
+          currency: payment.currency,
+          referenceType: "PURCHASE_ORDER",
+          referenceId: orderId,
+          description,
+          exchangeRate: payment.exchangeRate ?? null,
+        });
+      }
     } catch (financialError) {
       await this.collectionRepo.deletePurchaseOrder(orderId);
       throw financialError;

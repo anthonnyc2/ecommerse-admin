@@ -14,6 +14,7 @@ export default defineConfig({
       "**/dist/**",
       "**/cypress/**",
       "**/.{idea,git,cache,output,temp}/**",
+      "**/.claude/**",
       "**/{karma,rollup,webpack,vite,vitest}.config.*",
       "**/*.integration.test.ts",
     ],

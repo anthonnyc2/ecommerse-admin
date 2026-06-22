@@ -20,7 +20,7 @@ import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
 interface PaymentRow {
   accountId: string;
   amount: string;
-  exchangeRate: string;
+  amountEur: string;
 }
 
 interface OrderModalProps {
@@ -95,7 +95,7 @@ export default function OrderModal({
   };
 
   const addPaymentRow = () =>
-    setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", exchangeRate: "" }]);
+    setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", amountEur: "" }]);
 
   const removePaymentRow = (i: number) =>
     setPaymentRows((prev) => prev.filter((_, idx) => idx !== i));
@@ -131,18 +131,32 @@ export default function OrderModal({
     formData.set("notes", orderForm.notes);
 
     if (registerPayments && paymentRows.length > 0) {
+      const hasInvalidPayment = paymentRows.some((row) => {
+        if (row.accountId === "none") return false;
+        const amount = parseFloat(row.amount);
+        const account = allAccounts.find((a) => a.id === row.accountId);
+        return !account || isNaN(amount) || amount <= 0 || amount > account.balance;
+      });
+      if (hasInvalidPayment) {
+        alert("Corrige los montos de pago antes de continuar.");
+        return;
+      }
+
       const payments: PaymentInput[] = paymentRows
         .filter((row) => row.accountId !== "none" && parseFloat(row.amount) > 0)
         .map((row) => {
           const account = allAccounts.find((a) => a.id === row.accountId)!;
+          const amount = parseFloat(row.amount);
+          const amountEur = parseFloat(row.amountEur);
+          const exchangeRate =
+            account.currency !== "EUR" && amount > 0 && amountEur > 0
+              ? parseFloat((amount / amountEur).toFixed(6))
+              : undefined;
           return {
             accountId: row.accountId,
-            amount: parseFloat(row.amount),
+            amount,
             currency: account.currency,
-            exchangeRate:
-              account.currency !== "EUR" && row.exchangeRate
-                ? parseFloat(row.exchangeRate)
-                : undefined,
+            exchangeRate,
           };
         });
       if (payments.length > 0) {
@@ -187,8 +201,11 @@ export default function OrderModal({
       const amount = parseFloat(row.amount) || 0;
       const account = allAccounts.find((a) => a.id === row.accountId);
       if (!account) continue;
-      const rate = account.currency === "EUR" ? 1 : parseFloat(row.exchangeRate) || 0;
-      totalEur += account.currency === "EUR" ? amount : amount * rate;
+      if (account.currency === "EUR") {
+        totalEur += amount;
+      } else {
+        totalEur += parseFloat(row.amountEur) || 0;
+      }
     }
 
     const diff = Math.abs(totalEur - orderTotalEur);
@@ -372,15 +389,28 @@ export default function OrderModal({
 
               {paymentRows.map((row, i) => {
                 const account = allAccounts.find((a) => a.id === row.accountId);
+                const selectedInOtherRows = new Set(
+                  paymentRows.filter((_, idx) => idx !== i).map((r) => r.accountId),
+                );
+                const availableAccounts = allAccounts.filter((a) => !selectedInOtherRows.has(a.id));
+                const parsedAmount = parseFloat(row.amount);
+                let amountError: string | undefined;
+                if (account) {
+                  if (parsedAmount <= 0 || isNaN(parsedAmount)) {
+                    amountError = "Requerido";
+                  } else if (parsedAmount > account.balance) {
+                    amountError = "Saldo insuficiente";
+                  }
+                }
                 return (
                   <div key={i} className="flex gap-2 items-start">
                     <select
                       value={row.accountId}
                       onChange={(e) => updatePaymentRow(i, "accountId", e.target.value)}
-                      className={STYLES.INPUT_FIELD + " flex-1 font-bold opacity-80"}
+                      className={STYLES.INPUT_FIELD + " flex-1 min-w-0 font-bold"}
                     >
                       <option value="none">Seleccionar cuenta...</option>
-                      {allAccounts.map((a) => (
+                      {availableAccounts.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name} ({a.currency}) — {formatNumber(a.balance)}
                         </option>
@@ -393,24 +423,27 @@ export default function OrderModal({
                       value={row.amount}
                       onChange={(e) => updatePaymentRow(i, "amount", e.target.value)}
                       placeholder="Monto"
-                      className="w-28 font-bold"
+                      className="w-24 font-bold"
+                      containerClassName="w-24 shrink-0"
+                      error={row.amount !== "" ? amountError : undefined}
                     />
                     {account && account.currency !== "EUR" && (
                       <Input
                         type="number"
-                        step="0.0001"
+                        step="0.01"
                         min="0"
-                        value={row.exchangeRate}
-                        onChange={(e) => updatePaymentRow(i, "exchangeRate", e.target.value)}
-                        placeholder={`Tasa →EUR`}
+                        value={row.amountEur}
+                        onChange={(e) => updatePaymentRow(i, "amountEur", e.target.value)}
+                        placeholder="≈ EUR"
                         className="w-24 font-bold"
+                        containerClassName="w-24 shrink-0"
                       />
                     )}
                     <Button
                       onClick={() => removePaymentRow(i)}
                       variant="ghost-danger"
                       size="icon"
-                      className="p-1 mt-1"
+                      className="p-1 shrink-0"
                     >
                       <XMarkIcon className="h-4 w-4" />
                     </Button>
@@ -433,11 +466,15 @@ export default function OrderModal({
                   <div className="flex justify-between items-center">
                     <div>
                       <p className="text-[9px] font-black uppercase opacity-60">Total Pagado</p>
-                      <p className="text-lg font-black">€{formatNumber(paymentsSummary.totalEur)}</p>
+                      <p className="text-lg font-black">
+                        €{formatNumber(paymentsSummary.totalEur)}
+                      </p>
                     </div>
                     <div className="text-right">
                       <p className="text-[9px] font-black uppercase opacity-60">Total Pedido</p>
-                      <p className="text-lg font-black">€{formatNumber(paymentsSummary.orderTotalEur)}</p>
+                      <p className="text-lg font-black">
+                        €{formatNumber(paymentsSummary.orderTotalEur)}
+                      </p>
                     </div>
                   </div>
                   {!paymentsSummary.isValid && (
@@ -461,9 +498,7 @@ export default function OrderModal({
               isLoading={isPending}
               disabled={
                 orderLines.length === 0 ||
-                (registerPayments &&
-                  paymentRows.length > 0 &&
-                  !paymentsSummary?.isValid)
+                (registerPayments && paymentRows.length > 0 && !paymentsSummary?.isValid)
               }
               className="flex-1"
             >

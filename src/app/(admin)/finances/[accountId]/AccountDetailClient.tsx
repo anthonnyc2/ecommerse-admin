@@ -430,7 +430,7 @@ export default function AccountDetailClient({
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="text-sm truncate max-w-[200px] text-foreground font-medium">
+                          <div className="text-sm text-foreground font-medium">
                             {tx.referenceType === "SALE" && tx.referenceId ? (
                               <div className="flex flex-col">
                                 <span className="text-[11px] leading-tight block mb-0.5">

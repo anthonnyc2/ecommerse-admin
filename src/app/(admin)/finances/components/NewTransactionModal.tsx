@@ -372,9 +372,9 @@ export default function NewTransactionModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
-      <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-card-border/50 animate-in zoom-in-95 duration-200 my-8">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-card w-full max-w-md rounded-2xl shadow-2xl border border-card-border/50 animate-in zoom-in-95 duration-200 flex flex-col max-h-[calc(100vh-2rem)]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-card-border/50 shrink-0">
           <h3 className="font-bold text-lg text-foreground tracking-tight">Nueva Transacción</h3>
           <Button
             type="button"
@@ -388,48 +388,50 @@ export default function NewTransactionModal({
           </Button>
         </div>
 
-        <div className="p-6 pb-0">
-          <div className="flex p-1.5 space-x-1.5 bg-neutral-100/80 dark:bg-neutral-900 rounded-2xl">
-            <button
-              type="button"
-              onClick={() => setIsTransferTab(false)}
-              className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
-                !isTransferTab
-                  ? "bg-foreground text-background shadow-lg scale-[1.02]"
-                  : "text-muted hover:text-foreground hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
-              }`}
-            >
-              Manual
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsTransferTab(true)}
-              className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
-                isTransferTab
-                  ? "bg-foreground text-background shadow-lg scale-[1.02]"
-                  : "text-muted hover:text-foreground hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
-              }`}
-            >
-              Traspaso
-            </button>
+        <div className="overflow-y-auto flex-1">
+          <div className="p-6 pb-0">
+            <div className="flex p-1.5 space-x-1.5 bg-neutral-100/80 dark:bg-neutral-900 rounded-2xl">
+              <button
+                type="button"
+                onClick={() => setIsTransferTab(false)}
+                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
+                  !isTransferTab
+                    ? "bg-foreground text-background shadow-lg scale-[1.02]"
+                    : "text-muted hover:text-foreground hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
+                }`}
+              >
+                Manual
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsTransferTab(true)}
+                className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl transition-all ${
+                  isTransferTab
+                    ? "bg-foreground text-background shadow-lg scale-[1.02]"
+                    : "text-muted hover:text-foreground hover:bg-neutral-200/50 dark:hover:bg-neutral-800/50"
+                }`}
+              >
+                Traspaso
+              </button>
+            </div>
           </div>
-        </div>
 
-        {isTransferTab ? (
-          <TransferForm
-            accounts={accounts}
-            defaultAccountId={defaultAccountId}
-            onClose={onClose}
-            onSuccess={onSuccess}
-          />
-        ) : (
-          <ManualForm
-            accounts={accounts}
-            defaultAccountId={defaultAccountId}
-            onClose={onClose}
-            onSuccess={onSuccess}
-          />
-        )}
+          {isTransferTab ? (
+            <TransferForm
+              accounts={accounts}
+              defaultAccountId={defaultAccountId}
+              onClose={onClose}
+              onSuccess={onSuccess}
+            />
+          ) : (
+            <ManualForm
+              accounts={accounts}
+              defaultAccountId={defaultAccountId}
+              onClose={onClose}
+              onSuccess={onSuccess}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

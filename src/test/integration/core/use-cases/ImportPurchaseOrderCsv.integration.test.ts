@@ -145,9 +145,8 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
         shippingEur: 0,
         notes: "Test CSV Note",
         rows,
-        registrarPago: true,
-        accountId: ctx.accountId,
-        accountCurrency: "BOB",
+        // 5 qty * 10 costEur * 8.5 rate = 425 BOB
+        payments: [{ accountId: ctx.accountId, amount: 425, currency: "BOB", exchangeRate: 8.5 }],
       });
 
       if (!result.success) {
@@ -171,7 +170,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
 
       if (txError) console.error("Tx fetch error:", txError);
       expect(transaction).toBeDefined();
-      expect(transaction?.amount).toBe(5 * 10 * 8.5); // 5 qty * 10 cost * 8.5 rate
+      expect(transaction?.amount).toBe(425); // 5 qty * 10 cost * 8.5 rate
     } finally {
       await cleanup(ctx);
     }
