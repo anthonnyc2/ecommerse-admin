@@ -178,9 +178,7 @@ describe("Purchase Manual Flow Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Proveedor Cancelar",
-        registrarPago: true,
-        accountId: ids.accountId,
-        accountCurrency: "BOB" as CurrencyType,
+        payments: [{ accountId: ids.accountId, amount: 850, currency: "BOB" as CurrencyType, exchangeRate: 8.5 }],
       };
 
       const order = await registerPurchaseOrder.execute(orderData);
@@ -223,9 +221,7 @@ describe("Purchase Manual Flow Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Proveedor Fallido",
-        registrarPago: true,
-        accountId: "00000000-0000-0000-0000-000000000000", // Cuenta inexistente
-        accountCurrency: "BOB" as CurrencyType,
+        payments: [{ accountId: "00000000-0000-0000-0000-000000000000", amount: 850, currency: "BOB" as CurrencyType, exchangeRate: 8.5 }],
       };
 
       // Debe lanzar error
