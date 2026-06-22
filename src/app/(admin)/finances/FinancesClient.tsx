@@ -12,6 +12,7 @@ import {
   BuildingLibraryIcon,
   BanknotesIcon,
   DevicePhoneMobileIcon,
+  GiftIcon,
 } from "@heroicons/react/24/outline";
 import NewTransactionModal from "./components/NewTransactionModal";
 import AccountModal from "./components/AccountModal";
@@ -33,6 +34,7 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
   const getAccountIcon = (type: string) => {
     if (type === "BANK") return BuildingLibraryIcon;
     if (type === "CASH") return BanknotesIcon;
+    if (type === "GIFT_CARD") return GiftIcon;
     return DevicePhoneMobileIcon;
   };
 

@@ -1,5 +1,5 @@
-export type AccountType = 'CASH' | 'BANK' | 'DIGITAL_WALLET';
-export type CurrencyType = 'BOB' | 'USD' | 'EUR';
+export type AccountType = "CASH" | "BANK" | "DIGITAL_WALLET" | "GIFT_CARD";
+export type CurrencyType = "BOB" | "USD" | "EUR";
 
 export interface Account {
   id: string; // UUID

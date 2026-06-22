@@ -15,6 +15,13 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
 import { getCurrentZonedDate } from "@/lib/utils/date";
+import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
+
+interface PaymentRow {
+  accountId: string;
+  amount: string;
+  exchangeRate: string;
+}
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -23,7 +30,7 @@ interface OrderModalProps {
   allVariants: Variant[];
   allAccounts: AccountWithBalance[];
   editingOrder: PurchaseOrderWithItems | null;
-  existingTransaction: FinancialTransaction | null;
+  existingTransactions: FinancialTransaction[];
 }
 
 export default function OrderModal({
@@ -33,7 +40,7 @@ export default function OrderModal({
   allVariants,
   allAccounts,
   editingOrder,
-  existingTransaction,
+  existingTransactions,
 }: OrderModalProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -58,9 +65,8 @@ export default function OrderModal({
     notes: editingOrder?.notes ?? "",
   });
 
-  const [orderRegisterFinance, setOrderRegisterFinance] = useState(false);
-  const [orderAccountId, setOrderAccountId] = useState<string>("none");
-  const [orderCustomRate, setOrderCustomRate] = useState<string>("");
+  const [registerPayments, setRegisterPayments] = useState(false);
+  const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
 
   const handleAddToOrder = (variant: Variant) => {
     setOrderLines((prev) => {
@@ -88,6 +94,17 @@ export default function OrderModal({
     setOrderLines((prev) => prev.filter((l) => l.variantId !== variantId));
   };
 
+  const addPaymentRow = () =>
+    setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", exchangeRate: "" }]);
+
+  const removePaymentRow = (i: number) =>
+    setPaymentRows((prev) => prev.filter((_, idx) => idx !== i));
+
+  const updatePaymentRow = (i: number, field: keyof PaymentRow, value: string) =>
+    setPaymentRows((prev) =>
+      prev.map((row, idx) => (idx === i ? { ...row, [field]: value } : row)),
+    );
+
   const handleSubmitOrder = () => {
     if (orderLines.length === 0) {
       alert(MESSAGES.ERRORS.PO_REQUIRED_ITEMS);
@@ -113,12 +130,24 @@ export default function OrderModal({
     formData.set("shippingEur", orderForm.shippingEur);
     formData.set("notes", orderForm.notes);
 
-    if (orderRegisterFinance && orderAccountId !== "none") {
-      formData.set("registrarPago", "true");
-      formData.set("accountId", orderAccountId);
-      const acc = allAccounts.find((a) => a.id === orderAccountId);
-      if (acc) formData.set("accountCurrency", acc.currency);
-      if (orderCustomRate) formData.set("customRate", orderCustomRate);
+    if (registerPayments && paymentRows.length > 0) {
+      const payments: PaymentInput[] = paymentRows
+        .filter((row) => row.accountId !== "none" && parseFloat(row.amount) > 0)
+        .map((row) => {
+          const account = allAccounts.find((a) => a.id === row.accountId)!;
+          return {
+            accountId: row.accountId,
+            amount: parseFloat(row.amount),
+            currency: account.currency,
+            exchangeRate:
+              account.currency !== "EUR" && row.exchangeRate
+                ? parseFloat(row.exchangeRate)
+                : undefined,
+          };
+        });
+      if (payments.length > 0) {
+        formData.set("payments", JSON.stringify(payments));
+      }
     }
     formData.set(
       "items",
@@ -145,36 +174,26 @@ export default function OrderModal({
     });
   };
 
-  const orderFinancialPreview = useMemo(() => {
-    if (!orderRegisterFinance || orderAccountId === "none" || !orderLines.length) return null;
-    const account = allAccounts.find((a) => a.id === orderAccountId);
-    if (!account) return null;
+  const orderTotalEur = useMemo(
+    () => orderLines.reduce((sum, l) => sum + l.quantityOrdered * (Number(l.costEur) || 0), 0),
+    [orderLines],
+  );
 
-    const itemsTotalEur = orderLines.reduce(
-      (sum, l) => sum + l.quantityOrdered * (Number(l.costEur) || 0),
-      0,
-    );
-    const exRate = orderCustomRate
-      ? parseFloat(orderCustomRate)
-      : parseFloat(orderForm.exchangeRate) || 1;
-    const amountInAccCurrency = account.currency === "EUR" ? itemsTotalEur : itemsTotalEur * exRate;
-    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+  const paymentsSummary = useMemo(() => {
+    if (!registerPayments || paymentRows.length === 0) return null;
 
-    return {
-      totalEur: itemsTotalEur,
-      totalAcc: amountInAccCurrency,
-      currency: account.currency,
-      balance: account.balance || 0,
-      isInsufficient,
-    };
-  }, [
-    orderRegisterFinance,
-    orderAccountId,
-    orderCustomRate,
-    orderLines,
-    orderForm.exchangeRate,
-    allAccounts,
-  ]);
+    let totalEur = 0;
+    for (const row of paymentRows) {
+      const amount = parseFloat(row.amount) || 0;
+      const account = allAccounts.find((a) => a.id === row.accountId);
+      if (!account) continue;
+      const rate = account.currency === "EUR" ? 1 : parseFloat(row.exchangeRate) || 0;
+      totalEur += account.currency === "EUR" ? amount : amount * rate;
+    }
+
+    const diff = Math.abs(totalEur - orderTotalEur);
+    return { totalEur, isValid: diff < 0.01, orderTotalEur };
+  }, [registerPayments, paymentRows, allAccounts, orderTotalEur]);
 
   if (!isOpen) return null;
 
@@ -322,101 +341,108 @@ export default function OrderModal({
 
           <div className="pt-4 border-t border-card-border flex justify-between items-center">
             <span className="text-[11px] font-black uppercase tracking-widest">
-              Registrar Pago de Productos
+              Registrar Pagos
             </span>
             <button
-              onClick={() => setOrderRegisterFinance(!orderRegisterFinance)}
-              className={`w-12 h-6 rounded-full p-1 transition-colors ${orderRegisterFinance ? STYLES.BG_FOREGROUND : STYLES.TOGGLE_BG_OFF}`}
+              onClick={() => {
+                setRegisterPayments(!registerPayments);
+                if (registerPayments) setPaymentRows([]);
+              }}
+              className={`w-12 h-6 rounded-full p-1 transition-colors ${registerPayments ? STYLES.BG_FOREGROUND : STYLES.TOGGLE_BG_OFF}`}
             >
               <div
-                className={`w-4 h-4 rounded-full transition-all shadow-sm ${orderRegisterFinance ? STYLES.TOGGLE_CIRCLE_ON : STYLES.TOGGLE_CIRCLE_OFF}`}
+                className={`w-4 h-4 rounded-full transition-all shadow-sm ${registerPayments ? STYLES.TOGGLE_CIRCLE_ON : STYLES.TOGGLE_CIRCLE_OFF}`}
               />
             </button>
           </div>
 
-          {orderRegisterFinance && (
+          {registerPayments && (
             <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
-              <select
-                value={orderAccountId}
-                onChange={(e) => setOrderAccountId(e.target.value)}
-                className={STYLES.INPUT_FIELD + " font-bold opacity-80"}
-              >
-                <option value="none">Seleccionar cuenta...</option>
-                {allAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}
-                  </option>
-                ))}
-              </select>
-
-              {orderAccountId !== "none" &&
-                allAccounts.find((a) => a.id === orderAccountId)?.currency !== "EUR" && (
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={orderCustomRate}
-                    onChange={(e) => setOrderCustomRate(e.target.value)}
-                    placeholder={`Tasa EUR a ${allAccounts.find((a) => a.id === orderAccountId)?.currency} (Opcional)`}
-                    className="font-bold"
-                  />
-                )}
-
-              {existingTransaction && (
-                <div className="mt-4 p-5 rounded-2xl border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/[0.08] flex items-start gap-4 animate-in fade-in slide-in-from-top-4">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-500/20 dark:bg-amber-500/30 flex items-center justify-center">
-                    <ArchiveBoxIcon className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-                  </div>
-                  <div className="flex-1">
-                    <p
-                      className={`text-[10px] font-black uppercase tracking-widest ${STYLES.TEXT_AMBER_HEAD}`}
-                    >
-                      Pago Detectado
-                    </p>
-                    <p className="text-xs text-foreground mt-1 leading-relaxed">
-                      Este pedido ya tiene un pago registrado de{" "}
-                      <span className="font-bold underline decoration-amber-500/40">
-                        {existingTransaction.currency === "BOB"
-                          ? "Bs."
-                          : existingTransaction.currency}{" "}
-                        {formatNumber(existingTransaction.amount)}
-                      </span>
-                      . Si editas los montos y marcas{" "}
-                      <span className={`font-bold ${STYLES.TEXT_AMBER_HEAD} italic`}>
-                        &quot;Registrar Pago&quot;
-                      </span>
-                      , el registro anterior será reemplazado automáticamente.
-                    </p>
-                  </div>
+              {existingTransactions.length > 0 && (
+                <div className="p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 dark:bg-amber-500/[0.08]">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
+                    Pagos Detectados
+                  </p>
+                  <p className="text-xs text-foreground mt-1 leading-relaxed">
+                    Este pedido ya tiene {existingTransactions.length} pago(s) registrado(s). Al
+                    guardar, los pagos anteriores serán reemplazados.
+                  </p>
                 </div>
               )}
 
-              {orderFinancialPreview && (
+              {paymentRows.map((row, i) => {
+                const account = allAccounts.find((a) => a.id === row.accountId);
+                return (
+                  <div key={i} className="flex gap-2 items-start">
+                    <select
+                      value={row.accountId}
+                      onChange={(e) => updatePaymentRow(i, "accountId", e.target.value)}
+                      className={STYLES.INPUT_FIELD + " flex-1 font-bold opacity-80"}
+                    >
+                      <option value="none">Seleccionar cuenta...</option>
+                      {allAccounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({a.currency}) — {formatNumber(a.balance)}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={row.amount}
+                      onChange={(e) => updatePaymentRow(i, "amount", e.target.value)}
+                      placeholder="Monto"
+                      className="w-28 font-bold"
+                    />
+                    {account && account.currency !== "EUR" && (
+                      <Input
+                        type="number"
+                        step="0.0001"
+                        min="0"
+                        value={row.exchangeRate}
+                        onChange={(e) => updatePaymentRow(i, "exchangeRate", e.target.value)}
+                        placeholder={`Tasa →EUR`}
+                        className="w-24 font-bold"
+                      />
+                    )}
+                    <Button
+                      onClick={() => removePaymentRow(i)}
+                      variant="ghost-danger"
+                      size="icon"
+                      className="p-1 mt-1"
+                    >
+                      <XMarkIcon className="h-4 w-4" />
+                    </Button>
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={addPaymentRow}
+                className="text-xs font-bold text-muted hover:text-foreground underline underline-offset-2 transition-colors"
+              >
+                + Agregar método de pago
+              </button>
+
+              {paymentsSummary && (
                 <div
-                  className={`p-4 rounded-2xl shadow-lg transition-colors ${orderFinancialPreview.isInsufficient ? STYLES.ALERT_DANGER : STYLES.ALERT_NEUTRAL}`}
+                  className={`p-4 rounded-2xl shadow-lg transition-colors ${paymentsSummary.isValid ? STYLES.ALERT_NEUTRAL : STYLES.ALERT_DANGER}`}
                 >
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="text-[9px] font-black uppercase opacity-60">Pago Productos</p>
-                      <p className="text-lg font-black">
-                        {orderFinancialPreview.currency === "BOB"
-                          ? "Bs."
-                          : orderFinancialPreview.currency}{" "}
-                        {formatNumber(orderFinancialPreview.totalAcc)}
-                      </p>
+                      <p className="text-[9px] font-black uppercase opacity-60">Total Pagado</p>
+                      <p className="text-lg font-black">€{formatNumber(paymentsSummary.totalEur)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[9px] font-black uppercase opacity-60">Saldo Disp.</p>
-                      <p className="text-xs font-bold">
-                        {formatNumber(orderFinancialPreview.balance)}
-                      </p>
+                      <p className="text-[9px] font-black uppercase opacity-60">Total Pedido</p>
+                      <p className="text-lg font-black">€{formatNumber(paymentsSummary.orderTotalEur)}</p>
                     </div>
                   </div>
-                  <p className="mt-2 text-[10px] font-bold opacity-70 border-t border-current/10 pt-2">
-                    Total en moneda original: €{formatNumber(orderFinancialPreview.totalEur)}
-                  </p>
-                  {orderFinancialPreview.isInsufficient && (
+                  {!paymentsSummary.isValid && (
                     <p className="mt-2 text-[9px] font-black uppercase bg-white text-red-600 px-2 py-1 rounded inline-block">
-                      Saldo Insuficiente
+                      Los montos no coinciden
                     </p>
                   )}
                 </div>
@@ -435,8 +461,9 @@ export default function OrderModal({
               isLoading={isPending}
               disabled={
                 orderLines.length === 0 ||
-                (orderRegisterFinance &&
-                  (orderAccountId === "none" || orderFinancialPreview?.isInsufficient))
+                (registerPayments &&
+                  paymentRows.length > 0 &&
+                  !paymentsSummary?.isValid)
               }
               className="flex-1"
             >

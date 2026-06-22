@@ -9,6 +9,7 @@ vi.mock("@heroicons/react/24/outline", () => ({
   BanknotesIcon: () => <div data-testid="banknotes-icon" />,
   BuildingLibraryIcon: () => <div data-testid="building-library-icon" />,
   DevicePhoneMobileIcon: () => <div data-testid="device-phone-mobile-icon" />,
+  GiftIcon: () => <div data-testid="gift-icon" />,
 }));
 
 // Mock de la acción de creación
