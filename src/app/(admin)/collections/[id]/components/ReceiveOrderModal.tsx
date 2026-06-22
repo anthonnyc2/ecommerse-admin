@@ -10,6 +10,13 @@ import { receivePurchaseOrderAction } from "../actions";
 import { STYLES, formatVariantLabel, ReceiveItem } from "../utils";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
+
+interface PaymentRow {
+  accountId: string;
+  amount: string;
+  exchangeRate: string;
+}
 
 interface ReceiveOrderModalProps {
   receivingOrder: PurchaseOrderWithItems | null;
@@ -46,9 +53,19 @@ export default function ReceiveOrderModal({
     () => receivingOrder?.shippingEur?.toString() ?? "",
   );
 
-  const [receiveRegisterFinance, setReceiveRegisterFinance] = useState(false);
-  const [receiveAccountId, setReceiveAccountId] = useState<string>("none");
-  const [receiveCustomRate, setReceiveCustomRate] = useState<string>("");
+  const [registerPayments, setRegisterPayments] = useState(false);
+  const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
+
+  const addPaymentRow = () =>
+    setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", exchangeRate: "" }]);
+
+  const removePaymentRow = (i: number) =>
+    setPaymentRows((prev) => prev.filter((_, idx) => idx !== i));
+
+  const updatePaymentRow = (i: number, field: keyof PaymentRow, value: string) =>
+    setPaymentRows((prev) =>
+      prev.map((row, idx) => (idx === i ? { ...row, [field]: value } : row)),
+    );
 
   const updateReceiveQty = (itemId: string, qty: number) => {
     setReceiveItems((prev) =>
@@ -67,12 +84,24 @@ export default function ReceiveOrderModal({
       ),
     );
 
-    if (receiveRegisterFinance && receiveAccountId !== "none") {
-      formData.set("registrarEnvio", "true");
-      formData.set("accountId", receiveAccountId);
-      const acc = allAccounts.find((a) => a.id === receiveAccountId);
-      if (acc) formData.set("accountCurrency", acc.currency);
-      if (receiveCustomRate) formData.set("customRate", receiveCustomRate);
+    if (registerPayments && paymentRows.length > 0) {
+      const payments: PaymentInput[] = paymentRows
+        .filter((row) => row.accountId !== "none" && parseFloat(row.amount) > 0)
+        .map((row) => {
+          const account = allAccounts.find((a) => a.id === row.accountId)!;
+          return {
+            accountId: row.accountId,
+            amount: parseFloat(row.amount),
+            currency: account.currency,
+            exchangeRate:
+              account.currency !== "EUR" && row.exchangeRate
+                ? parseFloat(row.exchangeRate)
+                : undefined,
+          };
+        });
+      if (payments.length > 0) {
+        formData.set("payments", JSON.stringify(payments));
+      }
     }
 
     startTransition(async () => {
@@ -86,33 +115,23 @@ export default function ReceiveOrderModal({
     });
   };
 
-  const receiveFinancialPreview = useMemo(() => {
-    if (!receiveRegisterFinance || receiveAccountId === "none") return null;
-    const account = allAccounts.find((a) => a.id === receiveAccountId);
-    if (!account) return null;
+  const shippingTotalEur = parseFloat(receiveShipping) || 0;
 
-    const shippingEur = parseFloat(receiveShipping) || 0;
-    const rateToUse = receiveCustomRate
-      ? parseFloat(receiveCustomRate)
-      : receivingOrder?.exchangeRate || 1;
-    const amountInAccCurrency = account.currency === "EUR" ? shippingEur : shippingEur * rateToUse;
-    const isInsufficient = amountInAccCurrency > (account.balance || 0);
+  const paymentsSummary = useMemo(() => {
+    if (!registerPayments || paymentRows.length === 0) return null;
 
-    return {
-      totalEur: shippingEur,
-      totalAcc: amountInAccCurrency,
-      currency: account.currency,
-      balance: account.balance || 0,
-      isInsufficient,
-    };
-  }, [
-    receiveRegisterFinance,
-    receiveAccountId,
-    receiveShipping,
-    receiveCustomRate,
-    receivingOrder,
-    allAccounts,
-  ]);
+    let totalEur = 0;
+    for (const row of paymentRows) {
+      const amount = parseFloat(row.amount) || 0;
+      const account = allAccounts.find((a) => a.id === row.accountId);
+      if (!account) continue;
+      const rate = account.currency === "EUR" ? 1 : parseFloat(row.exchangeRate) || 0;
+      totalEur += account.currency === "EUR" ? amount : amount * rate;
+    }
+
+    const diff = Math.abs(totalEur - shippingTotalEur);
+    return { totalEur, isValid: diff < 0.01, shippingTotalEur };
+  }, [registerPayments, paymentRows, allAccounts, shippingTotalEur]);
 
   if (!receivingOrder) return null;
 
@@ -194,63 +213,95 @@ export default function ReceiveOrderModal({
                 Registrar Pago de Envío
               </span>
               <button
-                onClick={() => setReceiveRegisterFinance(!receiveRegisterFinance)}
-                className={`w-12 h-6 rounded-full p-1 transition-colors ${receiveRegisterFinance ? STYLES.BG_FOREGROUND : STYLES.TOGGLE_BG_OFF}`}
+                onClick={() => {
+                  setRegisterPayments(!registerPayments);
+                  if (registerPayments) setPaymentRows([]);
+                }}
+                className={`w-12 h-6 rounded-full p-1 transition-colors ${registerPayments ? STYLES.BG_FOREGROUND : STYLES.TOGGLE_BG_OFF}`}
               >
                 <div
-                  className={`w-4 h-4 rounded-full transition-all shadow-sm ${receiveRegisterFinance ? STYLES.TOGGLE_CIRCLE_ON : STYLES.TOGGLE_CIRCLE_OFF}`}
+                  className={`w-4 h-4 rounded-full transition-all shadow-sm ${registerPayments ? STYLES.TOGGLE_CIRCLE_ON : STYLES.TOGGLE_CIRCLE_OFF}`}
                 />
               </button>
             </div>
 
-            {receiveRegisterFinance && (
+            {registerPayments && (
               <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
-                <select
-                  value={receiveAccountId}
-                  onChange={(e) => setReceiveAccountId(e.target.value)}
-                  className={STYLES.INPUT_FIELD + " font-bold opacity-80"}
+                {paymentRows.map((row, i) => {
+                  const account = allAccounts.find((a) => a.id === row.accountId);
+                  return (
+                    <div key={i} className="flex gap-2 items-start">
+                      <select
+                        value={row.accountId}
+                        onChange={(e) => updatePaymentRow(i, "accountId", e.target.value)}
+                        className={STYLES.INPUT_FIELD + " flex-1 font-bold opacity-80"}
+                      >
+                        <option value="none">Seleccionar cuenta...</option>
+                        {allAccounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} ({a.currency}) — {formatNumber(a.balance)}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={row.amount}
+                        onChange={(e) => updatePaymentRow(i, "amount", e.target.value)}
+                        placeholder="Monto"
+                        className="w-28 font-bold"
+                      />
+                      {account && account.currency !== "EUR" && (
+                        <Input
+                          type="number"
+                          step="0.0001"
+                          min="0"
+                          value={row.exchangeRate}
+                          onChange={(e) => updatePaymentRow(i, "exchangeRate", e.target.value)}
+                          placeholder="Tasa →EUR"
+                          className="w-24 font-bold"
+                        />
+                      )}
+                      <Button
+                        onClick={() => removePaymentRow(i)}
+                        variant="ghost-danger"
+                        size="icon"
+                        className="p-1 mt-1"
+                      >
+                        <XMarkIcon className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={addPaymentRow}
+                  className="text-xs font-bold text-muted hover:text-foreground underline underline-offset-2 transition-colors"
                 >
-                  <option value="none">Seleccionar cuenta...</option>
-                  {allAccounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.currency}) - Saldo: {formatNumber(a.balance)}
-                    </option>
-                  ))}
-                </select>
+                  + Agregar método de pago
+                </button>
 
-                {receiveAccountId !== "none" &&
-                  allAccounts.find((a) => a.id === receiveAccountId)?.currency !== "EUR" && (
-                    <Input
-                      type="number"
-                      step="0.001"
-                      value={receiveCustomRate}
-                      onChange={(e) => setReceiveCustomRate(e.target.value)}
-                      placeholder={`Tasa de recepción (Opcional, defecto: ${receivingOrder?.exchangeRate || 1})`}
-                      className=""
-                    />
-                  )}
-
-                {receiveFinancialPreview && (
+                {paymentsSummary && (
                   <div
-                    className={`p-4 rounded-2xl shadow-lg transition-colors ${receiveFinancialPreview.isInsufficient ? STYLES.ALERT_DANGER : STYLES.ALERT_NEUTRAL}`}
+                    className={`p-4 rounded-2xl shadow-lg transition-colors ${paymentsSummary.isValid ? STYLES.ALERT_NEUTRAL : STYLES.ALERT_DANGER}`}
                   >
                     <div className="flex justify-between items-center">
                       <div>
-                        <p className="text-[9px] font-black uppercase opacity-60">Pago Envío</p>
-                        <p className="text-lg font-black">
-                          {receiveFinancialPreview.currency === "BOB"
-                            ? "Bs."
-                            : receiveFinancialPreview.currency}{" "}
-                          {formatNumber(receiveFinancialPreview.totalAcc)}
-                        </p>
+                        <p className="text-[9px] font-black uppercase opacity-60">Total Pagado</p>
+                        <p className="text-lg font-black">€{formatNumber(paymentsSummary.totalEur)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[9px] font-black uppercase opacity-60">Saldo Disp.</p>
-                        <p className="text-xs font-bold">
-                          {formatNumber(receiveFinancialPreview.balance)}
-                        </p>
+                        <p className="text-[9px] font-black uppercase opacity-60">Costo Envío</p>
+                        <p className="text-lg font-black">€{formatNumber(paymentsSummary.shippingTotalEur)}</p>
                       </div>
                     </div>
+                    {!paymentsSummary.isValid && (
+                      <p className="mt-2 text-[9px] font-black uppercase bg-white text-red-600 px-2 py-1 rounded inline-block">
+                        Los montos no coinciden
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -265,10 +316,7 @@ export default function ReceiveOrderModal({
               variant="primary"
               onClick={handleSubmitReceive}
               isLoading={isPending}
-              disabled={
-                receiveRegisterFinance &&
-                (receiveAccountId === "none" || receiveFinancialPreview?.isInsufficient)
-              }
+              disabled={registerPayments && paymentRows.length > 0 && !paymentsSummary?.isValid}
               className="flex-1"
             >
               Confirmar Recepción
