@@ -268,6 +268,21 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     return data ? this.mapToTransaction(data) : null;
   }
 
+  async getTransactionsByReference(
+    referenceType: ReferenceType,
+    referenceId: string,
+  ): Promise<FinancialTransaction[]> {
+    const { data, error } = await this.supabase
+      .from("financial_transactions")
+      .select("*")
+      .eq("reference_type", referenceType)
+      .eq("reference_id", referenceId)
+      .order("created_at", { ascending: true });
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => this.mapToTransaction(row));
+  }
+
   async deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void> {
     const { data: affected, error: fetchError } = await this.supabase
       .from("financial_transactions")

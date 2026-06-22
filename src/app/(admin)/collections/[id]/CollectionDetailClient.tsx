@@ -19,7 +19,7 @@ import { CollectionWithStats, PurchaseOrderWithItems } from "@/core/domain/entit
 import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 
-import { cancelPurchaseOrderAction, getPurchaseOrderTransactionAction } from "./actions";
+import { cancelPurchaseOrderAction, getPurchaseOrderTransactionsAction } from "./actions";
 import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 import { STYLES } from "./utils";
 
@@ -99,7 +99,7 @@ export default function CollectionDetailClient({
   // Modal Control State
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrderWithItems | null>(null);
-  const [existingTransaction, setExistingTransaction] = useState<FinancialTransaction | null>(null);
+  const [existingTransactions, setExistingTransactions] = useState<FinancialTransaction[]>([]);
 
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -108,8 +108,8 @@ export default function CollectionDetailClient({
   const openEditOrder = async (order: PurchaseOrderWithItems) => {
     setEditingOrder(order);
     setIsOrderModalOpen(true);
-    const tx = await getPurchaseOrderTransactionAction(order.id);
-    setExistingTransaction(tx);
+    const txs = await getPurchaseOrderTransactionsAction(order.id);
+    setExistingTransactions(txs);
   };
 
   const handleCancelOrder = (orderId: string) => {
@@ -167,7 +167,7 @@ export default function CollectionDetailClient({
               <Button
                 onClick={() => {
                   setEditingOrder(null);
-                  setExistingTransaction(null);
+                  setExistingTransactions([]);
                   setIsOrderModalOpen(true);
                 }}
                 variant="primary"
@@ -383,13 +383,14 @@ export default function CollectionDetailClient({
         onClose={() => {
           setIsOrderModalOpen(false);
           setEditingOrder(null);
-          setExistingTransaction(null);
+          setExistingTransactions([]);
         }}
         collectionId={collection.id}
         allVariants={allVariants}
         allAccounts={allAccounts}
         editingOrder={editingOrder}
-        existingTransaction={existingTransaction}
+        // @ts-expect-error existingTransactions replaces existingTransaction — Task 8 will update OrderModal's prop type
+        existingTransactions={existingTransactions}
       />
 
       <ReceiveOrderModal

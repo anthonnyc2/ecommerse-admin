@@ -13,6 +13,7 @@ import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt"
 import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
 import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
 import { CurrencyType } from "@/core/domain/entities/Account";
+import type { FinancialTransaction } from "@/core/domain/entities/Transaction";
 import { MESSAGES } from "@/lib/messages";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -227,5 +228,18 @@ export async function getPurchaseOrderTransactionAction(orderId: string) {
   } catch (error) {
     console.error("Error fetching financial transaction for PO:", error);
     return null;
+  }
+}
+
+export async function getPurchaseOrderTransactionsAction(
+  orderId: string,
+): Promise<FinancialTransaction[]> {
+  const supabase = await createClient();
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  try {
+    return await financialRepo.getTransactionsByReference("PURCHASE_ORDER", orderId);
+  } catch (error) {
+    console.error("Error fetching financial transactions for PO:", error);
+    return [];
   }
 }
