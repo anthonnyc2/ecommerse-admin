@@ -127,16 +127,17 @@ describe("NewTransactionModal Component", () => {
 
     // Debe aparecer el aviso de conversión
     expect(screen.getByText(/Conversión Requerida/i)).toBeInTheDocument();
-    const rateInput = screen.getByLabelText(/Tasa de Cambio/i);
-    expect(rateInput).toBeInTheDocument();
+    const receivedInput = screen.getByLabelText(/Monto a Recibir/i);
+    expect(receivedInput).toBeInTheDocument();
 
-    // Probar previsualización de cálculo (BOB a USD -> Dividir)
+    // Probar previsualización de cálculo (BOB a USD -> tasa = enviado / recibido)
     fireEvent.change(screen.getByLabelText(/Monto a Transferir/i), { target: { value: "70" } });
-    fireEvent.change(rateInput, { target: { value: "7" } });
+    fireEvent.change(receivedInput, { target: { value: "10" } });
 
-    // 70 BOB / 7 tasa = 10 USD
-    expect(screen.getByText(/Se recibirán aprox./i)).toBeInTheDocument();
-    expect(screen.getByText(/\$10.00/i)).toBeInTheDocument();
+    // 70 BOB → 10 USD — el resumen debe mostrar ambos montos
+    expect(screen.getByText(/Resumen/i)).toBeInTheDocument();
+    expect(screen.getByText(/Enviando/i)).toBeInTheDocument();
+    expect(screen.getByText(/Recibiendo/i)).toBeInTheDocument();
   });
 
   it("debe enviar un traspaso correctamente", async () => {
@@ -156,7 +157,8 @@ describe("NewTransactionModal Component", () => {
     fireEvent.change(screen.getByLabelText(/Cuenta Origen/i), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText(/Cuenta Destino/i), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText(/Monto a Transferir/i), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText(/Tasa de Cambio/i), { target: { value: "6.96" } });
+    // BOB → USD: recibe 10 USD → tasa calculada = 100 / 10 = 10
+    fireEvent.change(screen.getByLabelText(/Monto a Recibir/i), { target: { value: "10" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Confirmar Movimiento/i }));
 
@@ -168,7 +170,8 @@ describe("NewTransactionModal Component", () => {
     expect(formData.get("fromAccountId")).toBe("1");
     expect(formData.get("toAccountId")).toBe("2");
     expect(formData.get("amount")).toBe("100");
-    expect(formData.get("exchangeRate")).toBe("6.96");
+    // tasa = 100 BOB / 10 USD = 10
+    expect(formData.get("exchangeRate")).toBe("10");
   });
 
   /**

@@ -16,35 +16,6 @@ type NewTransactionModalProps = {
   onSuccess?: () => void;
 };
 
-// --- Helpers ---
-
-const calculateTransferPreview = (
-  fromAccount: AccountWithBalance | undefined,
-  toAccount: AccountWithBalance | undefined,
-  amountStr: string,
-  rateStr: string,
-  needsExchangeRate: boolean,
-) => {
-  if (!fromAccount || !toAccount) return null;
-  const amount = parseFloat(amountStr);
-  const rate = parseFloat(rateStr);
-  if (!amount || isNaN(amount)) return null;
-  if (needsExchangeRate && (!rate || isNaN(rate))) return null;
-
-  if (!needsExchangeRate) return { amount, currency: toAccount.currency };
-
-  // Tasa siempre es Moneda Extranjera -> BOB
-  if (fromAccount.currency === "BOB") {
-    return { amount: amount / rate, currency: toAccount.currency };
-  }
-  return { amount: amount * rate, currency: toAccount.currency };
-};
-
-const formatPreviewAmount = (preview: { amount: number; currency: string } | null) => {
-  if (!preview) return "";
-  return formatCurrency(preview.amount, preview.currency);
-};
-
 // --- Sub-components ---
 
 function SubmitButton({ isPending }: { isPending: boolean }) {
@@ -208,7 +179,7 @@ function TransferForm({
   const [fromAccountId, setFromAccountId] = useState(defaultAccountId || "");
   const [toAccountId, setToAccountId] = useState("");
   const [transferAmount, setTransferAmount] = useState("");
-  const [transferRate, setTransferRate] = useState("");
+  const [receivedAmount, setReceivedAmount] = useState("");
 
   const selectedFromAccount = accounts.find((a) => a.id === fromAccountId);
   const selectedToAccount = accounts.find((a) => a.id === toAccountId);
@@ -218,26 +189,28 @@ function TransferForm({
     selectedToAccount &&
     selectedFromAccount.currency !== selectedToAccount.currency;
 
-  const preview = calculateTransferPreview(
-    selectedFromAccount,
-    selectedToAccount,
-    transferAmount,
-    transferRate,
-    !!needsExchangeRate,
-  );
+  const RATE_PRECISION = 6;
+  const computedRate = (() => {
+    const src = parseFloat(transferAmount);
+    const dest = parseFloat(receivedAmount);
+    if (!src || !dest || isNaN(src) || isNaN(dest) || src <= 0 || dest <= 0) return null;
+    // Inversa de RegisterInternalTransfer:
+    //   fromBOB: amountIn = amount / rate  →  rate = amount / amountIn
+    //   fromForeign: amountIn = amount * rate  →  rate = amountIn / amount
+    return selectedFromAccount?.currency === "BOB"
+      ? parseFloat((src / dest).toFixed(RATE_PRECISION))
+      : parseFloat((dest / src).toFixed(RATE_PRECISION));
+  })();
 
-  const formattedPreviewAmount = formatPreviewAmount(preview);
   const currencySuffix = selectedFromAccount ? `(${selectedFromAccount.currency})` : "";
   const amountLabel = `Monto a Transferir ${currencySuffix}`;
-
-  const foreignCurrency =
-    selectedFromAccount?.currency === "BOB"
-      ? selectedToAccount?.currency
-      : selectedFromAccount?.currency;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+    if (computedRate !== null) {
+      formData.set("exchangeRate", computedRate.toString());
+    }
     startTransition(async () => {
       try {
         const res = await createTransferAction(formData);
@@ -326,27 +299,41 @@ function TransferForm({
             Conversión Requerida
           </p>
           <Input
-            id="transfer-rate"
-            label={`Tasa de Cambio (${foreignCurrency} a BOB)`}
+            id="transfer-received"
+            label={`Monto a Recibir (${selectedToAccount?.currency})`}
             type="number"
-            step="0.0001"
-            name="exchangeRate"
+            step="0.01"
             required
-            min="0.0001"
-            placeholder="Ej: 6.96"
-            value={transferRate}
-            onChange={(e) => setTransferRate(e.target.value)}
-            description={selectedFromAccount?.currency === "BOB" ? "Monto ÷ Tasa" : "Monto × Tasa"}
+            min="0.01"
+            placeholder="0.00"
+            value={receivedAmount}
+            onChange={(e) => setReceivedAmount(e.target.value)}
+            description="¿Cuánto acredita la cuenta destino?"
           />
         </div>
       )}
 
-      {preview && (
+      {needsExchangeRate && computedRate !== null && (
+        <div className="p-4 bg-neutral-100/50 dark:bg-neutral-900/50 rounded-xl border border-card-border/50 animate-in fade-in slide-in-from-top-1 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">Resumen</p>
+          <p className="text-sm font-semibold text-foreground">
+            Enviando: {formatCurrency(parseFloat(transferAmount), selectedFromAccount!.currency)}
+          </p>
+          <p className="text-sm font-semibold text-foreground">
+            Recibiendo: {formatCurrency(parseFloat(receivedAmount), selectedToAccount!.currency)}
+          </p>
+          <p className="text-xs text-muted mt-1">Tasa calculada: {computedRate}</p>
+        </div>
+      )}
+
+      {!needsExchangeRate && transferAmount && selectedToAccount && (
         <div className="p-4 bg-neutral-100/50 dark:bg-neutral-900/50 rounded-xl border border-card-border/50 animate-in fade-in slide-in-from-top-1">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted mb-1">
-            Se recibirán aprox.
+            Se transferirán
           </p>
-          <p className="text-xl font-black text-foreground">{formattedPreviewAmount}</p>
+          <p className="text-xl font-black text-foreground">
+            {formatCurrency(parseFloat(transferAmount), selectedToAccount.currency)}
+          </p>
         </div>
       )}
 
