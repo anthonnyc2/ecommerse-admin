@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
       },
       // Configuración específica para Integración
       include: ["**/*.integration.test.ts"],
+      exclude: ["**/.claude/**", "**/node_modules/**"],
       testTimeout: 20000,
       env: {
         NODE_ENV: "test",
