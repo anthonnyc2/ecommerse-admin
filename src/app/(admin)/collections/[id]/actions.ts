@@ -9,11 +9,10 @@ import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseF
 import { ImportPurchaseOrderCsv } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import type { ImportPurchaseOrderCsvInput } from "@/core/use-cases/ImportPurchaseOrderCsv";
 import { RegisterPurchaseOrder } from "@/core/use-cases/RegisterPurchaseOrder";
-import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
 import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt";
 import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
 import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
-import type { FinancialTransaction } from "@/core/domain/entities/Transaction";
+import { CurrencyType } from "@/core/domain/entities/Account";
 import { MESSAGES } from "@/lib/messages";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -41,14 +40,16 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
     return { error: MESSAGES.ERRORS.PO_REQUIRED_ITEMS };
   }
 
-  const paymentsJson = formData.get("payments") as string | null;
-  const payments = paymentsJson
-    ? (JSON.parse(paymentsJson) as PaymentInput[])
-    : undefined;
-
   try {
     const financialRepo = new SupabaseFinancialRepository(supabase);
     const useCase = new RegisterPurchaseOrder(repo, financialRepo);
+
+    const registrarPago = formData.get("registrarPago") === "true";
+    const accountId = formData.get("accountId") as string;
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRate = formData.get("customRate")
+      ? parseFloat(formData.get("customRate") as string)
+      : undefined;
 
     await useCase.execute({
       collectionId,
@@ -58,7 +59,10 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
       shippingEur,
       notes,
       items,
-      payments,
+      registrarPago,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
     });
 
     revalidatePath(`/collections/${collectionId}`);
@@ -98,10 +102,11 @@ export async function updatePurchaseOrderAction(
     const financialRepo = new SupabaseFinancialRepository(supabase);
     const useCase = new UpdatePurchaseOrder(repo, financialRepo);
 
-    const paymentsJson = formData.get("payments") as string | null;
-    const payments = paymentsJson
-      ? (JSON.parse(paymentsJson) as PaymentInput[])
-      : undefined;
+    const registrarPago = formData.get("registrarPago") === "true";
+    const accountId = formData.get("accountId") as string;
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRateStr = formData.get("customRate") as string | null;
+    const customRate = customRateStr ? parseFloat(customRateStr) : undefined;
 
     await useCase.execute({
       orderId,
@@ -112,7 +117,10 @@ export async function updatePurchaseOrderAction(
       shippingEur,
       notes,
       items,
-      payments,
+      registrarPago,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
     });
 
     revalidatePath(`/collections/${collectionId}`);
@@ -139,9 +147,11 @@ export async function receivePurchaseOrderAction(
     const financialRepo = new SupabaseFinancialRepository(supabase);
     const useCase = new ConfirmPurchaseReceipt(repo, financialRepo);
 
-    const paymentsJson = formData.get("payments") as string | null;
-    const payments = paymentsJson
-      ? (JSON.parse(paymentsJson) as PaymentInput[])
+    const registrarEnvio = formData.get("registrarEnvio") === "true";
+    const accountId = formData.get("accountId") as string;
+    const accCurrency = formData.get("accountCurrency") as CurrencyType;
+    const customRate = formData.get("customRate")
+      ? parseFloat(formData.get("customRate") as string)
       : undefined;
 
     await useCase.execute({
@@ -149,7 +159,10 @@ export async function receivePurchaseOrderAction(
       collectionId,
       shippingEur,
       receivedItems,
-      payments,
+      registrarEnvio,
+      accountId,
+      accountCurrency: accCurrency,
+      customRate,
     });
 
     revalidatePath(`/collections/${collectionId}`);
@@ -214,18 +227,5 @@ export async function getPurchaseOrderTransactionAction(orderId: string) {
   } catch (error) {
     console.error("Error fetching financial transaction for PO:", error);
     return null;
-  }
-}
-
-export async function getPurchaseOrderTransactionsAction(
-  orderId: string,
-): Promise<FinancialTransaction[]> {
-  const supabase = await createClient();
-  const financialRepo = new SupabaseFinancialRepository(supabase);
-  try {
-    return await financialRepo.getTransactionsByReference("PURCHASE_ORDER", orderId);
-  } catch (error) {
-    console.error("Error fetching financial transactions for PO:", error);
-    return [];
   }
 }
