@@ -161,9 +161,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }],
         supplier: "Supplier Edit Fin",
-        registrarPago: true,
-        accountId: ctx.accountId,
-        accountCurrency: "BOB",
+        payments: [{ accountId: ctx.accountId, amount: 850, currency: "BOB", exchangeRate: 8.5 }],
       });
 
       // Verificar transacciones antes
@@ -211,7 +209,6 @@ describe("UpdatePurchaseOrder Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Supplier Rate Test",
-        registrarPago: false,
       });
 
       // Actualizar con customRate: 5 items * 20 cost * 9.5 custom rate = 950 BOB

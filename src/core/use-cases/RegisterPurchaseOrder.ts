@@ -3,6 +3,13 @@ import { IFinancialRepository } from "../domain/repositories/IFinancialRepositor
 import { CurrencyType } from "../domain/entities/Account";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 
+export interface PaymentInput {
+  accountId: string;
+  amount: number;
+  currency: CurrencyType;
+  exchangeRate?: number;
+}
+
 export interface RegisterPurchaseOrderInput {
   collectionId: string;
   orderDate: string;
@@ -11,11 +18,7 @@ export interface RegisterPurchaseOrderInput {
   supplier?: string | null;
   shippingEur?: number | null;
   notes?: string | null;
-  // Info financiera opcional
-  registrarPago?: boolean;
-  accountId?: string;
-  accountCurrency?: CurrencyType;
-  customRate?: number;
+  payments?: PaymentInput[];
 }
 
 export class RegisterPurchaseOrder {
@@ -29,7 +32,6 @@ export class RegisterPurchaseOrder {
       throw new Error("Debes agregar al menos un producto al pedido.");
     }
 
-    // 1. Crear el pedido en el repositorio
     const order = await this.collectionRepository.createPurchaseOrder({
       collectionId: input.collectionId,
       supplier: input.supplier,
@@ -40,34 +42,21 @@ export class RegisterPurchaseOrder {
       items: input.items,
     });
 
-    // 2. Registro financiero si se solicita
-    if (input.registrarPago && input.accountId && input.accountId !== "none") {
+    if (input.payments && input.payments.length > 0) {
       try {
-        const totalItemsEur = input.items.reduce(
-          (sum, item) => sum + item.quantityOrdered * item.costEur,
-          0,
-        );
-
-        if (totalItemsEur > 0) {
-          const rateToUse = input.customRate || input.exchangeRate;
-          const amount =
-            input.accountCurrency === "EUR" ? totalItemsEur : totalItemsEur * rateToUse;
-
+        for (const payment of input.payments) {
           await this.financialRepository.createTransaction({
-            accountId: input.accountId,
+            accountId: payment.accountId,
             type: "EXPENSE",
-            amount,
-            currency: input.accountCurrency || "BOB",
+            amount: payment.amount,
+            currency: payment.currency,
             referenceType: "PURCHASE_ORDER",
             referenceId: order.id,
-            description: `Pago de productos - Pedido a ${
-              input.supplier || "Proveedor"
-            } - Colección ${input.collectionId.slice(0, 8)}`,
-            exchangeRate: input.accountCurrency === "EUR" ? undefined : rateToUse,
+            description: `Pago de productos - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
+            exchangeRate: payment.exchangeRate ?? null,
           });
         }
       } catch (error) {
-        // ROLLBACK: Si falla la parte financiera, eliminamos el pedido recién creado
         await this.collectionRepository.deletePurchaseOrder(order.id);
         throw error;
       }

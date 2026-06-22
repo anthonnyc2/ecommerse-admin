@@ -45,13 +45,6 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
     const financialRepo = new SupabaseFinancialRepository(supabase);
     const useCase = new RegisterPurchaseOrder(repo, financialRepo);
 
-    const registrarPago = formData.get("registrarPago") === "true";
-    const accountId = formData.get("accountId") as string;
-    const accCurrency = formData.get("accountCurrency") as CurrencyType;
-    const customRate = formData.get("customRate")
-      ? parseFloat(formData.get("customRate") as string)
-      : undefined;
-
     await useCase.execute({
       collectionId,
       supplier,
@@ -60,10 +53,6 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
       shippingEur,
       notes,
       items,
-      registrarPago,
-      accountId,
-      accountCurrency: accCurrency,
-      customRate,
     });
 
     revalidatePath(`/collections/${collectionId}`);
