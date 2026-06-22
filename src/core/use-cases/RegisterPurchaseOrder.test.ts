@@ -21,6 +21,7 @@ describe("RegisterPurchaseOrder Use Case", () => {
 
     mockFinancialRepo = {
       createTransaction: vi.fn(),
+      deleteTransactionByReference: vi.fn(),
     } as unknown as IFinancialRepository;
 
     registerPurchaseOrder = new RegisterPurchaseOrder(mockCollectionRepo, mockFinancialRepo);
@@ -128,6 +129,10 @@ describe("RegisterPurchaseOrder Use Case", () => {
       }),
     ).rejects.toThrow("Fondos insuficientes");
 
+    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
+      "PURCHASE_ORDER",
+      MOCK_ORDER_ID,
+    );
     expect(mockCollectionRepo.deletePurchaseOrder).toHaveBeenCalledWith(MOCK_ORDER_ID);
   });
 

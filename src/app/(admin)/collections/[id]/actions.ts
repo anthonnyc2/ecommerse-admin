@@ -206,17 +206,6 @@ export async function importCsvAction(payload: ImportPurchaseOrderCsvInput) {
   }
 }
 
-export async function getPurchaseOrderTransactionAction(orderId: string) {
-  const supabase = await createClient();
-  const financialRepo = new SupabaseFinancialRepository(supabase);
-  try {
-    return await financialRepo.getTransactionByReference("PURCHASE_ORDER", orderId);
-  } catch (error) {
-    console.error("Error fetching financial transaction for PO:", error);
-    return null;
-  }
-}
-
 export async function getPurchaseOrderTransactionsAction(
   orderId: string,
 ): Promise<FinancialTransaction[]> {

@@ -57,6 +57,7 @@ export class RegisterPurchaseOrder {
           });
         }
       } catch (error) {
+        await this.financialRepository.deleteTransactionByReference("PURCHASE_ORDER", order.id);
         await this.collectionRepository.deletePurchaseOrder(order.id);
         throw error;
       }

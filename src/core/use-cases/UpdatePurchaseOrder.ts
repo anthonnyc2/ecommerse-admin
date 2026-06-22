@@ -39,17 +39,21 @@ export class UpdatePurchaseOrder {
     if (input.payments && input.payments.length > 0) {
       await this.financialRepository.deleteTransactionByReference("PURCHASE_ORDER", input.orderId);
 
-      for (const payment of input.payments) {
-        await this.financialRepository.createTransaction({
-          accountId: payment.accountId,
-          type: "EXPENSE",
-          amount: payment.amount,
-          currency: payment.currency,
-          referenceType: "PURCHASE_ORDER",
-          referenceId: order.id,
-          description: `Pago de productos (Editado) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
-          exchangeRate: payment.exchangeRate ?? null,
-        });
+      try {
+        for (const payment of input.payments) {
+          await this.financialRepository.createTransaction({
+            accountId: payment.accountId,
+            type: "EXPENSE",
+            amount: payment.amount,
+            currency: payment.currency,
+            referenceType: "PURCHASE_ORDER",
+            referenceId: order.id,
+            description: `Pago de productos (Editado) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
+            exchangeRate: payment.exchangeRate ?? null,
+          });
+        }
+      } catch (error) {
+        throw new Error("Failed to create payment transactions for order update", { cause: error });
       }
     }
 
