@@ -6,6 +6,7 @@ import {
   BanknotesIcon,
   BuildingLibraryIcon,
   DevicePhoneMobileIcon,
+  GiftIcon,
 } from "@heroicons/react/24/outline";
 import { createAccountAction } from "../actions";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +22,7 @@ const ACCOUNT_TYPES = [
   { id: "BANK", label: "Banco", icon: BuildingLibraryIcon },
   { id: "CASH", label: "Efectivo", icon: BanknotesIcon },
   { id: "DIGITAL_WALLET", label: "Billetera Digital", icon: DevicePhoneMobileIcon },
+  { id: "GIFT_CARD", label: "Tarjeta de Regalo", icon: GiftIcon },
 ];
 
 const CURRENCIES = ["BOB", "USD", "EUR"];
