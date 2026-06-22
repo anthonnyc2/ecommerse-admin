@@ -9,58 +9,83 @@ describe("UpdatePurchaseOrder Use Case", () => {
   let mockCollectionRepo: ICollectionRepository;
   let mockFinancialRepo: IFinancialRepository;
 
-  beforeEach(() => {
-    mockCollectionRepo = {
-      updatePurchaseOrder: vi.fn(),
-    } as unknown as ICollectionRepository;
-
-    mockFinancialRepo = {
-      deleteTransactionByReference: vi.fn(),
-      createTransaction: vi.fn(),
-    } as unknown as IFinancialRepository;
-
-    updatePurchaseOrder = new UpdatePurchaseOrder(mockCollectionRepo, mockFinancialRepo);
-  });
+  const MOCK_ORDER_ID = "order_123";
+  const MOCK_COLL_ID = "coll_123";
 
   const mockOrder: PurchaseOrderWithItems = {
-    id: "order_123",
-    collectionId: "coll_1",
+    id: MOCK_ORDER_ID,
+    collectionId: MOCK_COLL_ID,
     orderDate: "2026-04-01",
     exchangeRate: 8.5,
-    supplier: "Updated Supplier",
+    supplier: "Supplier",
     status: "PENDING",
     shippingEur: 0,
     items: [],
     createdAt: "2026-04-01T10:00:00Z",
   };
 
-  it("debería actualizar el pedido y reemplazar la transacción financiera previa", async () => {
-    vi.mocked(mockCollectionRepo.updatePurchaseOrder).mockResolvedValue(mockOrder);
+  const baseInput: UpdatePurchaseOrderInput = {
+    orderId: MOCK_ORDER_ID,
+    collectionId: MOCK_COLL_ID,
+    orderDate: "2026-04-01",
+    exchangeRate: 8.5,
+    items: [{ variantId: "var_1", quantityOrdered: 5, costEur: 20 }],
+    supplier: "Supplier",
+  };
 
-    const input: UpdatePurchaseOrderInput = {
-      orderId: "order_123",
-      collectionId: "coll_1",
-      orderDate: "2026-04-01",
-      exchangeRate: 8.5,
-      items: [{ variantId: "v1", quantityOrdered: 5, costEur: 10 }],
-      registrarPago: true,
-      accountId: "acc_1",
-      accountCurrency: "BOB",
-    };
+  beforeEach(() => {
+    mockCollectionRepo = {
+      updatePurchaseOrder: vi.fn().mockResolvedValue(mockOrder),
+    } as unknown as ICollectionRepository;
 
-    await updatePurchaseOrder.execute(input);
+    mockFinancialRepo = {
+      createTransaction: vi.fn(),
+      deleteTransactionByReference: vi.fn(),
+    } as unknown as IFinancialRepository;
+
+    updatePurchaseOrder = new UpdatePurchaseOrder(mockCollectionRepo, mockFinancialRepo);
+  });
+
+  it("debería actualizar el pedido sin pagos si payments está vacío", async () => {
+    await updatePurchaseOrder.execute(baseInput);
 
     expect(mockCollectionRepo.updatePurchaseOrder).toHaveBeenCalled();
+    expect(mockFinancialRepo.deleteTransactionByReference).not.toHaveBeenCalled();
+    expect(mockFinancialRepo.createTransaction).not.toHaveBeenCalled();
+  });
 
-    // Verificación crucial: Debería borrar la transacción vieja ANTES de crear la nueva
+  it("debería reemplazar transacciones existentes al registrar pagos", async () => {
+    await updatePurchaseOrder.execute({
+      ...baseInput,
+      payments: [{ accountId: "acc_gift", amount: 100, currency: "EUR" }],
+    });
+
     expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
       "PURCHASE_ORDER",
-      "order_123",
+      MOCK_ORDER_ID,
     );
+    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledOnce();
     expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount: 5 * 10 * 8.5, // 425 BOB
-      }),
+      expect.objectContaining({ accountId: "acc_gift", amount: 100, currency: "EUR" }),
+    );
+  });
+
+  it("debería crear dos transacciones para pago dividido", async () => {
+    await updatePurchaseOrder.execute({
+      ...baseInput,
+      payments: [
+        { accountId: "acc_gift", amount: 80, currency: "EUR" },
+        { accountId: "acc_meru", amount: 20, currency: "USD", exchangeRate: 1.0 },
+      ],
+    });
+
+    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledOnce();
+    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("debería lanzar error si items está vacío", async () => {
+    await expect(updatePurchaseOrder.execute({ ...baseInput, items: [] })).rejects.toThrow(
+      "Debes agregar al menos un producto al pedido.",
     );
   });
 });

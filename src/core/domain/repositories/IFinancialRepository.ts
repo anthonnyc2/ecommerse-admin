@@ -48,6 +48,10 @@ export interface IFinancialRepository {
     referenceType: ReferenceType,
     referenceId: string,
   ): Promise<FinancialTransaction | null>;
+  getTransactionsByReference(
+    referenceType: ReferenceType,
+    referenceId: string,
+  ): Promise<FinancialTransaction[]>;
   createTransaction(input: CreateTransactionInput): Promise<FinancialTransaction>;
   updateTransaction(
     id: string,
