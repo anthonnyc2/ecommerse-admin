@@ -140,7 +140,6 @@ describe("UpdatePurchaseOrder Integration Test", () => {
         items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }], // Mismos items
         supplier: "Updated Supplier",
         notes: "Updated Notes",
-        registrarPago: false,
       });
 
       expect(updatedOrder.supplier).toBe("Updated Supplier");
@@ -180,9 +179,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 20, costEur: 10 }],
         supplier: "Supplier Edit Fin",
-        registrarPago: true,
-        accountId: ctx.accountId,
-        accountCurrency: "BOB",
+        payments: [{ accountId: ctx.accountId, amount: 1700, currency: "BOB", exchangeRate: 8.5 }],
       });
 
       // 3. Verificar impacto financiero
@@ -219,10 +216,7 @@ describe("UpdatePurchaseOrder Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Supplier Rate Test",
-        registrarPago: true,
-        accountId: ctx.accountId,
-        accountCurrency: "BOB",
-        customRate: 9.5,
+        payments: [{ accountId: ctx.accountId, amount: 950, currency: "BOB", exchangeRate: 9.5 }],
       });
 
       const { data: transaction } = await supabase

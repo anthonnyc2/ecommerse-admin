@@ -92,11 +92,8 @@ export async function updatePurchaseOrderAction(
     const financialRepo = new SupabaseFinancialRepository(supabase);
     const useCase = new UpdatePurchaseOrder(repo, financialRepo);
 
-    const registrarPago = formData.get("registrarPago") === "true";
-    const accountId = formData.get("accountId") as string;
-    const accCurrency = formData.get("accountCurrency") as CurrencyType;
-    const customRateStr = formData.get("customRate") as string | null;
-    const customRate = customRateStr ? parseFloat(customRateStr) : undefined;
+    const paymentsJson = formData.get("payments") as string | null;
+    const payments = paymentsJson ? JSON.parse(paymentsJson) : undefined;
 
     await useCase.execute({
       orderId,
@@ -107,10 +104,7 @@ export async function updatePurchaseOrderAction(
       shippingEur,
       notes,
       items,
-      registrarPago,
-      accountId,
-      accountCurrency: accCurrency,
-      customRate,
+      payments,
     });
 
     revalidatePath(`/collections/${collectionId}`);
