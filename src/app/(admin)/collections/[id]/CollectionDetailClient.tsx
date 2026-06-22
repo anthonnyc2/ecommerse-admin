@@ -389,7 +389,6 @@ export default function CollectionDetailClient({
         allVariants={allVariants}
         allAccounts={allAccounts}
         editingOrder={editingOrder}
-        // @ts-expect-error existingTransactions replaces existingTransaction — Task 8 will update OrderModal's prop type
         existingTransactions={existingTransactions}
       />
 
