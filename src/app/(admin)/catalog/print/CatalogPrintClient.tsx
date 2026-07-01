@@ -9,6 +9,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import defaultProductImage from "@/assets/imgs/default-product-image.png";
 import brandLogo from "@/assets/imgs/rb_logo.svg";
 import { Button } from "@/components/ui/Button";
+import { ensureImagesLoaded } from "@/lib/utils/images";
 
 interface CatalogPrintClientProps {
   products: PublicProductWithDetails[];
@@ -33,6 +34,7 @@ export default function CatalogPrintClient({
   const [category, setCategory] = useState(currentFilters.category);
   const [color, setColor] = useState(currentFilters.color);
   const [size, setSize] = useState(currentFilters.size);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const applyFilters = () => {
     const params = new URLSearchParams();
@@ -51,8 +53,17 @@ export default function CatalogPrintClient({
     router.push("/catalog/print");
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    setIsPrinting(true);
+    try {
+      await ensureImagesLoaded(document.images);
+      window.print();
+    } catch {
+      // ensureImagesLoaded ya absorbe errores internos por imagen; si rechaza
+      // aquí ocurrió algo inesperado y no abrimos el diálogo de impresión.
+    } finally {
+      setIsPrinting(false);
+    }
   };
 
   // Flatten products into color variants
@@ -103,6 +114,7 @@ export default function CatalogPrintClient({
           </div>
           <Button
             disabled={products.length === 0}
+            isLoading={isPrinting}
             onClick={handlePrint}
             variant="primary"
             leftIcon={<PrinterIcon className="h-5 w-5" />}
