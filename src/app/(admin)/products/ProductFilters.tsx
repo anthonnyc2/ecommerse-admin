@@ -53,8 +53,8 @@ export default function ProductFilters({
             onChange={(e) => updateFilter("sortBy", e.target.value as FilterState["sortBy"])}
             className="block w-full pl-10 pr-4 py-3 bg-neutral-100/5 dark:bg-neutral-900/40 border border-transparent rounded-xl text-sm text-foreground focus:ring-2 focus:ring-foreground focus:bg-card transition-all appearance-none"
           >
-            <option value="recent">Más recientes</option>
             <option value="name">Nombre (A-Z)</option>
+            <option value="recent">Más recientes</option>
             <option value="price-asc">Precio: Menor a Mayor</option>
             <option value="price-desc">Precio: Mayor a Menor</option>
           </select>

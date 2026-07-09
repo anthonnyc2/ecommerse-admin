@@ -33,15 +33,14 @@ export default async function ProductsPage({
   const color = resolvedSearch.color || "";
   const status = (resolvedSearch.status as "active" | "inactive") || undefined;
   const stock = (resolvedSearch.stock as "low" | "out") || undefined;
-  const sortBy =
-    (resolvedSearch.sort as "recent" | "name" | "price-asc" | "price-desc") || "recent";
+  const sortBy = (resolvedSearch.sort as "recent" | "name" | "price-asc" | "price-desc") || "name";
   const currentPage = Number(resolvedSearch.page) || 1;
 
   const supabase = await createClient();
   const repository = new SupabaseProductRepository(supabase);
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
-  const [paginatedResult, stockMap] = await Promise.all([
+  const [paginatedResult, stockMap, allCategories] = await Promise.all([
     repository
       .getPaginatedProducts({
         page: currentPage,
@@ -55,6 +54,7 @@ export default async function ProductsPage({
       })
       .catch(() => ({ products: [], total: 0 })),
     inventoryRepo.getStockMap().catch(() => new Map<string, number>()),
+    repository.getAllCategories().catch(() => []),
   ]);
 
   return (
@@ -85,6 +85,7 @@ export default async function ProductsPage({
         sortBy={sortBy}
         itemsPerPage={ITEMS_PER_PAGE}
         stockMap={stockMap}
+        categories={allCategories.map((c) => c.name).sort((a, b) => a.localeCompare(b, "es"))}
       />
     </div>
   );

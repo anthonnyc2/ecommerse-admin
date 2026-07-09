@@ -26,6 +26,7 @@ interface ProductsClientProps {
   sortBy: string;
   itemsPerPage: number;
   stockMap: Map<string, number>;
+  categories: string[];
 }
 
 const calculateTotalStock = (product: ProductWithDetails, stockMap: Map<string, number>) => {
@@ -44,6 +45,7 @@ export default function ProductsClient({
   sortBy,
   itemsPerPage,
   stockMap,
+  categories,
 }: ProductsClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -54,7 +56,7 @@ export default function ProductsClient({
     color,
     status: status || "all",
     stock: stock || "all",
-    sortBy: (sortBy as FilterState["sortBy"]) || "recent",
+    sortBy: (sortBy as FilterState["sortBy"]) || "name",
   });
 
   const handleSetFilters = (newVal: FilterState) => {
@@ -68,7 +70,7 @@ export default function ProductsClient({
     if (filters.color) params.set("color", filters.color);
     if (filters.status !== "all") params.set("status", filters.status);
     if (filters.stock !== "all") params.set("stock", filters.stock);
-    if (filters.sortBy !== "recent") params.set("sort", filters.sortBy);
+    if (filters.sortBy !== "name") params.set("sort", filters.sortBy);
 
     const queryString = params.toString();
     const url = queryString ? `${pathname}?${queryString}` : pathname;
@@ -85,7 +87,7 @@ export default function ProductsClient({
     if (filters.color) params.set("color", filters.color);
     if (filters.status !== "all") params.set("status", filters.status);
     if (filters.stock !== "all") params.set("stock", filters.stock);
-    if (filters.sortBy !== "recent") params.set("sort", filters.sortBy);
+    if (filters.sortBy !== "name") params.set("sort", filters.sortBy);
     if (page > 1) params.set("page", page.toString());
 
     const queryString = params.toString();
@@ -93,10 +95,6 @@ export default function ProductsClient({
 
     router.push(url);
   };
-
-  const categories = Array.from(
-    new Set(products.map((p) => p.category).filter(Boolean)),
-  ) as string[];
 
   const colors = Array.from(
     new Set(products.flatMap((p) => p.variants.map((v) => v.color).filter(Boolean))),
