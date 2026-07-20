@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function CollectionsPage() {
   const supabase = await createClient();
   const repo = new SupabaseCollectionRepository(supabase);
-  const collections = await repo.getAll().catch(() => []);
+  const collections = await repo.getAll();
 
   return (
     <div className="space-y-6">

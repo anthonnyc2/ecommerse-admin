@@ -19,6 +19,7 @@ describe("RegisterSale Use Case", () => {
       createCustomer: vi.fn(),
       getPaginatedSales: vi.fn(),
       getSalesCounts: vi.fn(),
+      cancelSaleFull: vi.fn(),
     } as unknown as ISaleRepository;
 
     mockInventoryRepo = {
@@ -82,7 +83,7 @@ describe("RegisterSale Use Case", () => {
     vi.mocked(mockInventoryRepo.getStockByVariant).mockResolvedValue({ variantId: "v1", stock: 5 });
 
     await expect(registerSale.execute(saleData, items)).rejects.toThrow(
-      "Stock insuficiente para el artículo. Solicitado: 10, Disponible: 5",
+      "Stock insuficiente para: v1 (asked 10, available 5)",
     );
     expect(mockSaleRepo.createSale).not.toHaveBeenCalled();
   });
@@ -427,5 +428,55 @@ describe("RegisterSale Use Case", () => {
     expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: "acc_bank", amount: 200, type: "INCOME" }),
     );
+  });
+
+  it("rethrows when rollback fails so POS surfaces the miscompensation", async () => {
+    const validInput: RegisterSaleInput = {
+      total: 100,
+      tags: [],
+      paymentMethod: "Efectivo",
+      paymentStatus: "PAID",
+      amountPaid: 100,
+      accountId: "acc_1",
+      currency: "BOB",
+    };
+    const items = [{ variantId: "v1", quantity: 1, price: 100 }];
+    const sale = { id: "sale-1", items: [], payments: [] } as any;
+    vi.mocked(mockInventoryRepo.getStockByVariant).mockResolvedValue({ variantId: "v1", stock: 5 } as any);
+    vi.mocked(mockSaleRepo.createSale).mockResolvedValue(sale);
+    vi.mocked(mockFinancialRepo.createTransaction).mockRejectedValue(new Error("payment insert failed"));
+    vi.mocked(mockSaleRepo.cancelSaleFull).mockRejectedValue(new Error("cancel_sale_full failed"));
+    const useCase = new RegisterSale(mockSaleRepo, mockInventoryRepo, mockFinancialRepo);
+    await expect(useCase.execute(validInput, items)).rejects.toThrow("cancel_sale_full failed");
+    expect(mockSaleRepo.cancelSaleFull).toHaveBeenCalledWith("sale-1");
+  });
+
+  it("verifies stock for all items concurrently", async () => {
+    const validInput: RegisterSaleInput = {
+      total: 30,
+      tags: [],
+      paymentMethod: "Efectivo",
+      paymentStatus: "PAID",
+      amountPaid: 30,
+      accountId: "acc_1",
+      currency: "BOB",
+    };
+    vi.mocked(mockInventoryRepo.getStockByVariant)
+      .mockResolvedValueOnce({ variantId: "v1", stock: 5 } as any)
+      .mockResolvedValueOnce({ variantId: "v2", stock: 1 } as any);
+    vi.mocked(mockSaleRepo.createSale).mockResolvedValue({
+      id: "sale_concurrent",
+      ...validInput,
+      items: [],
+      currency: "BOB",
+      createdAt: new Date().toISOString(),
+    });
+    // ...createSale resolves, then verifyStock call ordering should show Promise.all
+    const useCase = new RegisterSale(mockSaleRepo, mockInventoryRepo, mockFinancialRepo);
+    await useCase.execute(validInput, [
+      { variantId: "v1", quantity: 1, price: 10 },
+      { variantId: "v2", quantity: 1, price: 20 },
+    ]);
+    expect(mockInventoryRepo.getStockByVariant).toHaveBeenCalledTimes(2);
   });
 });

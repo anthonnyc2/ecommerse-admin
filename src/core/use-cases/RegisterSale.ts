@@ -82,15 +82,16 @@ export class RegisterSale {
   }
 
   private async verifyStock(items: { variantId: string; quantity: number }[]) {
-    for (const item of items) {
-      const stockItem = await this.inventoryRepository.getStockByVariant(item.variantId);
-      const currentStock = stockItem ? stockItem.stock : 0;
-
-      if (currentStock < item.quantity) {
-        throw new Error(
-          `Stock insuficiente para el artículo. Solicitado: ${item.quantity}, Disponible: ${currentStock}`,
-        );
-      }
+    const stocks = await Promise.all(
+      items.map(async (item) => {
+        const stockItem = await this.inventoryRepository.getStockByVariant(item.variantId);
+        return { variantId: item.variantId, available: stockItem ? stockItem.stock : 0, requested: item.quantity };
+      }),
+    );
+    const shortfalls = stocks.filter((s) => s.available < s.requested);
+    if (shortfalls.length > 0) {
+      const detail = shortfalls.map((s) => `${s.variantId} (asked ${s.requested}, available ${s.available})`).join(", ");
+      throw new Error(`Stock insuficiente para: ${detail}`);
     }
   }
 
@@ -180,12 +181,14 @@ export class RegisterSale {
   }
 
   private async handleRollback(sale: SaleWithDetails | null) {
-    if (sale?.id) {
-      try {
-        await this.saleRepository.cancelSaleFull(sale.id);
-      } catch (rollbackError) {
-        console.error("Critical: Rollback failed for sale", sale.id, rollbackError);
-      }
+    if (!sale?.id) return;
+    try {
+      await this.saleRepository.cancelSaleFull(sale.id);
+    } catch (rollbackError) {
+      console.error("Critical: Rollback failed for sale", sale.id, rollbackError);
+      throw rollbackError instanceof Error
+        ? rollbackError
+        : new Error(String(rollbackError));
     }
   }
 }
