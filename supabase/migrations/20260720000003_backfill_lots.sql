@@ -174,3 +174,22 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.adjust_inventory_lot_aware(uuid, integer, numeric, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.adjust_inventory_negative(uuid, integer, uuid) FROM PUBLIC;
+
+-- Re-grant EXECUTE on the two adjustment RPCs so the application can call them.
+GRANT EXECUTE ON FUNCTION public.adjust_inventory_lot_aware(uuid, integer, numeric, text)
+    TO authenticated, service_role, postgres;
+GRANT EXECUTE ON FUNCTION public.adjust_inventory_negative(uuid, integer, uuid)
+    TO authenticated, service_role, postgres;
+
+-- Schema-wide grants matching the project convention so new ledger tables
+-- inherit default access from the roles that need them.
+GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role, authenticated;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT ALL ON TABLES TO postgres, service_role, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT ALL ON SEQUENCES TO postgres, service_role, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT SELECT ON TABLES TO anon;
+
