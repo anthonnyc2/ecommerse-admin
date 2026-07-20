@@ -24,7 +24,6 @@ WITH sale_totals AS (
 active_allocations AS (
     SELECT
         ila.id AS allocation_id,
-        il.inventory_lot_id,
         il.purchase_order_item_id,
         si.id AS sale_item_id,
         si.quantity AS sale_item_quantity,
