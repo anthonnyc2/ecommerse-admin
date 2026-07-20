@@ -64,6 +64,9 @@ export interface CollectionWithStats extends Collection {
   orders?: PurchaseOrderWithItems[];
   totalInvestedBs: number;    // Suma de cost_price_bs * quantity_received de todos los items
   totalRecoveredBs: number;   // Suma de ventas de variantes de esta colección
+  totalRecoveredExactBs?: number;
+  totalRecoveredEstimatedBs?: number;
+  attributionHealth?: unknown;
   roiPercent: number;         // (totalRecoveredBs / totalInvestedBs) * 100
 }
 

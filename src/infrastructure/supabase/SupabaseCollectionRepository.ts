@@ -11,6 +11,7 @@ import {
   CreatePurchaseOrderInput,
   ReceivePurchaseOrderInput,
 } from "@/core/domain/entities/Collection";
+import { type Json } from "./types";
 
 // ==========================================================
 // DB Row Types (snake_case → camelCase)
@@ -36,7 +37,10 @@ interface DbCollectionRoi {
   created_at: string;
   total_invested_bs: number;
   total_recovered_bs: number;
+  total_recovered_exact_bs: number;
+  total_recovered_estimated_bs: number;
   roi_percent: number;
+  attribution_health: Json | null;
 }
 
 interface DbPurchaseOrder {
@@ -85,6 +89,9 @@ function mapCollection(row: DbCollectionRoi): CollectionWithStats {
     createdAt: row.created_at,
     totalInvestedBs: Number(row.total_invested_bs ?? 0),
     totalRecoveredBs: Number(row.total_recovered_bs ?? 0),
+    totalRecoveredExactBs: Number(row.total_recovered_exact_bs ?? 0),
+    totalRecoveredEstimatedBs: Number(row.total_recovered_estimated_bs ?? 0),
+    attributionHealth: row.attribution_health ?? null,
     roiPercent: Number(row.roi_percent ?? 0),
   };
 }
