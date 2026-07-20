@@ -58,6 +58,19 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
   }
 
   async function cleanupTestData(ctx: Awaited<ReturnType<typeof setupTestData>>) {
+    // Delete any inventory_lot_allocations / inventory_lots that reference
+    // purchase_order_items for orders involving this variant. The new ledger
+    // has RESTRICT FKs from inventory_lots.purchase_order_item_id to
+    // purchase_order_items.id, so we must clean lots before items.
+    const { data: lots } = await supabase
+      .from("inventory_lots")
+      .select("id")
+      .eq("variant_id", ctx.variantId);
+    for (const lot of lots ?? []) {
+      await supabase.from("inventory_lot_allocations").delete().eq("inventory_lot_id", lot.id);
+    }
+    await supabase.from("inventory_lots").delete().eq("variant_id", ctx.variantId);
+
     // Delete potential orders/items
     const { data: orders } = await supabase.from("purchase_orders").select("id");
     if (orders) {
@@ -77,6 +90,16 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         );
     }
 
+    // Movements / sale items / inventory tied to this variant.
+    const { data: saleItemRows } = await supabase
+      .from("sale_items")
+      .select("id")
+      .eq("variant_id", ctx.variantId);
+    for (const si of saleItemRows ?? []) {
+      await supabase.from("inventory_lot_allocations").delete().eq("sale_item_id", si.id);
+    }
+    await supabase.from("inventory_movements").delete().eq("variant_id", ctx.variantId);
+    await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);
     await supabase.from("inventory").delete().eq("variant_id", ctx.variantId);
     await supabase.from("product_variants").delete().eq("id", ctx.variantId);
     await supabase.from("products").delete().eq("id", ctx.productId);

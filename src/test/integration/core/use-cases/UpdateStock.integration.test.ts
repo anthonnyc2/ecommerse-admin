@@ -124,9 +124,12 @@ describe("UpdateStock (Integración Inventario)", () => {
       // Intentar quitar 11 unidades (cuando solo hay 10)
       const illegalAdjustment = -11;
 
-      // Debe fallar por el CHECK CONSTRAINT: check_stock_not_negative
+      // Con el ledger FIFO, el ajuste aborta con "Adjustment leaves variant ...
+      // short by N units" desde la RPC porque no hay lotes con suficiente
+      // remaining_quantity. El aggregate-stock CHECK constraint solo dispara
+      // si la lógica de lotes permitiera dejar aggregate stock negativo.
       await expect(useCase.execute(ctx.variantId, illegalAdjustment, "ADJUSTMENT")).rejects.toThrow(
-        /check_stock_not_negative/,
+        /short by|check_stock_not_negative/,
       );
     } finally {
       await cleanupTestData(ctx);

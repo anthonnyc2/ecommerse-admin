@@ -119,6 +119,23 @@ describe("Purchase Manual Flow Integration Test", () => {
     productId: string;
     variantId: string;
   }) {
+    // Delete ledger rows that reference purchase_order_items / variant
+    // before the cascade chain (inventory_lot_allocations → inventory_lots →
+    // purchase_order_items).
+    const { data: lots } = await supabase
+      .from("inventory_lots")
+      .select("id")
+      .eq("variant_id", ids.variantId);
+    for (const lot of lots ?? []) {
+      await supabase.from("inventory_lot_allocations").delete().eq("inventory_lot_id", lot.id);
+    }
+    await supabase.from("inventory_lot_allocations").delete().in("sale_item_id",
+      (await supabase.from("sale_items").select("id").eq("variant_id", ids.variantId)).data?.map((r) => r.id) ?? []);
+    await supabase.from("inventory_lots").delete().eq("variant_id", ids.variantId);
+    await supabase.from("inventory_movements").delete().eq("variant_id", ids.variantId);
+    await supabase.from("sale_items").delete().eq("variant_id", ids.variantId);
+    await supabase.from("inventory").delete().eq("variant_id", ids.variantId);
+
     await supabase.from("purchase_order_items").delete().eq("variant_id", ids.variantId);
     await supabase.from("purchase_orders").delete().eq("collection_id", ids.collectionId);
     await supabase.from("collections").delete().eq("id", ids.collectionId);

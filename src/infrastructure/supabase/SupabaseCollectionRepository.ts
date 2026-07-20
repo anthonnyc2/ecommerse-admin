@@ -404,6 +404,34 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
   }
 
   async deletePurchaseOrder(orderId: string): Promise<boolean> {
+    // 0. Clean up inventory_lot_allocations and inventory_lots that point at
+    //    the order's items. The new schema's RESTRICT FKs from
+    //    inventory_lots.purchase_order_item_id and
+    //    inventory_lot_allocations.inventory_movement_id prevent the item
+    //    delete below from succeeding otherwise.
+    const { data: items } = await this.supabase
+      .from("purchase_order_items")
+      .select("id")
+      .eq("purchase_order_id", orderId);
+    const itemIds = (items ?? []).map((r) => r.id);
+    if (itemIds.length > 0) {
+      const { data: lots } = await this.supabase
+        .from("inventory_lots")
+        .select("id")
+        .in("purchase_order_item_id", itemIds);
+      const lotIds = (lots ?? []).map((l) => l.id);
+      if (lotIds.length > 0) {
+        await this.supabase
+          .from("inventory_lot_allocations")
+          .delete()
+          .in("inventory_lot_id", lotIds);
+        await this.supabase
+          .from("inventory_lots")
+          .delete()
+          .in("id", lotIds);
+      }
+    }
+
     // 1. Borrar los items primero (por integridad referencial si no hay cascada)
     const { error: itemsError } = await this.supabase
       .from("purchase_order_items")

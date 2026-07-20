@@ -51,6 +51,16 @@ describe("GetFinancialAnalytics Integration Test", () => {
 
     if (varError) throw new Error(`Variant setup failed: ${varError.message}`);
 
+    // Seed inventory so the FIFO sale trigger has stock to consume. The
+    // ensure_legacy_lot() helper auto-creates a LEGACY lot from the stock
+    // when no lots exist yet.
+    await supabase
+      .from("inventory")
+      .insert({ variant_id: variant.id, stock: 10 })
+      .then(({ error }) => {
+        if (error) throw new Error(`Inventory seed failed: ${error.message}`);
+      });
+
     // 2. Create Account for Expenses
     const { data: account, error: accError } = await supabase
       .from("financial_accounts")
@@ -73,11 +83,35 @@ describe("GetFinancialAnalytics Integration Test", () => {
     await supabase.from("financial_transactions").delete().eq("account_id", ctx.accountId);
     await supabase.from("expenses").delete().eq("account_id", ctx.accountId);
     await supabase.from("financial_accounts").delete().eq("id", ctx.accountId);
+
+    // Delete ledger rows that reference the variant (lots, allocations) before
+    // sale_items / movements so the FK constraints don't block cleanup.
+    const { data: lots } = await supabase
+      .from("inventory_lots")
+      .select("id")
+      .eq("variant_id", ctx.variantId);
+    for (const lot of lots ?? []) {
+      await supabase.from("inventory_lot_allocations").delete().eq("inventory_lot_id", lot.id);
+    }
+    await supabase.from("inventory_lots").delete().eq("variant_id", ctx.variantId);
+
+    const { data: saleItemRows } = await supabase
+      .from("sale_items")
+      .select("id")
+      .eq("variant_id", ctx.variantId);
+    for (const si of saleItemRows ?? []) {
+      await supabase
+        .from("inventory_lot_allocations")
+        .delete()
+        .eq("sale_item_id", si.id);
+    }
+    await supabase.from("inventory_movements").delete().eq("variant_id", ctx.variantId);
     await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);
 
     // Cleanup sales with specific test tag
     await supabase.from("sales").delete().contains("tags", [TEST_TAG]);
 
+    await supabase.from("inventory").delete().eq("variant_id", ctx.variantId);
     await supabase.from("product_variants").delete().eq("id", ctx.variantId);
     await supabase.from("products").delete().eq("id", ctx.productId);
     await supabase.from("categories").delete().eq("id", ctx.categoryId);
