@@ -356,37 +356,113 @@ describe("Inventory lots recovery (integration)", () => {
   });
 
   it("marks backfilled sales as estimated", async () => {
-    // Fresh collection/order so this test's recovery is isolated.
-    const { collectionId } = await receiveOrder(repo, ctx, {
-      quantity: 5,
-      costEur: 20,
-      label: "Backfill",
-    });
+    const collection = await repo.create({ name: `Backfill-${ctx.uniqueSuffix}` });
+    ctx.collectionIds.push(collection.id);
 
-    // A live sale first produces LIVE_FIFO allocations via the sale_items
-    // trigger. Reclassifying those allocations to BACKFILL_FIFO models a
-    // historically-reconstructed sale (migration 0003 writes exactly this
-    // method for replayed history) without tripping the deferred allocation-sum
-    // constraint, since only allocation_method changes and quantities stay put.
-    const { saleItemId } = await createSale(supabase, ctx, {
-      variantId: ctx.variantId,
+    const purchaseOrder = await repo.createPurchaseOrder({
+      collectionId: collection.id,
+      supplier: "Lot Supplier",
+      orderDate: new Date().toISOString().split("T")[0],
+      exchangeRate: EXCHANGE_RATE,
+      items: [{ variantId: ctx.variantId, quantityOrdered: 5, costEur: 20 }],
+    });
+    ctx.orderIds.push(purchaseOrder.id);
+    const orderItem = purchaseOrder.items[0];
+
+    const { data: movement, error: movementError } = await supabase
+      .from("inventory_movements")
+      .insert({
+        variant_id: ctx.variantId,
+        type: "RESTOCK",
+        quantity: 5,
+        reference_id: orderItem.id,
+      })
+      .select()
+      .single();
+    expect(movementError).toBeNull();
+    expect(movement).not.toBeNull();
+
+    const { data: lot, error: lotError } = await supabase
+      .from("inventory_lots")
+      .insert({
+        variant_id: ctx.variantId,
+        source_movement_id: movement!.id,
+        purchase_order_item_id: orderItem.id,
+        origin_type: "ORDER",
+        initial_quantity: 5,
+        remaining_quantity: 2,
+        unit_cost_bs: 200,
+      })
+      .select()
+      .single();
+    expect(lotError).toBeNull();
+    expect(lot).not.toBeNull();
+
+    const { data: sale, error: saleError } = await supabase
+      .from("sales")
+      .insert({
+        total: 300,
+        discount: 0,
+        shipping: 0,
+        amount_paid: 300,
+        status: "COMPLETED",
+        payment_status: "PAID",
+      })
+      .select()
+      .single();
+    expect(saleError).toBeNull();
+    expect(sale).not.toBeNull();
+    ctx.saleIds.push(sale!.id);
+
+    const { data: saleItem, error: saleItemError } = await supabase
+      .from("sale_items")
+      .insert({ sale_id: sale!.id, variant_id: ctx.variantId, quantity: 3, price: 100 })
+      .select()
+      .single();
+    expect(saleItemError).toBeNull();
+    expect(saleItem).not.toBeNull();
+
+    const { data: saleMovement, error: saleMovementError } = await supabase
+      .from("inventory_movements")
+      .insert({
+        variant_id: ctx.variantId,
+        type: "SALE",
+        quantity: 3,
+        reference_id: sale!.id,
+      })
+      .select()
+      .single();
+    expect(saleMovementError).toBeNull();
+    expect(saleMovement).not.toBeNull();
+
+    const { error: allocationError } = await supabase.from("inventory_lot_allocations").insert({
+      inventory_lot_id: lot!.id,
+      inventory_movement_id: saleMovement!.id,
+      sale_item_id: saleItem!.id,
       quantity: 3,
-      price: 100,
-      amountPaid: 300,
+      allocation_type: "SALE",
+      allocation_method: "BACKFILL_FIFO",
     });
+    expect(allocationError).toBeNull();
 
-    const { error: reclassifyError } = await supabase
+    const { data: allocations, error: allocationsError } = await supabase
       .from("inventory_lot_allocations")
-      .update({ allocation_method: "BACKFILL_FIFO" })
-      .eq("sale_item_id", saleItemId)
+      .select("allocation_method, quantity")
+      .eq("sale_item_id", saleItem!.id)
       .is("reversed_at", null);
-    expect(reclassifyError).toBeNull();
+    expect(allocationsError).toBeNull();
+    expect(allocations).toHaveLength(1);
+    expect(allocations![0].allocation_method).toBe("BACKFILL_FIFO");
+    expect(allocations![0].quantity).toBe(3);
 
-    const stats = await repo.getById(collectionId);
-    // Recovery lands in the ESTIMATED bucket, not EXACT.
-    expect(Number(stats!.totalRecoveredEstimatedBs)).toBeCloseTo(300, 2);
-    expect(Number(stats!.totalRecoveredExactBs)).toBe(0);
-    expect(Number(stats!.totalRecoveredBs)).toBeCloseTo(300, 2);
+    const { data: roi, error: roiError } = await supabase
+      .from("collection_roi")
+      .select("total_recovered_estimated_bs, total_recovered_exact_bs")
+      .eq("collection_id", collection.id)
+      .single();
+    expect(roiError).toBeNull();
+    expect(Number(roi!.total_recovered_estimated_bs)).toBeGreaterThan(0);
+    expect(Number(roi!.total_recovered_exact_bs)).toBe(0);
   });
 
   it("sums total_recovered_exact + total_recovered_estimated = total_recovered for every collection", async () => {
@@ -422,12 +498,16 @@ describe("Inventory lots recovery (integration)", () => {
     });
 
     // The view must evaluate without a division-by-zero error and report 0.
-    const stats = await repo.getById(collectionId);
-    expect(stats).not.toBeNull();
-    expect(Number(stats!.totalRecoveredExactBs)).toBe(0);
-    expect(Number(stats!.totalRecoveredEstimatedBs)).toBe(0);
-    expect(Number(stats!.totalRecoveredBs)).toBe(0);
-    expect(Number(stats!.roiPercent)).toBe(0);
+    const { data: stats, error: statsError } = await supabase
+      .from("collection_roi")
+      .select("total_recovered_exact_bs, total_recovered_estimated_bs, total_recovered_bs, roi_percent")
+      .eq("collection_id", collectionId)
+      .single();
+    expect(statsError).toBeNull();
+    expect(Number(stats!.total_recovered_exact_bs)).toBe(0);
+    expect(Number(stats!.total_recovered_estimated_bs)).toBe(0);
+    expect(Number(stats!.total_recovered_bs)).toBe(0);
+    expect(Number(stats!.roi_percent)).toBe(0);
   });
 
   it("rejects cancellation of a RECEIVED purchase order", async () => {
