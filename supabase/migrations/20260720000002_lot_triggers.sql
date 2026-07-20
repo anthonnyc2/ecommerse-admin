@@ -213,7 +213,7 @@ BEGIN
     END LOOP;
 
     UPDATE public.inventory i
-    SET stock = stock + v_total_units, updated_at = now()
+    SET stock = stock + si.qty, updated_at = now()
     FROM (SELECT variant_id, SUM(quantity) AS qty
           FROM sale_items WHERE sale_id = sale_uuid GROUP BY variant_id) si
     WHERE i.variant_id = si.variant_id;
@@ -336,15 +336,27 @@ GRANT EXECUTE ON FUNCTION public.adjust_inventory_negative(uuid, integer, uuid) 
 CREATE OR REPLACE FUNCTION public.check_sale_item_allocation_sum()
 RETURNS TRIGGER AS $$
 DECLARE
+    v_sale_item_id uuid;
     v_allocated integer;
+    v_expected integer;
 BEGIN
+    v_sale_item_id := COALESCE(NEW.sale_item_id, OLD.sale_item_id);
+
+    SELECT quantity INTO v_expected
+    FROM public.sale_items
+    WHERE id = v_sale_item_id;
+
+    IF NOT FOUND THEN
+        RETURN NULL;
+    END IF;
+
     SELECT COALESCE(SUM(quantity), 0) INTO v_allocated
     FROM public.inventory_lot_allocations
-    WHERE sale_item_id = COALESCE(NEW.sale_item_id, OLD.sale_item_id)
+    WHERE sale_item_id = v_sale_item_id
       AND reversed_at IS NULL;
 
-    IF v_allocated <> NEW.quantity THEN
-        RAISE EXCEPTION 'Allocation ledger diverges from sale_item.quantity for sale_item %', NEW.id
+    IF v_allocated <> v_expected THEN
+        RAISE EXCEPTION 'Allocation ledger diverges from sale_item.quantity for sale_item %', v_sale_item_id
             USING ERRCODE = 'check_violation';
     END IF;
 
