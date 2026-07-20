@@ -1,0 +1,176 @@
+-- supabase/migrations/20260720000003_backfill_lots.sql
+-- Runs in a single transaction guarded by an advisory lock so concurrent
+-- application writes cannot interleave. Aborts if any invariant fails.
+
+SET LOCAL client_min_messages = WARNING;
+SELECT pg_advisory_xact_lock(987654321);
+
+DO $$
+DECLARE
+    v_variant RECORD;
+    v_variant_id uuid;
+    v_order_quantity integer;
+    v_adjustment_quantity integer;
+    v_outbound integer;
+    v_opening integer;
+    v_residual integer;
+    v_movement RECORD;
+    v_lot_id uuid;
+    v_take integer;
+    v_remaining integer;
+    v_total_alloc integer;
+BEGIN
+    FOR v_variant IN SELECT id FROM public.product_variants LOOP
+        v_variant_id := v_variant.id;
+
+        -- 1. ORDER lots from RESTOCK movements tied to purchase order items.
+        FOR v_movement IN
+            SELECT im.id AS movement_id,
+                   poi.id AS purchase_order_item_id,
+                   im.quantity,
+                   COALESCE(poi.cost_price_bs, 0) AS unit_cost,
+                   im.created_at
+            FROM public.inventory_movements im
+            JOIN public.purchase_order_items poi ON poi.id = im.reference_id
+            JOIN public.purchase_orders po ON po.id = poi.purchase_order_id
+            WHERE im.variant_id = v_variant_id
+              AND im.type = 'RESTOCK'
+              AND im.reference_id IS NOT NULL
+            ORDER BY im.created_at, im.id
+        LOOP
+            INSERT INTO public.inventory_lots (
+                variant_id, source_movement_id, purchase_order_item_id,
+                origin_type, initial_quantity, remaining_quantity,
+                unit_cost_bs, received_at
+            )
+            VALUES (
+                v_variant_id, v_movement.movement_id, v_movement.purchase_order_item_id,
+                'ORDER', v_movement.quantity, v_movement.quantity,
+                v_movement.unit_cost, v_movement.created_at
+            );
+        END LOOP;
+
+        -- 2. ADJUSTMENT lots from ADJUSTMENT movements without order reference.
+        FOR v_movement IN
+            SELECT im.id, im.quantity, im.created_at
+            FROM public.inventory_movements im
+            WHERE im.variant_id = v_variant_id
+              AND im.type = 'ADJUSTMENT'
+              AND (im.reference_id IS NULL
+                   OR NOT EXISTS (
+                       SELECT 1 FROM public.purchase_order_items poi
+                       WHERE poi.id = im.reference_id))
+            ORDER BY im.created_at, im.id
+        LOOP
+            INSERT INTO public.inventory_lots (
+                variant_id, source_movement_id, origin_type,
+                initial_quantity, remaining_quantity,
+                received_at
+            )
+            VALUES (
+                v_variant_id, v_movement.id, 'ADJUSTMENT',
+                v_movement.quantity, v_movement.quantity,
+                v_movement.created_at
+            );
+        END LOOP;
+
+        -- 3. LEGACY lot for residual opening stock not explained by movements.
+        SELECT COALESCE(SUM(quantity) FILTER (WHERE type IN ('RESTOCK','ADJUSTMENT')), 0)
+          - COALESCE(SUM(quantity) FILTER (WHERE type IN ('SALE','RETURN')), 0)
+        INTO v_opening
+        FROM public.inventory_movements
+        WHERE variant_id = v_variant_id;
+        v_residual := v_opening - COALESCE((
+            SELECT SUM(remaining_quantity) FROM public.inventory_lots
+            WHERE variant_id = v_variant_id
+        ), 0);
+
+        IF v_residual > 0 THEN
+            INSERT INTO public.inventory_lots (
+                variant_id, source_movement_id, origin_type,
+                initial_quantity, remaining_quantity, received_at
+            )
+            VALUES (
+                v_variant_id,
+                (SELECT id FROM public.inventory_movements
+                 WHERE variant_id = v_variant_id ORDER BY created_at LIMIT 1),
+                'LEGACY', v_residual, v_residual,
+                '1970-01-01 00:00:00+00'
+            );
+        END IF;
+
+        -- 4. Replay outbound events deterministically.
+        FOR v_movement IN
+            SELECT id, type, quantity, reference_id, created_at
+            FROM public.inventory_movements
+            WHERE variant_id = v_variant_id
+              AND type IN ('SALE', 'RETURN', 'ADJUSTMENT')
+              AND (type = 'ADJUSTMENT' OR quantity > 0)
+            ORDER BY created_at, type, id
+        LOOP
+            v_remaining := v_movement.quantity;
+            FOR v_lot_id, v_take IN
+                SELECT id, LEAST(remaining_quantity, v_remaining)
+                FROM public.inventory_lots
+                WHERE variant_id = v_variant_id AND remaining_quantity > 0
+                ORDER BY received_at ASC, id ASC
+                FOR UPDATE
+            LOOP
+                EXIT WHEN v_remaining <= 0;
+                IF v_movement.type = 'ADJUSTMENT' AND v_movement.reference_id IS NULL THEN
+                    INSERT INTO public.inventory_lot_allocations (
+                        inventory_lot_id, inventory_movement_id, quantity,
+                        allocation_type, allocation_method
+                    )
+                    VALUES (v_lot_id, v_movement.id, v_take, 'ADJUSTMENT', 'ADJUSTMENT_FIFO');
+                ELSIF v_movement.type = 'SALE' THEN
+                    INSERT INTO public.inventory_lot_allocations (
+                        inventory_lot_id, inventory_movement_id, sale_item_id, quantity,
+                        allocation_type, allocation_method
+                    )
+                    VALUES (
+                        v_lot_id, v_movement.id,
+                        (SELECT id FROM public.sale_items
+                         WHERE sale_id = v_movement.reference_id
+                           AND variant_id = v_variant_id LIMIT 1),
+                        v_take, 'SALE', 'BACKFILL_FIFO'
+                    );
+                ELSE
+                    -- RETURN movement: net-zero history; no allocation row.
+                    CONTINUE;
+                END IF;
+
+                UPDATE public.inventory_lots
+                SET remaining_quantity = remaining_quantity - v_take
+                WHERE id = v_lot_id;
+                v_remaining := v_remaining - v_take;
+            END LOOP;
+        END LOOP;
+    END LOOP;
+
+    -- 5. Invariants — abort migration on any violation.
+    IF EXISTS (
+        SELECT 1 FROM public.inventory_lots
+        WHERE remaining_quantity < 0 OR remaining_quantity > initial_quantity
+    ) THEN
+        RAISE EXCEPTION 'Backfill produced invalid lot balances';
+    END IF;
+
+    SELECT COALESCE(SUM(ila.quantity), 0) INTO v_total_alloc
+    FROM public.inventory_lot_allocations ila
+    JOIN public.sale_items si ON si.id = ila.sale_item_id
+    JOIN public.sales s ON s.id = si.sale_id
+    WHERE s.status <> 'CANCELLED'
+      AND ila.reversed_at IS NULL
+      AND ila.allocation_method IN ('LIVE_FIFO','BACKFILL_FIFO');
+
+    IF v_total_alloc <> (SELECT COALESCE(SUM(quantity), 0)
+                         FROM public.sale_items si
+                         JOIN public.sales s ON s.id = si.sale_id
+                         WHERE s.status <> 'CANCELLED') THEN
+        RAISE EXCEPTION 'Backfill allocation sum does not match sale_items total';
+    END IF;
+END $$;
+
+REVOKE ALL ON FUNCTION public.adjust_inventory_lot_aware(uuid, integer, numeric, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.adjust_inventory_negative(uuid, integer, uuid) FROM PUBLIC;
