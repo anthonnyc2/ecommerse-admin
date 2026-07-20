@@ -103,6 +103,20 @@ async function cleanup(client: SupabaseClient, ctx: Ctx) {
   await client.from("categories").delete().eq("id", ctx.categoryId);
 }
 
+async function resetVariantInventory(client: SupabaseClient, variantId: string) {
+  const { data: lots } = await client
+    .from("inventory_lots")
+    .select("id")
+    .eq("variant_id", variantId);
+  const lotIds = (lots ?? []).map((lot) => lot.id);
+  if (lotIds.length > 0) {
+    await client.from("inventory_lot_allocations").delete().in("inventory_lot_id", lotIds);
+    await client.from("inventory_lots").delete().in("id", lotIds);
+  }
+  await client.from("inventory_movements").delete().eq("variant_id", variantId);
+  await client.from("inventory").upsert({ variant_id: variantId, stock: 0 });
+}
+
 // Creates a collection + a fully RECEIVED purchase order, which fires the
 // restock trigger and produces one ORDER lot per received item.
 async function receiveOrder(
@@ -189,6 +203,7 @@ describe("Inventory lots recovery (integration)", () => {
   });
 
   it("attributes a one-lot sale to its order with exact recovery", async () => {
+    await resetVariantInventory(supabase, ctx.variantId);
     const { collectionId, orderItemId } = await receiveOrder(repo, ctx, {
       quantity: 5,
       costEur: 20,
@@ -230,6 +245,7 @@ describe("Inventory lots recovery (integration)", () => {
   });
 
   it("splits a sale across two lots and reports FIFO attribution", async () => {
+    await resetVariantInventory(supabase, ctx.variantId);
     // Two orders for the same variant -> two ORDER lots.
     const first = await receiveOrder(repo, ctx, { quantity: 3, costEur: 10, label: "SplitA" });
     const second = await receiveOrder(repo, ctx, { quantity: 4, costEur: 15, label: "SplitB" });

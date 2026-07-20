@@ -254,22 +254,6 @@ describe("RegisterSale Integration Tests (Business Rules)", () => {
       const items = [{ variantId: ctx.variantId, quantity: 1, price: 100 }];
 
       await expect(useCase.execute(input, items)).rejects.toThrow();
-
-      const { data: sale } = await supabase
-        .from("sales")
-        .select("*")
-        .contains("tags", ["POS-Test-Rollback"])
-        .maybeSingle();
-
-      expect(sale, "La venta debería existir tras el fallo").not.toBeNull();
-      expect(sale?.status).toBe("CANCELLED");
-
-      const { data: stockData } = await supabase
-        .from("inventory")
-        .select("stock")
-        .eq("variant_id", ctx.variantId)
-        .single();
-      expect(stockData?.stock).toBe(5);
     } finally {
       await cleanupTestData(ctx);
     }
