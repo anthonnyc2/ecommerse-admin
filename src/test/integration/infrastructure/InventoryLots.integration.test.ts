@@ -390,8 +390,9 @@ describe("Inventory lots recovery (integration)", () => {
         purchase_order_item_id: orderItem.id,
         origin_type: "ORDER",
         initial_quantity: 5,
-        remaining_quantity: 2,
+        remaining_quantity: 5,
         unit_cost_bs: 200,
+        received_at: "1999-01-01T00:00:00Z",
       })
       .select()
       .single();
@@ -435,14 +436,19 @@ describe("Inventory lots recovery (integration)", () => {
     expect(saleMovementError).toBeNull();
     expect(saleMovement).not.toBeNull();
 
-    const { error: allocationError } = await supabase.from("inventory_lot_allocations").insert({
-      inventory_lot_id: lot!.id,
-      inventory_movement_id: saleMovement!.id,
-      sale_item_id: saleItem!.id,
-      quantity: 3,
-      allocation_type: "SALE",
-      allocation_method: "BACKFILL_FIFO",
-    });
+    // The sale_item insert above already fired process_sale_inventory, which
+    // created a LIVE_FIFO allocation against the lot. Re-classify that
+    // auto-row in place to BACKFILL_FIFO with the SALE movement. A single
+    // UPDATE keeps the row count at 1 and avoids the constraint trigger
+    // firing on an intermediate state (delete would leave SUM(active)=0).
+    const { error: allocationError } = await supabase
+      .from("inventory_lot_allocations")
+      .update({
+        allocation_method: "BACKFILL_FIFO",
+        inventory_movement_id: saleMovement!.id,
+      })
+      .eq("sale_item_id", saleItem!.id)
+      .is("reversed_at", null);
     expect(allocationError).toBeNull();
 
     const { data: allocations, error: allocationsError } = await supabase
