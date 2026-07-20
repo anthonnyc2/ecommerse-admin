@@ -196,7 +196,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
   async updateStock(
     variantId: string,
     quantity: number,
-    _type: MovementType,
+    type: MovementType,
     referenceId?: string,
   ): Promise<Inventory> {
     const supabase = this.supabase;
@@ -206,6 +206,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       p_quantity: quantity,
       p_unit_cost_bs: 0,
       p_note: referenceId ?? null,
+      p_movement_type: type,
     });
 
     if (error) throw new Error(`Inventory adjustment failed: ${error.message}`);
