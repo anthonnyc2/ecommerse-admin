@@ -113,6 +113,63 @@ export interface DbPayment {
   note: string | null;
 }
 
+// ── FIFO lot ledger ───────────────────────────────────────────────────────────
+
+export type InventoryLotOrigin = "ORDER" | "ADJUSTMENT" | "LEGACY";
+export type InventoryLotAllocationType = "SALE" | "ADJUSTMENT";
+export type InventoryLotAllocationMethod =
+  | "LIVE_FIFO"
+  | "BACKFILL_FIFO"
+  | "ADJUSTMENT_FIFO";
+
+export interface DbInventoryLot {
+  id: string;
+  variant_id: string;
+  source_movement_id: string;
+  purchase_order_item_id: string | null;
+  origin_type: InventoryLotOrigin;
+  initial_quantity: number;
+  remaining_quantity: number;
+  unit_cost_bs: number;
+  received_at: string;
+  created_at: string;
+}
+
+export interface DbInventoryLotAllocation {
+  id: string;
+  inventory_lot_id: string;
+  inventory_movement_id: string | null;
+  sale_item_id: string | null;
+  quantity: number;
+  allocation_type: InventoryLotAllocationType;
+  allocation_method: InventoryLotAllocationMethod;
+  reversed_at: string | null;
+  created_at: string;
+}
+
+export interface DbCollectionRoi {
+  collection_id: string;
+  collection_name: string;
+  season: string | null;
+  status: string;
+  notes: string | null;
+  created_at: string;
+  total_invested_bs: number;
+  total_recovered_bs: number;
+  total_recovered_exact_bs: number;
+  total_recovered_estimated_bs: number;
+  roi_percent: number;
+  attribution_health: Json;
+}
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
 // Joined Types for queries
 
 export interface DbVariantWithInventory extends DbVariant {
