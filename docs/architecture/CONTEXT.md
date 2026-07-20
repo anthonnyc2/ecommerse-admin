@@ -45,9 +45,11 @@ El esquema en PostgreSQL incluye las tablas:
 
 ### Triggers & Funciones Activos
 
-- **`process_sale_inventory`** (Trigger en `sale_items`): Al insertar un ítem de venta, descuenta el stock en `inventory` y registra un movimiento tipo `SALE` en `inventory_movements`.
-- **`receive_purchase_order_trigger`**: Al marcar un pedido como `RECEIVED`, incrementa el stock en `inventory`, calcula el `cost_price_bs` basado en la tasa de cambio y registra movimientos tipo `PURCHASE`.
-- **`cancel_sale_and_return_inventory(sale_uuid UUID)`** (Función RPC): Marca una venta como `CANCELLED`, devuelve el stock a `inventory` y registra movimientos tipo `RETURN` en `inventory_movements`.
+- **`process_sale_inventory`** (Trigger en `sale_items`): Al insertar un ítem de venta, descuenta el stock en `inventory`, registra un movimiento tipo `SALE` en `inventory_movements` y **consume lotes FIFO** del libro mayor (`inventory_lots`) escribiendo asignaciones `LIVE_FIFO` en `inventory_lot_allocations` (ver sección [Libro Mayor de Recuperación de Colección](#libro-mayor-de-recuperación-de-colección)).
+- **`process_purchase_order_restock`** (Trigger `BEFORE UPDATE` en `purchase_orders`): Al transicionar el estado a `RECEIVED` o `PARTIAL`, registra un movimiento `RESTOCK` por ítem, crea un lote (`inventory_lots` con `origin_type = 'ORDER'`) y agrega el stock al `inventory` consolidado.
+- **`cancel_sale_and_return_inventory(sale_uuid UUID)`** (Función RPC): Marca una venta como `CANCELLED`, devuelve el stock a `inventory`, registra movimientos tipo `RETURN` en `inventory_movements` y **restaura las cantidades a los lotes originales** marcando las asignaciones como `reversed_at = now()`.
+- **`adjust_inventory_lot_aware(variant_id, quantity, unit_cost_bs?, note?)`** (Función RPC): Punto único para ajustes manuales positivos o negativos. Positivos crean un nuevo lote `ADJUSTMENT`; negativos consumen FIFO existente con asignaciones `ADJUSTMENT_FIFO`.
+- **`trg_check_sale_item_allocation_sum`** (Trigger `CONSTRAINT TRIGGER DEFERRABLE INITIALLY DEFERRED` en `inventory_lot_allocations`): Garantiza que la suma de asignaciones activas (`reversed_at IS NULL`) de cada `sale_item` sea exactamente igual a su `quantity`, evitando drift entre el ledger y los ítems de venta.
 
 ## Módulos Implementados
 
@@ -144,6 +146,101 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
   - `Total Invertido`: Suma de todos los pedidos recibidos.
   - `Total Recuperado`: Suma de ventas vinculadas a esos productos.
   - `Profit %`: Margen de ganancia calculado sobre el costo de adquisición.
+
+### 12. Libro Mayor de Recuperación de Colección (FIFO Lot Ledger)
+
+Módulo de trazabilidad fina introducido en las migraciones `20260720000001_inventory_lots.sql`, `20260720000002_lot_triggers.sql`, `20260720000003_backfill_lots.sql` y `20260720000004_collection_roi_view.sql`. Permite atribuir cada unidad de stock vendido al lote específico del que provino, calculando así el ROI por colección con precisión exacta (lotes vivos) o estimada (lotes históricos reasignados vía backfill).
+
+#### A. Nuevas Tablas
+
+- **`inventory_lots`**: Una fila por lote de stock entrante.
+  - PK `id` (uuid, `gen_random_uuid()`).
+  - FKs: `variant_id -> product_variants`, `source_movement_id -> inventory_movements` (UNIQUE), y opcional `purchase_order_item_id -> purchase_order_items`. Todas con `ON DELETE RESTRICT`.
+  - `initial_quantity > 0`, `0 <= remaining_quantity <= initial_quantity`, `unit_cost_bs >= 0`.
+  - **CHECK** `inventory_lots_origin_purchase_order_match`: Si `origin_type = 'ORDER'` entonces `purchase_order_item_id IS NOT NULL`; en caso contrario debe ser NULL.
+  - **Índices**:
+    - `inventory_lots_source_movement_unique` (UNIQUE) sobre `source_movement_id`.
+    - `inventory_lots_purchase_order_item_idx` sobre `purchase_order_item_id`.
+    - `inventory_lots_fifo_idx` (parcial) sobre `(variant_id, received_at, id) WHERE remaining_quantity > 0` — es el índice principal usado por los triggers FIFO.
+
+- **`inventory_lot_allocations`**: Una fila por unidad de stock saliente atribuida a un lote.
+  - FKs: `inventory_lot_id -> inventory_lots` (obligatoria), `inventory_movement_id -> inventory_movements` (opcional), `sale_item_id -> sale_items` (opcional). Todas con `ON DELETE RESTRICT`.
+  - `quantity > 0`.
+  - **CHECK** `inventory_lot_allocations_shape`: Vincula la forma de la asignación al tipo. Las asignaciones `SALE` requieren `sale_item_id IS NOT NULL` (excepto `BACKFILL_FIFO` que puede no tener `inventory_movement_id` aún); las `ADJUSTMENT` requieren `inventory_movement_id IS NOT NULL` y `sale_item_id IS NULL`.
+  - **CHECK** `inventory_lot_allocations_method_movement`: Permite que una asignación `BACKFILL_FIFO` exista sin `inventory_movement_id` o que cargue un `sale_item_id`.
+  - **Índices**:
+    - `inventory_lot_allocations_lot_idx` (parcial) sobre `(inventory_lot_id) WHERE reversed_at IS NULL` — escaneo rápido de lotes activos.
+    - `inventory_lot_allocations_sale_item_idx` (parcial) sobre `(sale_item_id) WHERE reversed_at IS NULL` — usado por la vista `collection_roi`.
+    - `inventory_lot_allocations_movement_idx` sobre `(inventory_movement_id)` — join con movimientos.
+
+#### B. Nuevos Enums
+
+- **`inventory_lot_origin`**: `('ORDER', 'ADJUSTMENT', 'LEGACY')` — identifica el origen del lote (llegada por pedido, ajuste manual, o stock histórico residual).
+- **`inventory_lot_allocation_type`**: `('SALE', 'ADJUSTMENT')` — naturaleza de la asignación que consume el lote.
+- **`inventory_lot_allocation_method`**: `('LIVE_FIFO', 'BACKFILL_FIFO', 'ADJUSTMENT_FIFO')` — cómo se creó la asignación.
+
+#### C. Semántica de Consumo FIFO
+
+El sistema distingue tres métodos de asignación con significados muy distintos:
+
+| Método             | Origen                                                                                              | Uso en `collection_roi` |
+| ------------------ | --------------------------------------------------------------------------------------------------- | ----------------------- |
+| `LIVE_FIFO`        | Asignación creada por el trigger `process_sale_inventory` sobre ventas **posteriores** a la migración. | Cuenta para `total_recovered_exact_bs`. |
+| `BACKFILL_FIFO`    | Asignación creada por la migración de backfill (`20260720000003`) que reconstruye ventas históricas. | Cuenta para `total_recovered_estimated_bs`. |
+| `ADJUSTMENT_FIFO`  | Asignación creada por el RPC `adjust_inventory_negative` al ejecutar ajustes manuales negativos.   | No contribuye a la recuperación (es una corrección de inventario). |
+
+El trigger `process_sale_inventory` recorre los lotes del variante en orden `(received_at ASC, id ASC)`, tomando `LEAST(remaining_quantity, v_remaining)` por iteración hasta agotar la cantidad del `sale_item`. Garantiza atomicidad con `FOR UPDATE` sobre cada lote.
+
+#### D. Vista `collection_roi` — Contrato Ampliado
+
+La vista mantiene su contrato histórico (columnas legadas intactas) y añade tres columnas diagnósticas:
+
+| Columna                       | Tipo    | Significado                                                                                       |
+| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| `collection_id`               | uuid    | (Legado) Identificador de la colección.                                                          |
+| `collection_name`             | text    | (Legado) Nombre de la colección.                                                                  |
+| `season`                      | text    | (Legado) Temporada.                                                                               |
+| `status`                      | text    | (Legado) Estado de la colección.                                                                  |
+| `notes`                       | text    | (Legado) Notas internas.                                                                          |
+| `created_at`                  | timestamptz | (Legado) Fecha de creación.                                                                    |
+| `total_invested_bs`           | numeric | (Legado) Suma de `cost_price_bs * quantity_received` por todos los pedidos de la colección.       |
+| `total_recovered_bs`          | numeric | (Legado) **Igual a** `total_recovered_exact_bs + total_recovered_estimated_bs`.                  |
+| `roi_percent`                 | numeric | (Legado) `(total_recovered_bs / total_invested_bs) * 100`.                                        |
+| `total_recovered_exact_bs`    | numeric | **Nuevo.** Recuperación atribuida con precisión vía asignaciones `LIVE_FIFO`.                     |
+| `total_recovered_estimated_bs`| numeric | **Nuevo.** Recuperación atribuida por estimación vía asignaciones `BACKFILL_FIFO`.                 |
+| `attribution_health`          | jsonb   | **Nuevo.** Diagnóstico: `{ unattributed_recovered_bs, rounding_residual_bs }`.                   |
+
+**Invariante clave**: `total_recovered_bs = total_recovered_exact_bs + total_recovered_estimated_bs` para toda fila (verificado por el test de integración #5).
+
+#### E. Triggers PL/pgSQL Reemplazados
+
+- **`process_purchase_order_restock`** (rewrite): Al transicionar `purchase_orders.status` a `RECEIVED` o `PARTIAL`, por cada ítem con `quantity_received > 0`:
+  1. Inserta un movimiento `RESTOCK` en `inventory_movements` y captura su `id`.
+  2. Calcula `cost_price_bs = (cost_eur + shipping_per_unit_eur) * exchange_rate` y actualiza `purchase_order_items`.
+  3. Inserta una fila en `inventory_lots` con `origin_type = 'ORDER'`, `purchase_order_item_id` poblado, `initial_quantity = remaining_quantity = quantity_received`.
+  4. Incrementa `inventory.stock` con un UPSERT (`ON CONFLICT (variant_id) DO UPDATE SET stock = inventory.stock + EXCLUDED.stock`).
+
+  > **Importante**: el orden es **movimiento → lote → inventario agregado**. Esto difiere del trigger original, que actualizaba primero el inventario y luego registraba el movimiento. El nuevo orden garantiza que el ledger de lotes siempre esté sincronizado con los movimientos: cada lote referencia su movimiento origen, y el inventario agregado se mantiene como caché derivado.
+
+- **`process_sale_inventory`** (rewrite): Al insertar en `sale_items`:
+  1. Verifica que `inventory.stock >= NEW.quantity` (guard de stock agregado).
+  2. Selecciona lotes FIFO con `SELECT … FOR UPDATE` (orden `(received_at ASC, id ASC)`, filtrado a `remaining_quantity > 0`).
+  3. Inserta asignaciones `LIVE_FIFO` en `inventory_lot_allocations` (sin `inventory_movement_id` aún).
+  4. Decrementa `remaining_quantity` de cada lote consumido.
+  5. Si tras consumir todos los lotes disponibles aún queda saldo, aborta con `RAISE EXCEPTION`.
+  6. Decrementa `inventory.stock`.
+  7. Inserta el movimiento `SALE` en `inventory_movements` y captura su `id`.
+  8. Actualiza `inventory_lot_allocations.inventory_movement_id` para las filas `LIVE_FIFO` recién creadas.
+
+- **`cancel_sale_and_return_inventory(sale_uuid)`** (rewrite): Marca la venta como `CANCELLED`, recorre las asignaciones activas del `sale_uuid` y restaura `remaining_quantity` en cada lote, marca `reversed_at = now()` en cada asignación, y registra movimientos `RETURN` por variante.
+
+- **`adjust_inventory_lot_aware(variant_id, quantity, unit_cost_bs?, note?)`** (nuevo RPC): Punto único de ajuste manual. Si `quantity > 0` crea un nuevo lote `ADJUSTMENT` y suma stock. Si `quantity < 0` delega a `adjust_inventory_negative` que consume FIFO con asignaciones `ADJUSTMENT_FIFO`.
+
+- **`check_sale_item_allocation_sum`** + constraint trigger `trg_check_sale_item_allocation_sum` (nuevo): Trigger `AFTER INSERT OR UPDATE OR DELETE` `DEFERRABLE INITIALLY DEFERRED` sobre `inventory_lot_allocations` que garantiza que la suma de cantidades asignadas activas para cada `sale_item` sea exactamente igual a su `quantity`. Si difiere, aborta con `RAISE EXCEPTION 'Allocation ledger diverges from sale_item.quantity for sale_item %'`.
+
+#### F. Guarda de Borrado de Pedidos (`deletePurchaseOrder`)
+
+El caso de uso `DeletePurchaseOrder` consulta primero el estado del pedido y lanza `OrderDeletionForbiddenError` (error de dominio en `src/core/domain/errors/OrderDeletionForbiddenError.ts`) si el estado es `RECEIVED` o `PARTIAL`. Solo permite eliminar pedidos en estado `PENDING` o `CANCELLED`. El error incluye el `orderId`, el `status` ofensor y remediation hints en su mensaje. Esto evita borrar pedidos que ya tienen lotes atribuidos, cuya eliminación provocaría huérfanos en `inventory_lots`.
 
 ### 9. API de Catálogo & Metadata
 
