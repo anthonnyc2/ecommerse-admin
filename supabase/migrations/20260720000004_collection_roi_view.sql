@@ -90,14 +90,23 @@ order_investment AS (
     FROM public.purchase_order_items poi
     GROUP BY poi.id
 ),
+collection_investment AS (
+    SELECT
+        po.collection_id,
+        SUM(oi.invested_bs) AS invested_bs
+    FROM order_investment oi
+    JOIN public.purchase_order_items poi ON poi.id = oi.purchase_order_item_id
+    JOIN public.purchase_orders po ON po.id = poi.purchase_order_id
+    GROUP BY po.collection_id
+),
 collection_recovery AS (
     SELECT
         po.collection_id,
         SUM(COALESCE(orc.exact_recovered_bs, 0)) AS total_recovered_exact_bs,
         SUM(COALESCE(ore.estimated_recovered_bs, 0)) AS total_recovered_estimated_bs,
         ROUND(
-            SUM(COALESCE(orc.exact_recovered_bs, 0))
-            - ROUND(SUM(COALESCE(orc.exact_recovered_bs, 0)), 2),
+            SUM(COALESCE(orc.exact_recovered_bs, 0)) + SUM(COALESCE(ore.estimated_recovered_bs, 0))
+            - ROUND(SUM(COALESCE(orc.exact_recovered_bs, 0)) + SUM(COALESCE(ore.estimated_recovered_bs, 0)), 2),
             2
         ) AS recovery_rounding_residual_bs
     FROM public.purchase_orders po
@@ -113,26 +122,17 @@ SELECT
     c.status,
     c.notes,
     c.created_at,
-    COALESCE((SELECT SUM(oi.invested_bs) FROM order_investment oi
-              JOIN public.purchase_order_items poi ON poi.id = oi.purchase_order_item_id
-              JOIN public.purchase_orders po ON po.id = poi.purchase_order_id
-              WHERE po.collection_id = c.id), 0) AS total_invested_bs,
+    COALESCE((SELECT ci.invested_bs FROM collection_investment ci WHERE ci.collection_id = c.id), 0) AS total_invested_bs,
     COALESCE(cr.total_recovered_exact_bs, 0)
         + COALESCE(cr.total_recovered_estimated_bs, 0) AS total_recovered_bs,
     COALESCE(cr.total_recovered_exact_bs, 0) AS total_recovered_exact_bs,
     COALESCE(cr.total_recovered_estimated_bs, 0) AS total_recovered_estimated_bs,
     CASE
-        WHEN COALESCE((SELECT SUM(oi.invested_bs) FROM order_investment oi
-                       JOIN public.purchase_order_items poi ON poi.id = oi.purchase_order_item_id
-                       JOIN public.purchase_orders po ON po.id = poi.purchase_order_id
-                       WHERE po.collection_id = c.id), 0) = 0 THEN 0
+        WHEN COALESCE((SELECT ci.invested_bs FROM collection_investment ci WHERE ci.collection_id = c.id), 0) = 0 THEN 0
         ELSE ROUND(
             (COALESCE(cr.total_recovered_exact_bs, 0)
              + COALESCE(cr.total_recovered_estimated_bs, 0)) * 100.0
-            / (SELECT SUM(oi.invested_bs) FROM order_investment oi
-               JOIN public.purchase_order_items poi ON poi.id = oi.purchase_order_item_id
-               JOIN public.purchase_orders po ON po.id = poi.purchase_order_id
-               WHERE po.collection_id = c.id),
+            / (SELECT ci.invested_bs FROM collection_investment ci WHERE ci.collection_id = c.id),
             2)
     END AS roi_percent,
     jsonb_build_object(
