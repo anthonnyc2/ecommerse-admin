@@ -1,6 +1,14 @@
 -- supabase/migrations/20260720000004_collection_roi_view.sql
+--
+-- Postgres does not allow CREATE OR REPLACE VIEW to reorder columns, only
+-- rename them in place. The previous view put roi_percent at position 7;
+-- the new view shifts the column layout to expose total_recovered_exact_bs,
+-- total_recovered_estimated_bs, and attribution_health. Drop and recreate
+-- inside this migration's transaction; GRANTs at the bottom restore access.
 
-CREATE OR REPLACE VIEW public.collection_roi
+DROP VIEW IF EXISTS public.collection_roi;
+
+CREATE VIEW public.collection_roi
 WITH (security_invoker = true) AS
 WITH sale_totals AS (
     SELECT
@@ -44,7 +52,7 @@ active_allocations AS (
 ),
 order_recovery AS (
     SELECT
-        il.purchase_order_item_id,
+        purchase_order_item_id,
         ROUND(SUM(
             CASE
                 WHEN merchandise_subtotal = 0 THEN 0
@@ -60,11 +68,11 @@ order_recovery AS (
         ), 2) AS exact_recovered_bs
     FROM active_allocations
     WHERE allocation_method = 'LIVE_FIFO'
-    GROUP BY il.purchase_order_item_id
+    GROUP BY purchase_order_item_id
 ),
 order_recovery_estimated AS (
     SELECT
-        il.purchase_order_item_id,
+        purchase_order_item_id,
         ROUND(SUM(
             CASE
                 WHEN merchandise_subtotal = 0 THEN 0
@@ -80,7 +88,7 @@ order_recovery_estimated AS (
         ), 2) AS estimated_recovered_bs
     FROM active_allocations
     WHERE allocation_method = 'BACKFILL_FIFO'
-    GROUP BY il.purchase_order_item_id
+    GROUP BY purchase_order_item_id
 ),
 order_investment AS (
     SELECT
@@ -150,7 +158,7 @@ SELECT
             END
         ), 0)
         FROM active_allocations
-        WHERE il.purchase_order_item_id IS NULL),
+        WHERE purchase_order_item_id IS NULL),
         'rounding_residual_bs',
         COALESCE(cr.recovery_rounding_residual_bs, 0)
     ) AS attribution_health

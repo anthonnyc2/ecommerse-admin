@@ -2,7 +2,7 @@
 -- Runs in a single transaction guarded by an advisory lock so concurrent
 -- application writes cannot interleave. Aborts if any invariant fails.
 
-SET LOCAL client_min_messages = WARNING;
+SET client_min_messages = WARNING;
 SELECT pg_advisory_xact_lock(987654321);
 
 DO $$
