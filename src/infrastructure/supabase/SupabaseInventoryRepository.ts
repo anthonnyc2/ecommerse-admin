@@ -196,49 +196,27 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
   async updateStock(
     variantId: string,
     quantity: number,
-    type: MovementType,
+    _type: MovementType,
     referenceId?: string,
   ): Promise<Inventory> {
     const supabase = this.supabase;
 
-    // Obtenemos el stock actual
-    const currentStockQuery = await supabase
+    const { error } = await supabase.rpc("adjust_inventory_lot_aware", {
+      p_variant_id: variantId,
+      p_quantity: quantity,
+      p_unit_cost_bs: 0,
+      p_note: referenceId ?? null,
+    });
+
+    if (error) throw new Error(`Inventory adjustment failed: ${error.message}`);
+
+    const { data: inventoryData, error: inventoryError } = await supabase
       .from("inventory")
-      .select("stock")
+      .select("variant_id, stock, updated_at")
       .eq("variant_id", variantId)
       .single();
 
-    let newStock = quantity;
-
-    if (!currentStockQuery.error && currentStockQuery.data) {
-      newStock = currentStockQuery.data.stock + quantity;
-    }
-
-    // Actualizamos o insertamos (upsert) el stock
-    const { data: inventoryData, error: inventoryError } = await supabase
-      .from("inventory")
-      .upsert(
-        {
-          variant_id: variantId,
-          stock: newStock,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "variant_id" },
-      )
-      .select()
-      .single();
-
     if (inventoryError) throw new Error(inventoryError.message);
-
-    // Registramos el movimiento
-    const { error: movementError } = await supabase.from("inventory_movements").insert({
-      variant_id: variantId,
-      type: type,
-      quantity: quantity, // La diferencia, no el stock final
-      reference_id: referenceId,
-    });
-
-    if (movementError) throw new Error(movementError.message);
 
     return {
       variantId: inventoryData.variant_id,
