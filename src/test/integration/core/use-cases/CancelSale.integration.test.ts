@@ -17,7 +17,8 @@ import { SupabaseFinancialRepository } from "../../../../infrastructure/supabase
 describe("CancelSale (Integración)", () => {
   let registerSale: RegisterSale;
   let cancelSale: CancelSale;
-  let supabase: ReturnType<typeof createClient>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let supabase: any;
 
   // Variante con stock mínimo para notar el cambio (1 -> 0 -> 1).
   // Se crea dinámicamente en beforeAll porque db reset no conserva datos.
@@ -25,8 +26,7 @@ describe("CancelSale (Integración)", () => {
   let productId = "";
   let categoryId = "";
   let accountId = "";
-  const customerId = "31000000-0000-0000-0000-000000000001"; // Cliente de Prueba
-  const customerPhone = `555-${Math.floor(Math.random() * 9000) + 1000}-${Date.now().toString().slice(-4)}`;
+  let customerId = "";
 
   beforeAll(async () => {
     supabase = createClient(
@@ -39,14 +39,22 @@ describe("CancelSale (Integración)", () => {
     // Crear jerarquía mínima: categoría → producto → variante.
     const { data: cat } = await supabase
       .from("categories")
-      .insert({ name: `CancelCat-${suffix}`, slug: `cancel-cat-${suffix}`, code: `C${suffix.slice(-4)}` })
+      .insert({
+        name: `CancelCat-${suffix}`,
+        slug: `cancel-cat-${suffix}`,
+        code: `C${suffix.slice(-4)}`,
+      })
       .select()
       .single();
     categoryId = cat!.id as string;
 
     const { data: prod } = await supabase
       .from("products")
-      .insert({ name: `CancelProd-${suffix}`, slug: `cancel-prod-${suffix}`, category_id: categoryId })
+      .insert({
+        name: `CancelProd-${suffix}`,
+        slug: `cancel-prod-${suffix}`,
+        category_id: categoryId,
+      })
       .select()
       .single();
     productId = prod!.id as string;
@@ -58,17 +66,21 @@ describe("CancelSale (Integración)", () => {
       .single();
     variantId = varRow!.id as string;
 
-    // El test usa customerId fijo que no existe en la DB. Lo creamos aquí
-    // para que la FK de sales.customer_id no aborte el createSale.
-    // Insertamos con el UUID explícito para que coincida con la constante.
-    const { error: customerError } = await supabase.from("customers").insert({
-      id: customerId,
-      name: `CancelCustomer-${suffix}`,
-      phone: customerPhone,
-    });
+    // Insertar customer con UUID dinámico (la DB lo genera) para que la FK
+    // de sales.customer_id no aborte el createSale. No usar UUID fijo: el
+    // seed.sql carga '31000000-...' y colisionaría.
+    const { data: customer, error: customerError } = await supabase
+      .from("customers")
+      .insert({
+        name: `CancelCustomer-${suffix}`,
+        phone: `555-${suffix.slice(-4)}-${Date.now().toString().slice(-4)}`,
+      })
+      .select()
+      .single();
     if (customerError) {
       throw new Error(`Customer setup failed: ${customerError.message}`);
     }
+    customerId = customer.id as string;
 
     // Crear cuenta BOB dinámica para que la FK de financial_transactions.account_id
     // no aborte el RegisterSale (la cuenta BCP fija no existe tras db reset).
@@ -96,14 +108,24 @@ describe("CancelSale (Integración)", () => {
   });
 
   afterAll(async () => {
-    if (!supabase || !variantId) return;
+    if (!supabase || !variantId || !customerId) return;
     // Limpiar en orden: allocations → lots → movements → inventory → variante → producto → categoría.
-    const { data: lots } = await supabase.from("inventory_lots").select("id").eq("variant_id", variantId);
+    const { data: lots } = await supabase
+      .from("inventory_lots")
+      .select("id")
+      .eq("variant_id", variantId);
     for (const lot of lots ?? []) {
       await supabase.from("inventory_lot_allocations").delete().eq("inventory_lot_id", lot.id);
     }
-    await supabase.from("inventory_lot_allocations").delete().in("sale_item_id",
-      (await supabase.from("sale_items").select("id").eq("variant_id", variantId)).data?.map((r) => r.id) ?? []);
+    await supabase
+      .from("inventory_lot_allocations")
+      .delete()
+      .in(
+        "sale_item_id",
+        (await supabase.from("sale_items").select("id").eq("variant_id", variantId)).data?.map(
+          (r: { id: string }) => r.id,
+        ) ?? [],
+      );
     await supabase.from("inventory_lots").delete().eq("variant_id", variantId);
     await supabase.from("inventory_movements").delete().eq("variant_id", variantId);
     await supabase.from("sale_items").delete().eq("variant_id", variantId);
