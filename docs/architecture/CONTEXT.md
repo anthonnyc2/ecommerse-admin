@@ -7,10 +7,20 @@ El proyecto **admin-rb** nace para reemplazar la arquitectura anterior basada en
 ## Stack Tecnológico
 
 - **Framework**: Next.js (App Router)
-- **Lenguaje**: TypeScript
+- **Lenguaje**: TypeScript (≥ 5.6)
 - **Estilos**: Tailwind CSS
 - **Base de Datos & Auth**: Supabase (PostgreSQL, Supabase Auth, Storage)
 - **Integraciones**: Notion API (Seguimiento de feedback y bugs)
+
+## Entorno & Tooling Local
+
+Requisitos para que `pnpm dev` / `pnpm run typecheck` / `pnpm build` arranquen:
+
+- **Node**: la versión exacta está fijada en `.nvmrc` (actualmente `v24.13.1`). Usar `nvm use` al entrar al directorio o configurar auto-switch (direnv, zsh-nvm, mise). El repo NO funciona con Node 20 — pnpm reciente requiere `node:sqlite` (Node ≥ 22.13).
+- **pnpm**: gestionado por Corepack. No instalar globalmente otra versión.
+- **TypeScript**: ≥ 5.6. Por debajo de 5.4, los `.d.ts` de `@vitejs/plugin-react` recientes no compilan (`export { x as "module.exports" }`).
+
+El bloque `pnpm.overrides` en `package.json` está obsoleto desde pnpm 10 — los overrides viven en `pnpm-workspace.yaml`.
 
 ## Arquitectura (Clean Architecture)
 
@@ -183,11 +193,11 @@ Módulo de trazabilidad fina introducido en las migraciones `20260720000001_inve
 
 El sistema distingue tres métodos de asignación con significados muy distintos:
 
-| Método             | Origen                                                                                              | Uso en `collection_roi` |
-| ------------------ | --------------------------------------------------------------------------------------------------- | ----------------------- |
-| `LIVE_FIFO`        | Asignación creada por el trigger `process_sale_inventory` sobre ventas **posteriores** a la migración. | Cuenta para `total_recovered_exact_bs`. |
-| `BACKFILL_FIFO`    | Asignación creada por la migración de backfill (`20260720000003`) que reconstruye ventas históricas. | Cuenta para `total_recovered_estimated_bs`. |
-| `ADJUSTMENT_FIFO`  | Asignación creada por el RPC `adjust_inventory_negative` al ejecutar ajustes manuales negativos.   | No contribuye a la recuperación (es una corrección de inventario). |
+| Método            | Origen                                                                                                 | Uso en `collection_roi`                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `LIVE_FIFO`       | Asignación creada por el trigger `process_sale_inventory` sobre ventas **posteriores** a la migración. | Cuenta para `total_recovered_exact_bs`.                            |
+| `BACKFILL_FIFO`   | Asignación creada por la migración de backfill (`20260720000003`) que reconstruye ventas históricas.   | Cuenta para `total_recovered_estimated_bs`.                        |
+| `ADJUSTMENT_FIFO` | Asignación creada por el RPC `adjust_inventory_negative` al ejecutar ajustes manuales negativos.       | No contribuye a la recuperación (es una corrección de inventario). |
 
 El trigger `process_sale_inventory` recorre los lotes del variante en orden `(received_at ASC, id ASC)`, tomando `LEAST(remaining_quantity, v_remaining)` por iteración hasta agotar la cantidad del `sale_item`. Garantiza atomicidad con `FOR UPDATE` sobre cada lote.
 
@@ -195,20 +205,20 @@ El trigger `process_sale_inventory` recorre los lotes del variante en orden `(re
 
 La vista mantiene su contrato histórico (columnas legadas intactas) y añade tres columnas diagnósticas:
 
-| Columna                       | Tipo    | Significado                                                                                       |
-| ----------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
-| `collection_id`               | uuid    | (Legado) Identificador de la colección.                                                          |
-| `collection_name`             | text    | (Legado) Nombre de la colección.                                                                  |
-| `season`                      | text    | (Legado) Temporada.                                                                               |
-| `status`                      | text    | (Legado) Estado de la colección.                                                                  |
-| `notes`                       | text    | (Legado) Notas internas.                                                                          |
-| `created_at`                  | timestamptz | (Legado) Fecha de creación.                                                                    |
-| `total_invested_bs`           | numeric | (Legado) Suma de `cost_price_bs * quantity_received` por todos los pedidos de la colección.       |
-| `total_recovered_bs`          | numeric | (Legado) **Igual a** `total_recovered_exact_bs + total_recovered_estimated_bs`.                  |
-| `roi_percent`                 | numeric | (Legado) `(total_recovered_bs / total_invested_bs) * 100`.                                        |
-| `total_recovered_exact_bs`    | numeric | **Nuevo.** Recuperación atribuida con precisión vía asignaciones `LIVE_FIFO`.                     |
-| `total_recovered_estimated_bs`| numeric | **Nuevo.** Recuperación atribuida por estimación vía asignaciones `BACKFILL_FIFO`.                 |
-| `attribution_health`          | jsonb   | **Nuevo.** Diagnóstico: `{ unattributed_recovered_bs, rounding_residual_bs }`.                   |
+| Columna                        | Tipo        | Significado                                                                                 |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------- |
+| `collection_id`                | uuid        | (Legado) Identificador de la colección.                                                     |
+| `collection_name`              | text        | (Legado) Nombre de la colección.                                                            |
+| `season`                       | text        | (Legado) Temporada.                                                                         |
+| `status`                       | text        | (Legado) Estado de la colección.                                                            |
+| `notes`                        | text        | (Legado) Notas internas.                                                                    |
+| `created_at`                   | timestamptz | (Legado) Fecha de creación.                                                                 |
+| `total_invested_bs`            | numeric     | (Legado) Suma de `cost_price_bs * quantity_received` por todos los pedidos de la colección. |
+| `total_recovered_bs`           | numeric     | (Legado) **Igual a** `total_recovered_exact_bs + total_recovered_estimated_bs`.             |
+| `roi_percent`                  | numeric     | (Legado) `(total_recovered_bs / total_invested_bs) * 100`.                                  |
+| `total_recovered_exact_bs`     | numeric     | **Nuevo.** Recuperación atribuida con precisión vía asignaciones `LIVE_FIFO`.               |
+| `total_recovered_estimated_bs` | numeric     | **Nuevo.** Recuperación atribuida por estimación vía asignaciones `BACKFILL_FIFO`.          |
+| `attribution_health`           | jsonb       | **Nuevo.** Diagnóstico: `{ unattributed_recovered_bs, rounding_residual_bs }`.              |
 
 **Invariante clave**: `total_recovered_bs = total_recovered_exact_bs + total_recovered_estimated_bs` para toda fila (verificado por el test de integración #5).
 
@@ -424,24 +434,24 @@ Si olvidas `--no-seed`, los INSERTs de las tablas de catálogo (categories, colo
 
 ### Diferencias entre las opciones
 
-| Aspecto | `sync-from-prod.sh` | `sync-from-prod-rest.mjs` |
-|---|---|---|
-| Conexión | `psql` directo (IPv6) | HTTPS via PostgREST (IPv4 OK) |
-| Formato del dump | COPY blocks (`--use-copy`) | INSERT statements |
-| Velocidad para 50k filas | ~10s | ~2-3 min (más lento por HTTP) |
-| Captura `supabase_migrations` | Sí (vía `\copy`) | Genera INSERTs desde archivos locales |
-| Tipos complejos (enums, jsonb, text[]) | Sin problemas | Casting explícito en SQL |
-| Funciona en red IPv4-only | ❌ | ✅ |
+| Aspecto                                | `sync-from-prod.sh`        | `sync-from-prod-rest.mjs`             |
+| -------------------------------------- | -------------------------- | ------------------------------------- |
+| Conexión                               | `psql` directo (IPv6)      | HTTPS via PostgREST (IPv4 OK)         |
+| Formato del dump                       | COPY blocks (`--use-copy`) | INSERT statements                     |
+| Velocidad para 50k filas               | ~10s                       | ~2-3 min (más lento por HTTP)         |
+| Captura `supabase_migrations`          | Sí (vía `\copy`)           | Genera INSERTs desde archivos locales |
+| Tipos complejos (enums, jsonb, text[]) | Sin problemas              | Casting explícito en SQL              |
+| Funciona en red IPv4-only              | ❌                         | ✅                                    |
 
 ### Lo que se sincroniza y lo que NO (ambas opciones)
 
-| Item | ¿Sincronizado? | Notas |
-|---|---|---|
-| Schema público (tablas, funciones, triggers, RLS) | ✅ Implícito | Lo reconstruye `supabase db reset` desde `supabase/migrations/` |
-| Data de todas las tablas `public.*` | ✅ Sí | (24 tablas en orden topológico para respetar FKs) |
-| Metadata `supabase_migrations` | ✅ Sí | Para que futuros `db reset` no reapliquen migrations |
-| Archivos del bucket `product_images` | ❌ No | Requiere script Python con service_role key (out of scope) |
-| `auth.users` y sesiones | ❌ No | Requiere copiar la pgsodium root key (complejo); usar usuarios de prueba locales |
+| Item                                              | ¿Sincronizado? | Notas                                                                            |
+| ------------------------------------------------- | -------------- | -------------------------------------------------------------------------------- |
+| Schema público (tablas, funciones, triggers, RLS) | ✅ Implícito   | Lo reconstruye `supabase db reset` desde `supabase/migrations/`                  |
+| Data de todas las tablas `public.*`               | ✅ Sí          | (24 tablas en orden topológico para respetar FKs)                                |
+| Metadata `supabase_migrations`                    | ✅ Sí          | Para que futuros `db reset` no reapliquen migrations                             |
+| Archivos del bucket `product_images`              | ❌ No          | Requiere script Python con service_role key (out of scope)                       |
+| `auth.users` y sesiones                           | ❌ No          | Requiere copiar la pgsodium root key (complejo); usar usuarios de prueba locales |
 
 ### Notas importantes
 
