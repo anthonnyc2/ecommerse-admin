@@ -51,11 +51,14 @@ BEGIN
         END LOOP;
 
         -- 2. ADJUSTMENT lots from ADJUSTMENT movements without order reference.
+        -- Only positive quantities create an opening lot (initial stock).
+        -- Negative adjustments consume existing lots via FIFO (handled in step 4).
         FOR v_movement IN
             SELECT im.id, im.quantity, im.created_at
             FROM public.inventory_movements im
             WHERE im.variant_id = v_variant_id
               AND im.type = 'ADJUSTMENT'
+              AND im.quantity > 0
               AND (im.reference_id IS NULL
                    OR NOT EXISTS (
                        SELECT 1 FROM public.purchase_order_items poi
@@ -75,8 +78,11 @@ BEGIN
         END LOOP;
 
         -- 3. LEGACY lot for residual opening stock not explained by movements.
+        -- SALE/RETURN movements are stored as negative quantities, so adding them
+        -- directly gives the correct net balance. The previous formula subtracted
+        -- a negative and produced double-counting.
         SELECT COALESCE(SUM(quantity) FILTER (WHERE type IN ('RESTOCK','ADJUSTMENT')), 0)
-          - COALESCE(SUM(quantity) FILTER (WHERE type IN ('SALE','RETURN')), 0)
+          + COALESCE(SUM(quantity) FILTER (WHERE type IN ('SALE','RETURN')), 0)
         INTO v_opening
         FROM public.inventory_movements
         WHERE variant_id = v_variant_id;
@@ -100,15 +106,24 @@ BEGIN
         END IF;
 
         -- 4. Replay outbound events deterministically.
+        -- SALE movements are stored as negative quantities (the process_sale_inventory
+        -- trigger was changed in migration 20260405183300 to record -quantity as a
+        -- stock decrement). Use ABS() so the FIFO replay matches the actual units
+        -- sold regardless of sign convention.
+        -- Skip SALE movements whose sale was cancelled: their stock has been
+        -- already returned via the cancel_sale_and_return_inventory flow, and
+        -- allocating a lot to them would consume stock that is effectively free.
         FOR v_movement IN
-            SELECT id, type, quantity, reference_id, created_at
-            FROM public.inventory_movements
-            WHERE variant_id = v_variant_id
-              AND type IN ('SALE', 'RETURN', 'ADJUSTMENT')
-              AND (type = 'ADJUSTMENT' OR quantity > 0)
-            ORDER BY created_at, type, id
+            SELECT im.id, im.type, im.quantity, im.reference_id, im.created_at
+            FROM public.inventory_movements im
+            LEFT JOIN public.sales s ON s.id = im.reference_id
+            WHERE im.variant_id = v_variant_id
+              AND im.type IN ('SALE', 'RETURN', 'ADJUSTMENT')
+              AND (im.type = 'ADJUSTMENT' OR ABS(im.quantity) > 0)
+              AND (im.type <> 'SALE' OR s.id IS NULL OR s.status <> 'CANCELLED')
+            ORDER BY im.created_at, im.type, im.id
         LOOP
-            v_remaining := v_movement.quantity;
+            v_remaining := ABS(v_movement.quantity);
             FOR v_lot_id, v_take IN
                 SELECT id, LEAST(remaining_quantity, v_remaining)
                 FROM public.inventory_lots
