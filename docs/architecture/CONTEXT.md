@@ -352,3 +352,100 @@ Para mantener una estética premium y consistente (Dark Mode, Glassmorphism, Mic
 - **Feedback Visual**: Cualquier acción asíncrona debe proporcionar feedback visual al usuario mediante el estado `isLoading` del componente `Button`.
 
 Para más detalles, consulte la [Guía de Componentes UI](./ui_components_guide.md).
+
+## Sincronizar datos de producción a local
+
+El proyecto corre contra un Supabase compartido (Free tier) sin backups automáticos. Para probar cambios contra datos reales (útil durante el desarrollo del módulo FIFO de inventory lots), hay dos scripts según tu conectividad.
+
+### Pre-requisitos comunes
+
+- Supabase CLI (`brew install supabase/tap/supabase`).
+- Cliente PostgreSQL (`brew install libpq && brew link --force libpq` en macOS).
+- `@supabase/supabase-js` (ya en dependencies, solo necesario para el script REST).
+
+### Opción A — Conexión directa (`sync-from-prod.sh`)
+
+El método estándar. Usa `supabase db dump` con conexión directa a Postgres.
+
+```bash
+# 1. Exportar la URL directa (NO el pooler). NO commitear el password.
+export SUPABASE_PROD_DB_URL="postgresql://postgres:[PASSWORD]@db.[REF].supabase.co:5432/postgres"
+
+# 2. Bajar la data
+./scripts/sync-from-prod.sh
+# Produce: supabase/backups/data.sql + supabase/backups/migrations_history.sql
+
+# 3. Restaurar con el wrapper (recomendado)
+./scripts/restore-from-backup.sh
+```
+
+**Limitación crítica del Free tier**: Supabase expone los endpoints de Postgres (puertos 5432 y 6543) como **IPv6-only**. Si tu Mac o red es estrictamente IPv4, este script falla con errores tipo `no route to host` o `connection timeout`. Verifica con `dig db.[REF].supabase.co AAAA` — si no devuelve nada, tu red es IPv4-only.
+
+### Opción B — REST API (`sync-from-prod-rest.mjs`) — para IPv4-only
+
+Workaround que usa la **Data API de Supabase** (PostgREST) sobre HTTPS, que SÍ tiene IPv4.
+
+```bash
+# 1. Variables distintas: la URL es HTTPS, no postgresql://
+export SUPABASE_PROD_URL="https://[REF].supabase.co"
+export SUPABASE_PROD_SERVICE_ROLE_KEY="sb_secret_..."  # NO el anon key
+
+# 2. Bajar la data via REST
+node scripts/sync-from-prod-rest.mjs
+
+# 3. Restaurar con el wrapper
+./scripts/restore-from-backup.sh
+```
+
+El service_role key se obtiene de **Supabase Dashboard → Settings → API** (es el `service_role` secret, no el `anon` public). **No commitear ni loguear**.
+
+### Restaurar manualmente (si el wrapper no aplica)
+
+El wrapper `restore-from-backup.sh` automatiza todo. Si prefieres hacerlo a mano o necesitas debuggear:
+
+```bash
+# El DB local corre en puerto 54322, NO 5432. Lo correcto es obtenerlo via supabase status.
+eval "$(supabase status -o env)"   # exporta DB_URL y otras vars
+echo "$DB_URL"  # debe ser postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+# ⚠️ --no-seed evita conflicto con seed.sql (catálogo de referencia)
+supabase db reset --no-seed
+
+psql "$DB_URL" -v ON_ERROR_STOP=1 -c "SET session_replication_role = replica;"
+psql "$DB_URL" -v ON_ERROR_STOP=1 < supabase/backups/data.sql
+psql "$DB_URL" -v ON_ERROR_STOP=1 < supabase/backups/migrations_history.sql
+```
+
+### ⚠️ Por qué `--no-seed` es obligatorio
+
+`supabase db reset` (sin `--no-seed`) corre `supabase/seed.sql` al final, que carga **datos de catálogo de referencia** (categorías, colores, productos base, storage buckets, etc.). Si después cargas `data.sql` con INSERTs de producción, los PKs colisionan y fallan. **Siempre usar `--no-seed`** en este flujo.
+
+Si olvidas `--no-seed`, los INSERTs de las tablas de catálogo (categories, colors, products, etc.) fallarán con errores de `duplicate key value violates unique constraint`. La solución rápida: vuelve a correr `supabase db reset --no-seed` y aplica los backups de nuevo.
+
+### Diferencias entre las opciones
+
+| Aspecto | `sync-from-prod.sh` | `sync-from-prod-rest.mjs` |
+|---|---|---|
+| Conexión | `psql` directo (IPv6) | HTTPS via PostgREST (IPv4 OK) |
+| Formato del dump | COPY blocks (`--use-copy`) | INSERT statements |
+| Velocidad para 50k filas | ~10s | ~2-3 min (más lento por HTTP) |
+| Captura `supabase_migrations` | Sí (vía `\copy`) | Genera INSERTs desde archivos locales |
+| Tipos complejos (enums, jsonb, text[]) | Sin problemas | Casting explícito en SQL |
+| Funciona en red IPv4-only | ❌ | ✅ |
+
+### Lo que se sincroniza y lo que NO (ambas opciones)
+
+| Item | ¿Sincronizado? | Notas |
+|---|---|---|
+| Schema público (tablas, funciones, triggers, RLS) | ✅ Implícito | Lo reconstruye `supabase db reset` desde `supabase/migrations/` |
+| Data de todas las tablas `public.*` | ✅ Sí | (24 tablas en orden topológico para respetar FKs) |
+| Metadata `supabase_migrations` | ✅ Sí | Para que futuros `db reset` no reapliquen migrations |
+| Archivos del bucket `product_images` | ❌ No | Requiere script Python con service_role key (out of scope) |
+| `auth.users` y sesiones | ❌ No | Requiere copiar la pgsodium root key (complejo); usar usuarios de prueba locales |
+
+### Notas importantes
+
+- Los backups quedan en `supabase/backups/` (gitignored, solo locales).
+- `SET session_replication_role = replica` desactiva triggers y RLS durante el restore — necesario para evitar errores de validación durante la inserción masiva.
+- Tras restaurar, valida los conteos contra producción (Supabase Dashboard) antes de considerar el sync exitoso.
+- Si tienes data muy grande (>100 MB), considera excluir tablas de log (`chat_history`, `bot_events`) en una iteración futura.
