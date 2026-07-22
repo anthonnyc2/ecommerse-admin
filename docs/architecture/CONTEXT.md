@@ -61,6 +61,8 @@ El esquema en PostgreSQL incluye las tablas:
 - **`adjust_inventory_lot_aware(variant_id, quantity, unit_cost_bs?, note?)`** (Función RPC): Punto único para ajustes manuales positivos o negativos. Positivos crean un nuevo lote `ADJUSTMENT`; negativos consumen FIFO existente con asignaciones `ADJUSTMENT_FIFO`.
 - **`trg_check_sale_item_allocation_sum`** (Trigger `CONSTRAINT TRIGGER DEFERRABLE INITIALLY DEFERRED` en `inventory_lot_allocations`): Garantiza que la suma de asignaciones activas (`reversed_at IS NULL`) de cada `sale_item` sea exactamente igual a su `quantity`, evitando drift entre el ledger y los ítems de venta.
 
+> **Convención de seguridad**: Cualquier trigger o RPC que escriba o locke filas (`SELECT ... FOR UPDATE`) en `inventory_lots` o `inventory_lot_allocations` debe declararse `SECURITY DEFINER` con `SET search_path = public`. Sin esto, las policies RLS (que solo permiten `SELECT` a `authenticated`) rechazan las escrituras silenciosamente. Ver subsección 12.F para el contrato completo y el gotcha del `SELECT FOR UPDATE` silencioso.
+
 ## Módulos Implementados
 
 ### 1. Autenticación
@@ -159,7 +161,7 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
 
 ### 12. Libro Mayor de Recuperación de Colección (FIFO Lot Ledger)
 
-Módulo de trazabilidad fina introducido en las migraciones `20260720000001_inventory_lots.sql`, `20260720000002_lot_triggers.sql`, `20260720000003_backfill_lots.sql` y `20260720000004_collection_roi_view.sql`. Permite atribuir cada unidad de stock vendido al lote específico del que provino, calculando así el ROI por colección con precisión exacta (lotes vivos) o estimada (lotes históricos reasignados vía backfill).
+Módulo de trazabilidad fina introducido por las migraciones `20260720000001_inventory_lots.sql` (esquema y RLS), `20260720000002_lot_triggers.sql` (triggers FIFO), `20260720000003_backfill_lots.sql` (backfill histórico), `20260720000004_collection_roi_view.sql` (vista), `20260720000005_legacy_lot_autocreate_and_movement_type.sql` (`ensure_legacy_lot`), `20260720000006_fix_cancel_lot_capacity_check.sql` (fix cancelación), `20260720000007_skip_allocation_check_for_cancelled_sales.sql` (fix trigger diferido para cancelaciones), `20260720000008_fix_restock_reference_to_purchase_order_item.sql` (fix `reference_id` apunta a `purchase_order_items.id`). Las migraciones `20260721000001_restock_trigger_security_definer.sql`, `20260721000002_legacy_lot_topup_partial_shortage.sql` y `20260721000003_process_sale_inventory_security_definer.sql` cierran tres bugs de RLS descubiertos en producción (ver subsección F). Permite atribuir cada unidad de stock vendido al lote específico del que provino, calculando así el ROI por colección con precisión exacta (lotes vivos) o estimada (lotes históricos reasignados vía backfill).
 
 #### A. Nuevas Tablas
 
@@ -248,7 +250,44 @@ La vista mantiene su contrato histórico (columnas legadas intactas) y añade tr
 
 - **`check_sale_item_allocation_sum`** + constraint trigger `trg_check_sale_item_allocation_sum` (nuevo): Trigger `AFTER INSERT OR UPDATE OR DELETE` `DEFERRABLE INITIALLY DEFERRED` sobre `inventory_lot_allocations` que garantiza que la suma de cantidades asignadas activas para cada `sale_item` sea exactamente igual a su `quantity`. Si difiere, aborta con `RAISE EXCEPTION 'Allocation ledger diverges from sale_item.quantity for sale_item %'`.
 
-#### F. Guarda de Borrado de Pedidos (`deletePurchaseOrder`)
+#### F. Convención de Seguridad: `SECURITY DEFINER` en Triggers Lot
+
+**REGLA**: Toda función PL/pgSQL que se adjunte como trigger o sea invocada desde un trigger que escriba (`INSERT`/`UPDATE`/`DELETE`) o locke filas (`SELECT ... FOR UPDATE`) en `inventory_lots` o `inventory_lot_allocations` DEBE declararse con:
+
+```sql
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+```
+
+Sin `SECURITY DEFINER`, la función corre con los permisos del caller (típicamente `authenticated` desde un Server Action), y sus escrituras o locks sobre las tablas lot son rechazados por las policies RLS (que solo permiten `SELECT` a `authenticated`). Esto se manifiesta de dos formas:
+
+- **`INSERT` directo**: `new row violates row-level security policy for table "inventory_lots"`.
+- **`SELECT ... FOR UPDATE` silencioso**: retorna 0 filas sin error (ver gotcha abajo), el loop FIFO no itera, y el trigger dispara `RAISE EXCEPTION 'No lots available for variant X (short by N)'`.
+
+**Gotcha crítico del `SELECT ... FOR UPDATE` silencioso**: bajo una policy RLS de solo `FOR SELECT` (sin `FOR UPDATE` / `FOR ALL`), un `SELECT ... FOR UPDATE` ejecutado por el rol `authenticated` retorna **0 filas silenciosamente**, sin error. Esto es contraintuitivo porque:
+
+- Un `SELECT` plano bajo el mismo rol devuelve filas correctamente.
+- Pero el `SELECT ... FOR UPDATE` ve 0 filas porque internamente requiere un policy que permita `UPDATE`, y como no existe, RLS bloquea silenciosamente.
+
+**Diagnóstico**: correr el mismo `SELECT` con y sin `FOR UPDATE` bajo el rol afectado. Si el primero devuelve filas pero el segundo no, es este gotcha.
+
+**Funciones lot que actualmente respetan la regla** (verificadas vía `pg_proc.prosecdef = true`):
+
+| Función | SECURITY DEFINER desde |
+|---|---|
+| `process_purchase_order_restock` | Migración `20260721000001_restock_trigger_security_definer.sql` |
+| `process_sale_inventory` | Migración `20260721000003_process_sale_inventory_security_definer.sql` |
+| `cancel_sale_and_return_inventory` | Original en `20260720000002_lot_triggers.sql` |
+| `adjust_inventory_lot_aware` | Original en `20260720000002_lot_triggers.sql` |
+| `adjust_inventory_negative` | Original en `20260720000002_lot_triggers.sql` |
+| `ensure_legacy_lot` | Original en `20260720000005_legacy_lot_autocreate_and_movement_type.sql` |
+
+`check_sale_item_allocation_sum` y `check_inventory_stock_not_negative` **no** necesitan el flag: solo leen (no escriben ni lockean) sobre tablas lot. La tabla `inventory` tiene policy `FOR ALL` para `authenticated`, así que cualquier escritura directa del Server Action funciona.
+
+**Defensa adicional contra drift**: `ensure_legacy_lot()` (migración `20260721000002_legacy_lot_topup_partial_shortage.sql`) crea un lote `LEGACY` de cobertura no solo cuando no hay lotes activos para la variante, sino también cuando `inventory.stock > SUM(remaining_quantity)` (drift parcial). Esto protege contra inconsistencias agregado↔ledger que pueden aparecer por operaciones manuales que bypassean los triggers lot-aware.
+
+#### G. Guarda de Borrado de Pedidos (`deletePurchaseOrder`)
 
 El caso de uso `DeletePurchaseOrder` consulta primero el estado del pedido y lanza `OrderDeletionForbiddenError` (error de dominio en `src/core/domain/errors/OrderDeletionForbiddenError.ts`) si el estado es `RECEIVED` o `PARTIAL`. Solo permite eliminar pedidos en estado `PENDING` o `CANCELLED`. El error incluye el `orderId`, el `status` ofensor y remediation hints en su mensaje. Esto evita borrar pedidos que ya tienen lotes atribuidos, cuya eliminación provocaría huérfanos en `inventory_lots`.
 
