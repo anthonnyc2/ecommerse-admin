@@ -96,6 +96,63 @@ El esquema en PostgreSQL incluye las tablas:
   - **Historial de Pagos**: Muestra una lista de los abonos realizados a la venta.
   - **Registrar Pago**: Formulario para abonar a una venta con saldo pendiente.
   - Botón **"Cancelar Venta"**: Invoca la función RPC de Supabase, devuelve inventario y marca la venta como cancelada.
+- El POS móvil (`pos-rb-app`) consume la **misma frontera transaccional** que el panel admin: las RPCs descritas en la subsección 5.A son la única vía válida para crear ventas, registrar abonos o cambiar el cliente. Ningún cliente debe hacer DML directo sobre `sales`, `sale_items`, `payments` o `financial_transactions` tras el corte de Fase 6 del plan de paridad.
+
+#### 5.A. Contrato único del flujo de Ventas (POS + admin)
+
+Esta subsección es la **fuente de verdad** del contrato que ambos clientes deben respetar. Cualquier cambio aquí se refleja en `admin-rb/src/lib/sales-constants.ts` y se espeja en `pos-rb-app/src/lib/sales-constants.ts`.
+
+**Estados de venta (`sales.status`):** `COMPLETED` (default) | `CANCELLED`. La transición a `CANCELLED` ocurre únicamente vía RPC `cancel_sale_full(p_sale_id)` (migración `20260401000001_atomic_cancel_sale.sql`).
+
+**Estados de pago (`sales.payment_status`):** `PAID` | `PARTIAL` | `PENDING`. Reglas:
+
+- `PENDING`: `payment_status` cuando no se ha registrado ningún pago inicial (venta a crédito puro con `amount_paid = 0`).
+- `PARTIAL`: hay pagos pero la suma es menor que el total.
+- `PAID`: la suma de pagos cubre el total (`>= total` con tolerancia 0.01).
+
+Este cálculo se hace en la RPC al cierre de la venta/abono. El cliente no infiere `payment_status` desde la UI.
+
+**Moneda:** las ventas y sus pagos son siempre en **BOB**. El plan no contempla pagos en otras monedas; la columna `sales.currency` queda como legado sin uso.
+
+**Tags de venta (`sales.tags`):** arreglo `text[]` con ≥1 elemento. Lista vigente en `admin-rb/src/lib/sales-constants.ts:5-19`:
+
+- `"En Tienda"` (default)
+- Departamentos: `"Santa Cruz"`, `"Santa Cruz - Provincias"`, `"La Paz"`, `"Cochabamba"`, `"Oruro"`, `"Potosi"`, `"Tarija"`, `"Beni"`, `"Pando"`, `"Chuquisaca"`
+- Canales: `"Delivery"`, `"Catalogo Online"`
+
+**Métodos de pago (`payments.method`):** valores vigentes en `PAYMENT_METHODS`:
+
+- `"Efectivo"`, `"QR"`, `"Transferencia"`, `"Otro"`
+
+**Mapeo método → cuenta:** la UI envía `account_id` explícito por pago. Por defecto se usa la cuenta BOB marcada como `is_default = true` (vía `getDefaultAccount("BOB")`). La inferencia por nombre de método queda como fallback solo cuando la cuenta por defecto no existe.
+
+**Ventas retroactivas:** el campo `sales.created_at` puede recibir un timestamp pasado desde la UI. La RPC propaga esa fecha a `sale_items.created_at`, `payments.date`, `financial_transactions.created_at` y al movimiento de inventario creado por el trigger FIFO. Una venta se considera retroactiva si `created_at` es más de 1 hora anterior a `now()`. Para mantener el orden del libro mayor, la RPC llama `recalculate_account_balances(p_account_id, p_from_date)` desde la fecha mínima afectada.
+
+**RPCs de la frontera transaccional (autoridad del flujo):**
+
+| RPC | Responsabilidad | Migración |
+| --- | --- | --- |
+| `create_sale_full(p_idempotency_key, p_customer_id?, p_discount, p_shipping, p_tags, p_note, p_created_at, p_items jsonb, p_payments jsonb)` | Crea venta + ítems + pagos + ledger en una sola transacción. Calcula `total`, `amount_paid` y `payment_status` en PostgreSQL. Deja que el trigger `process_sale_inventory` descuente stock y cree asignaciones FIFO. Idempotente vía `idempotency_key` con índice único. | Pendiente (Fase 2 del plan de paridad) |
+| `register_sale_payment_full(p_idempotency_key, p_sale_id, p_amount, p_method, p_note?, p_account_id, p_currency, p_created_at?)` | Bloquea la venta `FOR UPDATE`, valida que no esté cancelada, rechaza sobrepago, inserta pago, actualiza `amount_paid`/`payment_status` y crea la transacción financiera en la misma tx. Idempotente. | Pendiente (Fase 2) |
+| `update_sale_customer(p_sale_id, p_customer_id)` | Cambia el cliente de una venta (incluyendo `null` para consumidor final). Rechaza ventas canceladas. Reemplaza el `UPDATE` directo. | Pendiente (Fase 2) |
+| `cancel_sale_full(p_sale_id)` | Atómica: marca `status = 'CANCELLED'`, restaura stock vía `cancel_sale_and_return_inventory` (FIFO), borra las `financial_transactions` con `reference_type = 'SALE'` y `reference_id = p_sale_id`. | `20260401000001_atomic_cancel_sale.sql` |
+| `recalculate_account_balances(p_account_id, p_from_date?)` | Recalcula `running_balance` para una cuenta desde una fecha. Usada tras ventas retroactivas y tras abonos. | `20260612000001_recalculate_account_balances_rpc.sql` |
+| `process_sale_inventory()` (trigger) | FIFO sobre `inventory_lots`, descuenta stock, crea asignaciones `LIVE_FIFO` y registra movimiento `SALE`. | `20260721000003_process_sale_inventory_security_definer.sql` |
+
+**Reglas de seguridad de las RPCs nuevas:**
+
+- `SECURITY DEFINER` + `SET search_path = ''` (evita search_path hijacking).
+- `REVOKE EXECUTE ON FUNCTION ... FROM PUBLIC, anon` y `GRANT EXECUTE TO authenticated, service_role`.
+- Validación de `auth.uid()` al inicio cuando aplique.
+- Idempotencia por `idempotency_key` con índice único.
+- Ningún cliente debe ejecutar `INSERT/UPDATE/DELETE` directo sobre `sales`, `sale_items`, `payments` o `financial_transactions` después del corte de Fase 6. La RLS actual permite ese DML, y el corte debe cerrar el agujero.
+
+**Lo que NO es responsabilidad de las apps:**
+
+- Lógica FIFO, validación de stock final, ledger de lotes: vive en `process_sale_inventory` + `inventory_lots` + `inventory_lot_allocations`.
+- Cálculo de `running_balance`: vive en `recalculate_account_balances`.
+- Recálculo de `payment_status` y `amount_paid`: vive en la RPC.
+- Signo de los movimientos de inventario (SALE / RETURN / ADJUSTMENT): vive en los triggers.
 
 ### 6. Clientes (`/customers`)
 
