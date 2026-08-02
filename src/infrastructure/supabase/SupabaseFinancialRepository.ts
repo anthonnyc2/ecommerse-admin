@@ -286,15 +286,19 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   async deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void> {
     const { data: affected, error: fetchError } = await this.supabase
       .from("financial_transactions")
-      .select("account_id")
+      .select("account_id, created_at")
       .eq("reference_type", referenceType)
       .eq("reference_id", referenceId);
 
     if (fetchError) throw new Error(fetchError.message);
 
-    const accountIds = Array.from(
-      new Set((affected as { account_id: string }[]).map((a) => a.account_id)),
-    );
+    const earliestDateByAccount = new Map<string, string>();
+    for (const row of affected as { account_id: string; created_at: string }[]) {
+      const current = earliestDateByAccount.get(row.account_id);
+      if (!current || row.created_at < current) {
+        earliestDateByAccount.set(row.account_id, row.created_at);
+      }
+    }
 
     const { error: deleteError } = await this.supabase
       .from("financial_transactions")
@@ -304,9 +308,9 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
     if (deleteError) throw new Error(deleteError.message);
 
-    // Recalcular saldos para todas las cuentas afectadas
-    for (const id of accountIds) {
-      await this.recalculateRunningBalances(id);
+    // Recalcular saldos para todas las cuentas afectadas, solo desde la fecha eliminada
+    for (const [accountId, fromDate] of earliestDateByAccount) {
+      await this.recalculateRunningBalances(accountId, fromDate);
     }
   }
 
@@ -339,12 +343,12 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
     if (updateError) throw new Error(updateError.message);
 
-    // Recalcular balance de la cuenta original
-    await this.recalculateRunningBalances(oldTx.account_id);
+    // Recalcular balance de la cuenta original, solo desde la fecha de la transacción editada
+    await this.recalculateRunningBalances(oldTx.account_id, oldTx.created_at);
 
     // Si se movió de cuenta, recalcular también la nueva
     if (input.accountId && input.accountId !== oldTx.account_id) {
-      await this.recalculateRunningBalances(input.accountId);
+      await this.recalculateRunningBalances(input.accountId, oldTx.created_at);
     }
 
     return this.mapToTransaction(updated);
@@ -353,7 +357,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
   async deleteTransaction(id: string): Promise<void> {
     const { data: oldTx, error: fetchError } = await this.supabase
       .from("financial_transactions")
-      .select("account_id")
+      .select("account_id, created_at")
       .eq("id", id)
       .single();
 
@@ -366,7 +370,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
 
     if (deleteError) throw new Error(deleteError.message);
 
-    await this.recalculateRunningBalances(oldTx.account_id);
+    await this.recalculateRunningBalances(oldTx.account_id, oldTx.created_at);
   }
 
   async recalculateRunningBalances(accountId: string, fromDate?: string): Promise<void> {
@@ -448,19 +452,29 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     description: string;
     date?: string;
   }): Promise<void> {
+    const existing = await this.getTransactionByReference("OPEX", params.expenseId);
+    const newDate = params.date || new Date().toISOString();
+
     const { error } = await this.supabase.rpc("upsert_expense_transaction", {
       p_expense_id: params.expenseId,
       p_account_id: params.accountId,
       p_amount: params.amount,
       p_currency: params.currency,
       p_description: params.description,
-      p_created_at: params.date || new Date().toISOString(),
+      p_created_at: newDate,
     });
 
     if (error) throw new Error(`upsert_expense_transaction failed: ${error.message}`);
 
-    // Si se especificó una fecha, o simplemente para asegurar consistencia al editar, recalculamos saldos
-    await this.recalculateRunningBalances(params.accountId);
+    // Recalculamos saldos solo desde la fecha más antigua afectada (evita reescribir el historial completo)
+    if (existing && existing.accountId !== params.accountId) {
+      await this.recalculateRunningBalances(existing.accountId, existing.createdAt);
+      await this.recalculateRunningBalances(params.accountId, newDate);
+      return;
+    }
+
+    const fromDate = existing && existing.createdAt < newDate ? existing.createdAt : newDate;
+    await this.recalculateRunningBalances(params.accountId, fromDate);
   }
 
   async deleteExpenseFull(expenseId: string): Promise<void> {
