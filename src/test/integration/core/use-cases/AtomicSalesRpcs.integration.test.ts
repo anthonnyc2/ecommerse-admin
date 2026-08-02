@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey);
+
+const PAYMENT_STATUS_PENDING = "PENDING";
+const SELECT_PAYMENT_STATUS_AMOUNT_PAID = "payment_status, amount_paid";
 
 interface Ctx {
   customerId: string;
@@ -64,7 +67,7 @@ async function setupTestData(stock: number = 10): Promise<Ctx> {
     .from("customers")
     .insert({
       name: `RPC-Customer-${suffix}`,
-      phone: `7${suffix.replace(/[^0-9]/g, "").slice(0, 7)}`,
+      phone: `7${suffix.replace(/\D/g, "").slice(0, 7)}`,
     })
     .select()
     .single();
@@ -83,49 +86,31 @@ async function cleanupTestData(ctx: Ctx): Promise<void> {
   const { data: sales } = await supabase
     .from("sales")
     .select("id")
-    .or(
-      `customer_id.eq.${ctx.customerId},note.like.%${ctx.uniqueSuffix}%`,
-    );
+    .or(`customer_id.eq.${ctx.customerId},note.like.%${ctx.uniqueSuffix}%`);
   const saleIds = (sales ?? []).map((s) => s.id);
 
   if (saleIds.length > 0) {
-    await supabase
-      .from("app_idempotency_keys")
-      .delete()
-      .in("sale_id", saleIds);
-    await supabase
-      .from("financial_transactions")
-      .delete()
-      .in("reference_id", saleIds);
+    await supabase.from("app_idempotency_keys").delete().in("sale_id", saleIds);
+    await supabase.from("financial_transactions").delete().in("reference_id", saleIds);
     await supabase.from("payments").delete().in("sale_id", saleIds);
     await supabase.from("sale_items").delete().in("sale_id", saleIds);
     await supabase.from("sales").delete().in("id", saleIds);
   }
 
-  await supabase
-    .from("financial_accounts")
-    .delete()
-    .eq("id", ctx.accountId);
+  await supabase.from("financial_accounts").delete().eq("id", ctx.accountId);
   await supabase.from("inventory").delete().eq("variant_id", ctx.variantId);
-  await supabase
-    .from("product_variants")
-    .delete()
-    .eq("id", ctx.variantId);
+  await supabase.from("product_variants").delete().eq("id", ctx.variantId);
   await supabase.from("products").delete().eq("id", ctx.productId);
   await supabase.from("categories").delete().eq("id", ctx.categoryId);
   await supabase.from("customers").delete().eq("id", ctx.customerId);
 }
 
 function buildItemsJson(variantId: string, qty: number, price: number) {
-  return JSON.stringify([
-    { variant_id: variantId, quantity: qty, price },
-  ]);
+  return [{ variant_id: variantId, quantity: qty, price }];
 }
 
 function buildPaymentsJson(accountId: string, amount: number, method: string) {
-  return JSON.stringify([
-    { account_id: accountId, amount, method, currency: "BOB" },
-  ]);
+  return [{ account_id: accountId, amount, method, currency: "BOB" }];
 }
 
 describe("Atomic sales RPCs integration tests", () => {
@@ -147,13 +132,13 @@ describe("Atomic sales RPCs integration tests", () => {
         p_note: `PENDING ${ctx.uniqueSuffix}`,
         p_created_at: new Date().toISOString(),
         p_items: buildItemsJson(ctx.variantId, 2, 100),
-        p_payments: JSON.stringify([]),
+        p_payments: [],
       });
       expect(error).toBeNull();
       expect(data).toMatchObject({
         total: 200,
         amount_paid: 0,
-        payment_status: "PENDING",
+        payment_status: PAYMENT_STATUS_PENDING,
       });
 
       const { data: sale } = await supabase
@@ -162,7 +147,7 @@ describe("Atomic sales RPCs integration tests", () => {
         .eq("id", (data as { sale_id: string }).sale_id)
         .single();
       expect(sale).toMatchObject({
-        payment_status: "PENDING",
+        payment_status: PAYMENT_STATUS_PENDING,
         amount_paid: 0,
         total: 200,
         status: "COMPLETED",
@@ -282,9 +267,7 @@ describe("Atomic sales RPCs integration tests", () => {
 
       const { data: first } = await supabase.rpc("create_sale_full", args);
       const { data: second } = await supabase.rpc("create_sale_full", args);
-      expect((first as { sale_id: string }).sale_id).toBe(
-        (second as { sale_id: string }).sale_id,
-      );
+      expect((first as { sale_id: string }).sale_id).toBe((second as { sale_id: string }).sale_id);
 
       // Stock should have been decremented exactly once.
       const { data: stock } = await supabase
@@ -310,7 +293,7 @@ describe("Atomic sales RPCs integration tests", () => {
         p_note: `FOR-PAY ${ctx.uniqueSuffix}`,
         p_created_at: new Date().toISOString(),
         p_items: buildItemsJson(ctx.variantId, 1, 100),
-        p_payments: JSON.stringify([]),
+        p_payments: [],
       });
       const saleId = (createData as { sale_id: string }).sale_id;
 
@@ -329,11 +312,11 @@ describe("Atomic sales RPCs integration tests", () => {
 
       const { data: sale } = await supabase
         .from("sales")
-        .select("payment_status, amount_paid")
+        .select(SELECT_PAYMENT_STATUS_AMOUNT_PAID)
         .eq("id", saleId)
         .single();
       expect(sale?.amount_paid).toBe(0);
-      expect(sale?.payment_status).toBe("PENDING");
+      expect(sale?.payment_status).toBe(PAYMENT_STATUS_PENDING);
     } finally {
       await cleanupTestData(ctx);
     }
@@ -351,7 +334,7 @@ describe("Atomic sales RPCs integration tests", () => {
         p_note: `PARTIAL-PAY ${ctx.uniqueSuffix}`,
         p_created_at: new Date().toISOString(),
         p_items: buildItemsJson(ctx.variantId, 1, 100),
-        p_payments: JSON.stringify([]),
+        p_payments: [],
       });
       const saleId = (createData as { sale_id: string }).sale_id;
 
@@ -373,7 +356,7 @@ describe("Atomic sales RPCs integration tests", () => {
 
       const { data: saleAfterPartial } = await supabase
         .from("sales")
-        .select("payment_status, amount_paid")
+        .select(SELECT_PAYMENT_STATUS_AMOUNT_PAID)
         .eq("id", saleId)
         .single();
       expect(saleAfterPartial).toMatchObject({
@@ -395,7 +378,7 @@ describe("Atomic sales RPCs integration tests", () => {
 
       const { data: saleFinal } = await supabase
         .from("sales")
-        .select("payment_status, amount_paid")
+        .select(SELECT_PAYMENT_STATUS_AMOUNT_PAID)
         .eq("id", saleId)
         .single();
       expect(saleFinal).toMatchObject({

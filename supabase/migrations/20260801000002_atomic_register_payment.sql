@@ -42,7 +42,7 @@ DECLARE
     v_method TEXT;
     v_default_currency TEXT;
 BEGIN
-    IF v_uid IS NULL THEN
+    IF v_uid IS NULL AND COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
         RAISE EXCEPTION 'register_sale_payment_full requires an authenticated user.'
             USING ERRCODE = 'insufficient_privilege';
     END IF;

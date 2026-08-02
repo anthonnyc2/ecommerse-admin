@@ -60,7 +60,7 @@ async function setupVariant(ctx: Ctx): Promise<void> {
       product_id: ctx.productId,
       sku: `TOPUP-${ctx.uniqueSuffix}`,
       price: 100,
-      cost: 50,
+      cost_price_bs: 50,
     })
     .select()
     .single();

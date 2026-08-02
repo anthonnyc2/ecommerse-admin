@@ -21,7 +21,7 @@ DECLARE
     v_uid UUID := auth.uid();
     v_status TEXT;
 BEGIN
-    IF v_uid IS NULL THEN
+    IF v_uid IS NULL AND COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
         RAISE EXCEPTION 'update_sale_customer requires an authenticated user.'
             USING ERRCODE = 'insufficient_privilege';
     END IF;

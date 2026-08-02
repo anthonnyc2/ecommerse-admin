@@ -95,7 +95,7 @@ DECLARE
     v_min_date TIMESTAMPTZ := NULL;
     v_default_currency TEXT;
 BEGIN
-    IF v_uid IS NULL THEN
+    IF v_uid IS NULL AND COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
         RAISE EXCEPTION 'create_sale_full requires an authenticated user.'
             USING ERRCODE = 'insufficient_privilege';
     END IF;
@@ -365,10 +365,10 @@ BEGIN
 
     -- Recalculate running balances for every account touched.
     PERFORM public.recalculate_account_balances(
-        (v_payment ->> 'account_id')::UUID,
+        (v_pay_elem ->> 'account_id')::UUID,
         v_min_date
     )
-    FROM jsonb_array_elements(p_payments) AS v_payment;
+    FROM jsonb_array_elements(p_payments) AS v_pay_elem;
 
     -- Persist the response under the idempotency key.
     INSERT INTO public.app_idempotency_keys (key, kind, sale_id, response)
