@@ -281,8 +281,8 @@ function CatalogProductCard({
           src={secondImage}
           alt={`${product.name} - vista 2`}
           fill
+          unoptimized
           className="object-contain"
-          sizes="25vw"
         />
       );
     }
@@ -292,8 +292,8 @@ function CatalogProductCard({
           src={mainImage}
           alt={product.name}
           fill
+          unoptimized
           className="object-contain scale-x-[-1]"
-          sizes="25vw"
         />
       );
     }
@@ -317,7 +317,7 @@ function CatalogProductCard({
           </div>
 
           {mainImage ? (
-            <Image src={mainImage} alt={product.name} fill className="object-cover" sizes="50vw" />
+            <Image src={mainImage} alt={product.name} fill unoptimized className="object-cover" />
           ) : (
             <Image
               src={defaultProductImage}
