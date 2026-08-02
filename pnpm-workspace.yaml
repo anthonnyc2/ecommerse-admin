@@ -6,5 +6,8 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
-  js-yaml: ">=4.3.0"
+  js-yaml: ">=5.2.2"
   undici: ">=7.28.0 <8"
+  next>sharp: ">=0.35.0"
+  next>postcss: ">=8.5.18"
+  minimatch@10>brace-expansion: ">=5.0.8"
