@@ -403,7 +403,7 @@ export default function CollectionDetailClient({
       </div>
 
       <OrderModal
-        key={editingOrder?.id ?? "new"}
+        key={`order-${editingOrder?.id ?? "new"}`}
         isOpen={isOrderModalOpen}
         onClose={() => {
           setIsOrderModalOpen(false);
@@ -418,7 +418,7 @@ export default function CollectionDetailClient({
       />
 
       <ReceiveOrderModal
-        key={receivingOrder?.id ?? "none"}
+        key={`receive-${receivingOrder?.id ?? "none"}`}
         receivingOrder={receivingOrder}
         onClose={() => setReceivingOrder(null)}
         collectionId={collection.id}
@@ -426,7 +426,7 @@ export default function CollectionDetailClient({
       />
 
       <CsvImportModal
-        key={isImportModalOpen ? "import-open" : "import-closed"}
+        key={`csv-${isImportModalOpen ? "open" : "closed"}`}
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         collectionId={collection.id}
@@ -434,7 +434,7 @@ export default function CollectionDetailClient({
       />
 
       <CancelOrderDialog
-        key={cancellingOrder?.id ?? "none"}
+        key={`cancel-${cancellingOrder?.id ?? "none"}`}
         order={cancellingOrder}
         candidates={cancelCandidates}
         onClose={() => {
@@ -445,7 +445,7 @@ export default function CollectionDetailClient({
       />
 
       <ReverseOrderModal
-        key={reversingOrder?.id ?? "none"}
+        key={`reverse-${reversingOrder?.id ?? "none"}`}
         order={reversingOrder}
         consumedLots={reverseConsumedLots}
         onClose={() => {
