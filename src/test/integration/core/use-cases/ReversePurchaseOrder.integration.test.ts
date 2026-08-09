@@ -72,6 +72,16 @@ describe("ReversePurchaseOrder (Integración)", () => {
       .single();
     accountId = account!.id as string;
 
+    await supabase.from("financial_transactions").insert({
+      account_id: accountId,
+      type: "INCOME",
+      amount: 100000,
+      running_balance: 100000,
+      currency: "BOB",
+      reference_type: "INITIAL_BALANCE",
+      description: "Saldo inicial de prueba",
+    });
+
     collectionRepo = new SupabaseCollectionRepository(supabase);
     const saleRepo = new SupabaseSaleRepository(supabase);
     const inventoryRepo = new SupabaseInventoryRepository(supabase);
@@ -112,6 +122,7 @@ describe("ReversePurchaseOrder (Integración)", () => {
       exchangeRate: 10,
       items: [{ variantId, quantityOrdered: quantity, costEur: 5 }],
       supplier: "Reverse Test Supplier",
+      payments: [{ accountId, amount: quantity * 5 * 10, currency: "BOB" }],
     });
 
     const received = await confirmPurchaseReceipt.execute({
@@ -163,8 +174,22 @@ describe("ReversePurchaseOrder (Integración)", () => {
       .single();
     expect(stockAfterReceive!.stock).toBe(8);
 
+    const { data: txsBefore } = await supabase
+      .from("financial_transactions")
+      .select("id")
+      .eq("reference_type", "PURCHASE_ORDER")
+      .eq("reference_id", orderId);
+    expect(txsBefore).toHaveLength(1);
+
     const reversed = await reversePurchaseOrder.execute(orderId, "prueba de reversión");
     expect(reversed.status).toBe("REVERSED");
+
+    const { data: txsAfter } = await supabase
+      .from("financial_transactions")
+      .select("id")
+      .eq("reference_type", "PURCHASE_ORDER")
+      .eq("reference_id", orderId);
+    expect(txsAfter).toHaveLength(0);
 
     const { data: stockAfterReverse } = await supabase
       .from("inventory")
@@ -240,6 +265,13 @@ describe("ReversePurchaseOrder (Integración)", () => {
       .eq("id", orderId)
       .single();
     expect(orderRow!.status).toBe("RECEIVED");
+
+    const { data: txs } = await supabase
+      .from("financial_transactions")
+      .select("id")
+      .eq("reference_type", "PURCHASE_ORDER")
+      .eq("reference_id", orderId);
+    expect(txs).toHaveLength(1);
 
     const { data: lots } = await supabase
       .from("inventory_lots")
