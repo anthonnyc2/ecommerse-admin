@@ -234,7 +234,7 @@ export default function ReceiveOrderModal({
                       <select
                         value={row.accountId}
                         onChange={(e) => updatePaymentRow(i, "accountId", e.target.value)}
-                        className={STYLES.INPUT_FIELD + " flex-1 font-bold opacity-80"}
+                        className={STYLES.INPUT_FIELD + " flex-1 min-w-0 font-bold opacity-80"}
                       >
                         <option value="none">Seleccionar cuenta...</option>
                         {allAccounts.map((a) => (
@@ -251,6 +251,7 @@ export default function ReceiveOrderModal({
                         onChange={(e) => updatePaymentRow(i, "amount", e.target.value)}
                         placeholder="Monto"
                         className="w-28 font-bold"
+                        containerClassName="w-28 shrink-0"
                       />
                       {account && account.currency !== "EUR" && (
                         <Input
@@ -261,6 +262,7 @@ export default function ReceiveOrderModal({
                           onChange={(e) => updatePaymentRow(i, "exchangeRate", e.target.value)}
                           placeholder="Tasa →EUR"
                           className="w-24 font-bold"
+                          containerClassName="w-24 shrink-0"
                         />
                       )}
                       <Button
@@ -290,11 +292,15 @@ export default function ReceiveOrderModal({
                     <div className="flex justify-between items-center">
                       <div>
                         <p className="text-[9px] font-black uppercase opacity-60">Total Pagado</p>
-                        <p className="text-lg font-black">€{formatNumber(paymentsSummary.totalEur)}</p>
+                        <p className="text-lg font-black">
+                          €{formatNumber(paymentsSummary.totalEur)}
+                        </p>
                       </div>
                       <div className="text-right">
                         <p className="text-[9px] font-black uppercase opacity-60">Costo Envío</p>
-                        <p className="text-lg font-black">€{formatNumber(paymentsSummary.shippingTotalEur)}</p>
+                        <p className="text-lg font-black">
+                          €{formatNumber(paymentsSummary.shippingTotalEur)}
+                        </p>
                       </div>
                     </div>
                     {!paymentsSummary.isValid && (
