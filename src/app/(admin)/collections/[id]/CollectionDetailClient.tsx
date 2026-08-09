@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import Link from "next/link";
 import {
   PlusIcon,
@@ -15,11 +14,15 @@ import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Variant } from "@/components/ProductSearch";
 import { Button } from "@/components/ui/Button";
-import { CollectionWithStats, PurchaseOrderWithItems } from "@/core/domain/entities/Collection";
+import {
+  CollectionWithStats,
+  PurchaseOrderWithItems,
+  CatalogCandidate,
+} from "@/core/domain/entities/Collection";
 import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 
-import { cancelPurchaseOrderAction, getPurchaseOrderTransactionsAction } from "./actions";
+import { getPurchaseOrderTransactionsAction, getCatalogCandidatesForOrderAction } from "./actions";
 import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 import { STYLES } from "./utils";
 
@@ -27,6 +30,7 @@ import { STYLES } from "./utils";
 import OrderModal from "./components/OrderModal";
 import ReceiveOrderModal from "./components/ReceiveOrderModal";
 import CsvImportModal from "./components/CsvImportModal";
+import CancelOrderDialog from "./components/CancelOrderDialog";
 
 // ─── ROI Bar ───────────────────────────────────────────────────────────────────
 function RoiBar({ percent }: { percent: number }) {
@@ -93,9 +97,6 @@ export default function CollectionDetailClient({
   allVariants: Variant[];
   allAccounts: AccountWithBalance[];
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-
   // Modal Control State
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<PurchaseOrderWithItems | null>(null);
@@ -103,6 +104,8 @@ export default function CollectionDetailClient({
 
   const [receivingOrder, setReceivingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState<PurchaseOrderWithItems | null>(null);
+  const [cancelCandidates, setCancelCandidates] = useState<CatalogCandidate[]>([]);
 
   // ── Handlers ──────────────────────────────────────────────────────────
   const openEditOrder = async (order: PurchaseOrderWithItems) => {
@@ -112,13 +115,9 @@ export default function CollectionDetailClient({
     setExistingTransactions(txs);
   };
 
-  const handleCancelOrder = (orderId: string) => {
-    if (!confirm("¿Cancelar este pedido? Esta acción no actualiza el inventario.")) return;
-    startTransition(async () => {
-      const result = await cancelPurchaseOrderAction(orderId, collection.id);
-      if (result?.error) alert(result.error);
-      else router.refresh();
-    });
+  const openCancelOrder = async (order: PurchaseOrderWithItems) => {
+    setCancellingOrder(order);
+    setCancelCandidates(await getCatalogCandidatesForOrderAction(order.id));
   };
 
   return (
@@ -340,7 +339,6 @@ export default function CollectionDetailClient({
                         <>
                           <Button
                             onClick={() => openEditOrder(order)}
-                            disabled={isPending}
                             variant="secondary"
                             size="icon"
                             title="Editar pedido"
@@ -349,7 +347,6 @@ export default function CollectionDetailClient({
                           </Button>
                           <Button
                             onClick={() => setReceivingOrder(order)}
-                            disabled={isPending}
                             variant="secondary"
                             size="sm"
                             leftIcon={<CheckIcon className="h-4 w-4" />}
@@ -358,8 +355,7 @@ export default function CollectionDetailClient({
                             Recibir
                           </Button>
                           <Button
-                            onClick={() => handleCancelOrder(order.id)}
-                            disabled={isPending}
+                            onClick={() => openCancelOrder(order)}
                             variant="ghost-danger"
                             size="icon"
                             title="Cancelar pedido"
@@ -406,6 +402,17 @@ export default function CollectionDetailClient({
         onClose={() => setIsImportModalOpen(false)}
         collectionId={collection.id}
         allAccounts={allAccounts}
+      />
+
+      <CancelOrderDialog
+        key={cancellingOrder?.id ?? "none"}
+        order={cancellingOrder}
+        candidates={cancelCandidates}
+        onClose={() => {
+          setCancellingOrder(null);
+          setCancelCandidates([]);
+        }}
+        collectionId={collection.id}
       />
     </div>
   );

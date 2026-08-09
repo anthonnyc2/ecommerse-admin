@@ -20,9 +20,9 @@ describe("Purchase Manual Flow Integration Test", () => {
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo, financialRepo);
+  const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo);
   const confirmPurchaseReceipt = new ConfirmPurchaseReceipt(collectionRepo, financialRepo);
-  const cancelPurchaseOrder = new CancelPurchaseOrder(collectionRepo, financialRepo);
+  const cancelPurchaseOrder = new CancelPurchaseOrder(collectionRepo);
 
   // Helper para crear datos de prueba aislados
   async function setupTestData() {
@@ -129,8 +129,15 @@ describe("Purchase Manual Flow Integration Test", () => {
     for (const lot of lots ?? []) {
       await supabase.from("inventory_lot_allocations").delete().eq("inventory_lot_id", lot.id);
     }
-    await supabase.from("inventory_lot_allocations").delete().in("sale_item_id",
-      (await supabase.from("sale_items").select("id").eq("variant_id", ids.variantId)).data?.map((r) => r.id) ?? []);
+    await supabase
+      .from("inventory_lot_allocations")
+      .delete()
+      .in(
+        "sale_item_id",
+        (await supabase.from("sale_items").select("id").eq("variant_id", ids.variantId)).data?.map(
+          (r) => r.id,
+        ) ?? [],
+      );
     await supabase.from("inventory_lots").delete().eq("variant_id", ids.variantId);
     await supabase.from("inventory_movements").delete().eq("variant_id", ids.variantId);
     await supabase.from("sale_items").delete().eq("variant_id", ids.variantId);
@@ -195,7 +202,14 @@ describe("Purchase Manual Flow Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Proveedor Cancelar",
-        payments: [{ accountId: ids.accountId, amount: 850, currency: "BOB" as CurrencyType, exchangeRate: 8.5 }],
+        payments: [
+          {
+            accountId: ids.accountId,
+            amount: 850,
+            currency: "BOB" as CurrencyType,
+            exchangeRate: 8.5,
+          },
+        ],
       };
 
       const order = await registerPurchaseOrder.execute(orderData);
@@ -229,7 +243,7 @@ describe("Purchase Manual Flow Integration Test", () => {
     }
   });
 
-  it("debería borrar el pedido (rollback) si la transacción financiera falla", async () => {
+  it("no debería dejar ningún pedido creado si la transacción financiera falla (atomicidad)", async () => {
     const ids = await setupTestData();
     try {
       const orderData = {
@@ -238,7 +252,14 @@ describe("Purchase Manual Flow Integration Test", () => {
         exchangeRate: 8.5,
         items: [{ variantId: ids.variantId, quantityOrdered: 5, costEur: 20 }],
         supplier: "Proveedor Fallido",
-        payments: [{ accountId: "00000000-0000-0000-0000-000000000000", amount: 850, currency: "BOB" as CurrencyType, exchangeRate: 8.5 }],
+        payments: [
+          {
+            accountId: "00000000-0000-0000-0000-000000000000",
+            amount: 850,
+            currency: "BOB" as CurrencyType,
+            exchangeRate: 8.5,
+          },
+        ],
       };
 
       // Debe lanzar error

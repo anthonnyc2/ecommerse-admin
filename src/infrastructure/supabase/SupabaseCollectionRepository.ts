@@ -9,7 +9,9 @@ import {
   PurchaseOrderWithItems,
   PurchaseOrderItemWithVariant,
   CreatePurchaseOrderInput,
+  PurchaseOrderPaymentInput,
   ReceivePurchaseOrderInput,
+  CatalogCandidate,
 } from "@/core/domain/entities/Collection";
 import { type Json } from "./types";
 
@@ -131,6 +133,17 @@ function mapPurchaseOrder(
     updatedAt: order.updated_at,
     items: items.map(mapPurchaseOrderItem),
   };
+}
+
+function mapPaymentsForRpc(payments?: PurchaseOrderPaymentInput[]) {
+  if (!payments || payments.length === 0) return null;
+  return payments.map((p) => ({
+    account_id: p.accountId,
+    amount: p.amount,
+    currency: p.currency,
+    exchange_rate: p.exchangeRate ?? null,
+    description: p.description,
+  }));
 }
 
 // ==========================================================
@@ -300,48 +313,28 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     return mapPurchaseOrder(order as DbPurchaseOrder, (items ?? []) as DbPurchaseOrderItem[]);
   }
 
-  async createPurchaseOrder(data: CreatePurchaseOrderInput): Promise<PurchaseOrderWithItems> {
-    // 1. Insert the purchase order
-    const { data: order, error: orderError } = await this.supabase
-      .from("purchase_orders")
-      .insert({
-        collection_id: data.collectionId,
-        supplier: data.supplier ?? null,
-        order_date: data.orderDate,
-        shipping_eur: data.shippingEur ?? null,
-        exchange_rate: data.exchangeRate,
-        notes: data.notes ?? null,
-        status: "PENDING",
-      })
-      .select()
-      .single();
+  async createPurchaseOrderFull(
+    data: CreatePurchaseOrderInput & { payments?: PurchaseOrderPaymentInput[] },
+  ): Promise<PurchaseOrderWithItems> {
+    const { data: rpcResult, error } = await this.supabase.rpc("create_purchase_order_full", {
+      p_collection_id: data.collectionId,
+      p_supplier: data.supplier ?? null,
+      p_order_date: data.orderDate,
+      p_exchange_rate: data.exchangeRate,
+      p_shipping_eur: data.shippingEur ?? null,
+      p_notes: data.notes ?? null,
+      p_items: data.items.map((item) => ({
+        variant_id: item.variantId,
+        quantity_ordered: item.quantityOrdered,
+        cost_eur: item.costEur,
+      })),
+      p_payments: mapPaymentsForRpc(data.payments),
+    });
 
-    if (orderError) throw new Error(orderError.message);
+    if (error) throw new Error(error.message);
 
-    const createdOrder = order as DbPurchaseOrder;
-
-    // 2. Insert the line items
-    const itemsToInsert = data.items.map((item) => ({
-      purchase_order_id: createdOrder.id,
-      variant_id: item.variantId,
-      quantity_ordered: item.quantityOrdered,
-      quantity_received: 0,
-      cost_eur: item.costEur,
-      cost_price_bs: 0, // Will be calculated when order is received
-    }));
-
-    const { error: itemsError } = await this.supabase
-      .from("purchase_order_items")
-      .insert(itemsToInsert);
-
-    if (itemsError) {
-      // Rollback order
-      await this.supabase.from("purchase_orders").delete().eq("id", createdOrder.id);
-      throw new Error("Error al guardar los productos del pedido: " + itemsError.message);
-    }
-
-    // 3. Return the full order with items
-    const result = await this.getPurchaseOrderById(createdOrder.id);
+    const orderId = (rpcResult as { order_id: string }).order_id;
+    const result = await this.getPurchaseOrderById(orderId);
     if (!result) throw new Error("Pedido creado pero no se pudo recuperar.");
     return result;
   }
@@ -392,15 +385,36 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     return result;
   }
 
-  async cancelPurchaseOrder(orderId: string): Promise<boolean> {
-    const { error } = await this.supabase
-      .from("purchase_orders")
-      .update({ status: "CANCELLED" })
-      .eq("id", orderId)
-      .in("status", ["PENDING"]); // Solo se puede cancelar si está PENDING
+  async cancelPurchaseOrder(orderId: string, deleteCatalog = false): Promise<boolean> {
+    const { error } = await this.supabase.rpc("cancel_purchase_order_full", {
+      p_order_id: orderId,
+      p_delete_catalog: deleteCatalog,
+    });
 
     if (error) throw new Error(error.message);
     return true;
+  }
+
+  async getCatalogCandidatesForOrder(orderId: string): Promise<CatalogCandidate[]> {
+    const { data, error } = await this.supabase.rpc("get_purchase_order_catalog_candidates", {
+      p_order_id: orderId,
+    });
+
+    if (error) throw new Error(error.message);
+
+    return (
+      (data ?? []) as {
+        variant_id: string;
+        variant_sku: string;
+        product_id: string;
+        product_name: string;
+      }[]
+    ).map((row) => ({
+      variantId: row.variant_id,
+      variantSku: row.variant_sku,
+      productId: row.product_id,
+      productName: row.product_name,
+    }));
   }
 
   async deletePurchaseOrder(orderId: string): Promise<boolean> {
@@ -425,10 +439,7 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
           .from("inventory_lot_allocations")
           .delete()
           .in("inventory_lot_id", lotIds);
-        await this.supabase
-          .from("inventory_lots")
-          .delete()
-          .in("id", lotIds);
+        await this.supabase.from("inventory_lots").delete().in("id", lotIds);
       }
     }
 
@@ -452,52 +463,28 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
     return true;
   }
 
-  async updatePurchaseOrder(
+  async updatePurchaseOrderFull(
     orderId: string,
-    data: CreatePurchaseOrderInput,
+    data: CreatePurchaseOrderInput & { payments?: PurchaseOrderPaymentInput[] },
   ): Promise<PurchaseOrderWithItems> {
-    // 1. Update the purchase order header
-    const { error: orderError } = await this.supabase
-      .from("purchase_orders")
-      .update({
-        supplier: data.supplier ?? null,
-        order_date: data.orderDate,
-        shipping_eur: data.shippingEur ?? null,
-        exchange_rate: data.exchangeRate,
-        notes: data.notes ?? null,
-      })
-      .eq("id", orderId)
-      .eq("status", "PENDING"); // Critical: Only update if still PENDING
+    const { error } = await this.supabase.rpc("update_purchase_order_full", {
+      p_order_id: orderId,
+      p_collection_id: data.collectionId,
+      p_supplier: data.supplier ?? null,
+      p_order_date: data.orderDate,
+      p_exchange_rate: data.exchangeRate,
+      p_shipping_eur: data.shippingEur ?? null,
+      p_notes: data.notes ?? null,
+      p_items: data.items.map((item) => ({
+        variant_id: item.variantId,
+        quantity_ordered: item.quantityOrdered,
+        cost_eur: item.costEur,
+      })),
+      p_payments: mapPaymentsForRpc(data.payments),
+    });
 
-    if (orderError) throw new Error(orderError.message);
+    if (error) throw new Error(error.message);
 
-    // 2. Delete existing items
-    const { error: deleteError } = await this.supabase
-      .from("purchase_order_items")
-      .delete()
-      .eq("purchase_order_id", orderId);
-
-    if (deleteError)
-      throw new Error("Error al limpiar los items anteriores: " + deleteError.message);
-
-    // 3. Insert new items
-    const itemsToInsert = data.items.map((item) => ({
-      purchase_order_id: orderId,
-      variant_id: item.variantId,
-      quantity_ordered: item.quantityOrdered,
-      quantity_received: 0,
-      cost_eur: item.costEur,
-      cost_price_bs: 0,
-    }));
-
-    const { error: itemsError } = await this.supabase
-      .from("purchase_order_items")
-      .insert(itemsToInsert);
-
-    if (itemsError)
-      throw new Error("Error al actualizar los productos del pedido: " + itemsError.message);
-
-    // 4. Return updated order
     const result = await this.getPurchaseOrderById(orderId);
     if (!result) throw new Error("Pedido actualizado pero no se pudo recuperar.");
     return result;

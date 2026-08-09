@@ -103,12 +103,58 @@ async function cleanup(client: SupabaseClient, ctx: Ctx) {
   await client.from("categories").delete().eq("id", ctx.categoryId);
 }
 
+function assertNoError(error: { message: string } | null, context: string) {
+  if (error) throw new Error(`resetVariantInventory: ${context} failed: ${error.message}`);
+}
+
+// The deferred constraint trigger on inventory_lot_allocations aborts any
+// delete that would leave SUM(active allocations) != sale_item.quantity for
+// a non-cancelled sale, so every prior sale must be CANCELLED first.
+async function cancelPriorSales(client: SupabaseClient, saleIds: string[]) {
+  if (saleIds.length === 0) return;
+  const { error } = await client.from("sales").update({ status: "CANCELLED" }).in("id", saleIds);
+  assertNoError(error, "sales cancel");
+}
+
+async function deleteLotsAndAllocations(client: SupabaseClient, variantId: string) {
+  const { data: lots } = await client
+    .from("inventory_lots")
+    .select("id")
+    .eq("variant_id", variantId);
+  const lotIds = (lots ?? []).map((lot) => lot.id);
+  if (lotIds.length === 0) return;
+
+  const { error: allocErr } = await client
+    .from("inventory_lot_allocations")
+    .delete()
+    .in("inventory_lot_id", lotIds);
+  assertNoError(allocErr, "allocations delete");
+
+  const { error: lotErr } = await client.from("inventory_lots").delete().in("id", lotIds);
+  assertNoError(lotErr, "lots delete");
+}
+
+async function deleteSaleArtifacts(
+  client: SupabaseClient,
+  saleItemIds: string[],
+  saleIds: string[],
+) {
+  if (saleItemIds.length > 0) {
+    const { error } = await client.from("sale_items").delete().in("id", saleItemIds);
+    assertNoError(error, "sale_items delete");
+  }
+  if (saleIds.length === 0) return;
+
+  const { error: paymentErr } = await client.from("payments").delete().in("sale_id", saleIds);
+  assertNoError(paymentErr, "payments delete");
+
+  const { error: saleErr } = await client.from("sales").delete().in("id", saleIds);
+  assertNoError(saleErr, "sales delete");
+}
+
+// Drop allocations / sale_items / sales / payments / lots / movements in
+// FK-safe order so a variant can be reused cleanly across test cases.
 async function resetVariantInventory(client: SupabaseClient, variantId: string) {
-  // The deferred constraint trigger on inventory_lot_allocations aborts
-  // any delete that would leave SUM(active allocations) != sale_item.quantity
-  // for a non-cancelled sale. Mark every prior sale CANCELLED first so the
-  // trigger short-circuits, then drop allocations / sale_items / sales /
-  // payments / lots / movements in FK-safe order.
   const { data: saleItems } = await client
     .from("sale_items")
     .select("id, sale_id")
@@ -116,69 +162,20 @@ async function resetVariantInventory(client: SupabaseClient, variantId: string) 
   const saleItemIds = (saleItems ?? []).map((s) => s.id);
   const saleIds = Array.from(new Set((saleItems ?? []).map((s) => s.sale_id)));
 
-  if (saleIds.length > 0) {
-    const { error: cancelErr } = await client
-      .from("sales")
-      .update({ status: "CANCELLED" })
-      .in("id", saleIds);
-    if (cancelErr) {
-      throw new Error(`resetVariantInventory: sales cancel failed: ${cancelErr.message}`);
-    }
-  }
-
-  const { data: lots } = await client
-    .from("inventory_lots")
-    .select("id")
-    .eq("variant_id", variantId);
-  const lotIds = (lots ?? []).map((lot) => lot.id);
-  if (lotIds.length > 0) {
-    const { error: allocErr } = await client
-      .from("inventory_lot_allocations")
-      .delete()
-      .in("inventory_lot_id", lotIds);
-    if (allocErr) throw new Error(`resetVariantInventory: allocations delete failed: ${allocErr.message}`);
-    const { error: lotErr } = await client
-      .from("inventory_lots")
-      .delete()
-      .in("id", lotIds);
-    if (lotErr) throw new Error(`resetVariantInventory: lots delete failed: ${lotErr.message}`);
-  }
-
-  if (saleItemIds.length > 0) {
-    const { error: saleItemErr } = await client
-      .from("sale_items")
-      .delete()
-      .in("id", saleItemIds);
-    if (saleItemErr) {
-      throw new Error(`resetVariantInventory: sale_items delete failed: ${saleItemErr.message}`);
-    }
-  }
-  if (saleIds.length > 0) {
-    const { error: paymentErr } = await client
-      .from("payments")
-      .delete()
-      .in("sale_id", saleIds);
-    if (paymentErr) {
-      throw new Error(`resetVariantInventory: payments delete failed: ${paymentErr.message}`);
-    }
-    const { error: saleErr } = await client
-      .from("sales")
-      .delete()
-      .in("id", saleIds);
-    if (saleErr) {
-      throw new Error(`resetVariantInventory: sales delete failed: ${saleErr.message}`);
-    }
-  }
+  await cancelPriorSales(client, saleIds);
+  await deleteLotsAndAllocations(client, variantId);
+  await deleteSaleArtifacts(client, saleItemIds, saleIds);
 
   const { error: movErr } = await client
     .from("inventory_movements")
     .delete()
     .eq("variant_id", variantId);
-  if (movErr) throw new Error(`resetVariantInventory: movements delete failed: ${movErr.message}`);
+  assertNoError(movErr, "movements delete");
+
   const { error: invErr } = await client
     .from("inventory")
     .upsert({ variant_id: variantId, stock: 0 });
-  if (invErr) throw new Error(`resetVariantInventory: inventory upsert failed: ${invErr.message}`);
+  assertNoError(invErr, "inventory upsert");
 }
 
 // Creates a collection + a fully RECEIVED purchase order, which fires the
@@ -191,7 +188,7 @@ async function receiveOrder(
   const collection = await repo.create({ name: `${opts.label}-${ctx.uniqueSuffix}` });
   ctx.collectionIds.push(collection.id);
 
-  const po = await repo.createPurchaseOrder({
+  const po = await repo.createPurchaseOrderFull({
     collectionId: collection.id,
     supplier: "Lot Supplier",
     orderDate: new Date().toISOString().split("T")[0],
@@ -443,7 +440,7 @@ describe("Inventory lots recovery (integration)", () => {
     const collection = await repo.create({ name: `Backfill-${ctx.uniqueSuffix}` });
     ctx.collectionIds.push(collection.id);
 
-    const purchaseOrder = await repo.createPurchaseOrder({
+    const purchaseOrder = await repo.createPurchaseOrderFull({
       collectionId: collection.id,
       supplier: "Lot Supplier",
       orderDate: new Date().toISOString().split("T")[0],
@@ -590,7 +587,9 @@ describe("Inventory lots recovery (integration)", () => {
     // The view must evaluate without a division-by-zero error and report 0.
     const { data: stats, error: statsError } = await supabase
       .from("collection_roi")
-      .select("total_recovered_exact_bs, total_recovered_estimated_bs, total_recovered_bs, roi_percent")
+      .select(
+        "total_recovered_exact_bs, total_recovered_estimated_bs, total_recovered_bs, roi_percent",
+      )
       .eq("collection_id", collectionId)
       .single();
     expect(statsError).toBeNull();

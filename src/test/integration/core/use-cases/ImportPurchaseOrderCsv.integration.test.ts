@@ -15,7 +15,7 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
   const financialRepo = new SupabaseFinancialRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const importUseCase = new ImportPurchaseOrderCsv(productRepo, collectionRepo, financialRepo);
+  const importUseCase = new ImportPurchaseOrderCsv(productRepo, collectionRepo);
 
   interface TestContext {
     collectionId: string;
@@ -265,6 +265,60 @@ describe("ImportPurchaseOrderCsv Integration Test", () => {
       expect(variants).toBeDefined();
       expect(variants!).toHaveLength(1);
       expect(variants![0].size).toBe("XL");
+    } finally {
+      await cleanup(ctx);
+    }
+  });
+
+  it("no debería dejar productos/variantes huérfanos si el pago excede el saldo disponible", async () => {
+    const ctx = await setupTestData();
+
+    try {
+      const productName = `Orphan Test Product ${Date.now()}`;
+      const rows: CsvImportRow[] = [
+        {
+          productName,
+          category: ctx.categoryName,
+          brand: "Test Brand",
+          color: ctx.colorName,
+          size: "M",
+          sku: `SKU-ORPHAN-${Date.now()}`,
+          price: 150,
+          compareAtPrice: null,
+          costEur: 10,
+          quantity: 5,
+        },
+      ];
+
+      const result = await importUseCase.execute({
+        collectionId: ctx.collectionId,
+        supplier: "Orphan Supplier",
+        orderDate: MOCK_DATE,
+        exchangeRate: 8.5,
+        shippingEur: 0,
+        notes: null,
+        rows,
+        // La cuenta solo tiene 5000 BOB de saldo inicial.
+        payments: [
+          { accountId: ctx.accountId, amount: 999999, currency: "BOB", exchangeRate: 8.5 },
+        ],
+      });
+
+      expect(result.success).toBe(false);
+
+      // No debe quedar ningún pedido creado (atomicidad de create_purchase_order_full)
+      const { data: orders } = await supabase
+        .from("purchase_orders")
+        .select("id")
+        .eq("collection_id", ctx.collectionId);
+      expect(orders).toHaveLength(0);
+
+      // Tampoco debe quedar el producto/variante creados momentos antes del fallo
+      const { data: orphanProducts } = await supabase
+        .from("products")
+        .select("id")
+        .eq("name", productName);
+      expect(orphanProducts).toHaveLength(0);
     } finally {
       await cleanup(ctx);
     }

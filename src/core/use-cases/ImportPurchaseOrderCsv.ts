@@ -1,6 +1,5 @@
 import { IProductRepository } from "../domain/repositories/IProductRepository";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 import { ProductWithDetails, ProductVariant } from "../domain/entities/Product";
 import { generateProductCode, formatSKU } from "@/lib/sku";
@@ -38,7 +37,7 @@ export interface ImportPurchaseOrderCsvResult {
 }
 
 function stripAccents(str: string) {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return str.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
 function normalize(str: string) {
@@ -50,11 +49,12 @@ export class ImportPurchaseOrderCsv {
   private colorMap = new Map<string, { id: string; name: string }>();
   private existingProductMap = new Map<string, ProductWithDetails>();
   private skuToProductMap = new Map<string, string>();
+  private createdProductIds: string[] = [];
+  private createdVariantIds: string[] = [];
 
   constructor(
     private productRepo: IProductRepository,
     private collectionRepo: ICollectionRepository,
-    private financialRepo: IFinancialRepository,
   ) {}
 
   async execute(input: ImportPurchaseOrderCsvInput): Promise<ImportPurchaseOrderCsvResult> {
@@ -63,6 +63,9 @@ export class ImportPurchaseOrderCsv {
     if (!rows || rows.length === 0) {
       return { success: false, error: "El archivo CSV está vacío." };
     }
+
+    this.createdProductIds = [];
+    this.createdVariantIds = [];
 
     try {
       await this.prepareContext();
@@ -86,7 +89,9 @@ export class ImportPurchaseOrderCsv {
         );
       }
 
-      const order = await this.collectionRepo.createPurchaseOrder({
+      const description = `Pago de productos (CSV) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`;
+
+      const order = await this.collectionRepo.createPurchaseOrderFull({
         collectionId: input.collectionId,
         supplier: input.supplier || null,
         orderDate: input.orderDate,
@@ -94,18 +99,39 @@ export class ImportPurchaseOrderCsv {
         shippingEur: input.shippingEur ?? null,
         notes: input.notes || "Importado desde CSV",
         items: orderItems,
+        payments: input.payments?.map((payment) => ({ ...payment, description })),
       });
 
-      if (input.payments && input.payments.length > 0) {
-        await this.registerFinancialTransactions(input, order.id);
+      // Now that the order row exists, tag the catalog entries it created —
+      // the FK on created_via_purchase_order_id can't be set before this point.
+      if (this.createdProductIds.length > 0 || this.createdVariantIds.length > 0) {
+        await this.productRepo.tagCreatedViaPurchaseOrder(order.id, {
+          productIds: this.createdProductIds,
+          variantIds: this.createdVariantIds,
+        });
       }
 
       return { success: true, order };
     } catch (error) {
+      await this.rollbackCreatedCatalogEntries();
       return {
         success: false,
         error: error instanceof Error ? error.message : "Error desconocido al importar.",
       };
+    }
+  }
+
+  /**
+   * The order+items+payments write is one atomic RPC call, so the only way
+   * this import can fail "halfway" is if the catalog (products/variants)
+   * created above already landed before that call throws. Undo just those.
+   */
+  private async rollbackCreatedCatalogEntries() {
+    if (this.createdVariantIds.length > 0) {
+      await this.productRepo.deleteProductVariants(this.createdVariantIds);
+    }
+    for (const productId of this.createdProductIds) {
+      await this.productRepo.deleteProduct(productId);
     }
   }
 
@@ -250,6 +276,7 @@ export class ImportPurchaseOrderCsv {
       active: true,
     });
 
+    this.createdProductIds.push(newProduct.id);
     this.existingProductMap.set(productKey, { ...newProduct, variants: [], images: [] });
     return newProduct.id;
   }
@@ -318,32 +345,12 @@ export class ImportPurchaseOrderCsv {
       const createdVariants = await this.productRepo.createProductVariants(
         batch.map((b) => b.variant),
       );
+      this.createdVariantIds.push(...createdVariants.map((v) => v.id));
       createdVariants.forEach((cv, idx) => {
         batch[idx].rows.forEach((r) =>
           orderItems.push({ variantId: cv.id, quantityOrdered: r.quantity, costEur: r.costEur }),
         );
       });
-    }
-  }
-
-  private async registerFinancialTransactions(input: ImportPurchaseOrderCsvInput, orderId: string) {
-    const description = `Pago de productos (CSV) - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`;
-    try {
-      for (const payment of input.payments!) {
-        await this.financialRepo.createTransaction({
-          accountId: payment.accountId,
-          type: "EXPENSE",
-          amount: payment.amount,
-          currency: payment.currency,
-          referenceType: "PURCHASE_ORDER",
-          referenceId: orderId,
-          description,
-          exchangeRate: payment.exchangeRate ?? null,
-        });
-      }
-    } catch (financialError) {
-      await this.collectionRepo.deletePurchaseOrder(orderId);
-      throw financialError;
     }
   }
 }

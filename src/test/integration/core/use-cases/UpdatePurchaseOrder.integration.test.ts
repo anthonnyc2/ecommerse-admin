@@ -16,8 +16,8 @@ describe("UpdatePurchaseOrder Integration Test", () => {
   const financialRepo = new SupabaseFinancialRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
 
-  const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo, financialRepo);
-  const updatePurchaseOrder = new UpdatePurchaseOrder(collectionRepo, financialRepo);
+  const registerPurchaseOrder = new RegisterPurchaseOrder(collectionRepo);
+  const updatePurchaseOrder = new UpdatePurchaseOrder(collectionRepo);
   const MOCK_DATE = "2026-04-01";
 
   async function setupTestData() {
@@ -227,6 +227,53 @@ describe("UpdatePurchaseOrder Integration Test", () => {
 
       expect(transaction?.amount).toBe(950);
       expect(transaction?.exchange_rate).toBe(9.5);
+    } finally {
+      await cleanupTestData(ctx);
+    }
+  });
+
+  it("no debería perder la transacción original si el nuevo pago excede el saldo disponible", async () => {
+    const ctx = await setupTestData();
+    try {
+      // 1. Crear pedido con pago válido (10 * 10 * 8.5 = 850 BOB, cuenta tiene 10000)
+      const order = await registerPurchaseOrder.execute({
+        collectionId: ctx.collectionId,
+        orderDate: MOCK_DATE,
+        exchangeRate: 8.5,
+        items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }],
+        supplier: "Supplier Overdraft Edit",
+        payments: [{ accountId: ctx.accountId, amount: 850, currency: "BOB", exchangeRate: 8.5 }],
+      });
+
+      const { data: txsBefore } = await supabase
+        .from("financial_transactions")
+        .select("*")
+        .eq("reference_id", order.id);
+      expect(txsBefore).toHaveLength(1);
+
+      // 2. Intentar editar con un pago que excede el saldo disponible (más de 10000 BOB)
+      await expect(
+        updatePurchaseOrder.execute({
+          orderId: order.id,
+          collectionId: ctx.collectionId,
+          orderDate: MOCK_DATE,
+          exchangeRate: 8.5,
+          items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 10 }],
+          supplier: "Supplier Overdraft Edit",
+          payments: [
+            { accountId: ctx.accountId, amount: 999999, currency: "BOB", exchangeRate: 8.5 },
+          ],
+        }),
+      ).rejects.toThrow();
+
+      // 3. La transacción original debe seguir intacta (no se perdió al fallar el reemplazo)
+      const { data: txsAfter } = await supabase
+        .from("financial_transactions")
+        .select("*")
+        .eq("reference_id", order.id);
+      expect(txsAfter).toHaveLength(1);
+      expect(txsAfter![0].id).toBe(txsBefore![0].id);
+      expect(txsAfter![0].amount).toBe(850);
     } finally {
       await cleanupTestData(ctx);
     }

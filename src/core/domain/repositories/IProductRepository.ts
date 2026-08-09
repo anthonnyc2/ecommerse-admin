@@ -54,6 +54,15 @@ export interface IProductRepository {
   createProductVariants(
     variants: Omit<ProductVariant, "id" | "createdAt" | "updatedAt">[],
   ): Promise<ProductVariant[]>;
+  deleteProductVariants(ids: string[]): Promise<void>;
+  /**
+   * Marca productos/variantes como creados por `orderId`. Se llama DESPUÉS de
+   * que el pedido ya existe (la columna tiene FK a purchase_orders), nunca antes.
+   */
+  tagCreatedViaPurchaseOrder(
+    orderId: string,
+    ids: { productIds: string[]; variantIds: string[] },
+  ): Promise<void>;
   createProductImages(images: Omit<ProductImage, "id" | "createdAt">[]): Promise<ProductImage[]>;
   syncProductImages(
     productId: string,

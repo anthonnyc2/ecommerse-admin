@@ -14,6 +14,7 @@ import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt"
 import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
 import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
 import type { FinancialTransaction } from "@/core/domain/entities/Transaction";
+import type { CatalogCandidate } from "@/core/domain/entities/Collection";
 import { MESSAGES } from "@/lib/messages";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -42,13 +43,10 @@ export async function createPurchaseOrderAction(collectionId: string, formData: 
   }
 
   const paymentsJson = formData.get("payments") as string | null;
-  const payments = paymentsJson
-    ? (JSON.parse(paymentsJson) as PaymentInput[])
-    : undefined;
+  const payments = paymentsJson ? (JSON.parse(paymentsJson) as PaymentInput[]) : undefined;
 
   try {
-    const financialRepo = new SupabaseFinancialRepository(supabase);
-    const useCase = new RegisterPurchaseOrder(repo, financialRepo);
+    const useCase = new RegisterPurchaseOrder(repo);
 
     await useCase.execute({
       collectionId,
@@ -95,13 +93,10 @@ export async function updatePurchaseOrderAction(
   }
 
   try {
-    const financialRepo = new SupabaseFinancialRepository(supabase);
-    const useCase = new UpdatePurchaseOrder(repo, financialRepo);
+    const useCase = new UpdatePurchaseOrder(repo);
 
     const paymentsJson = formData.get("payments") as string | null;
-    const payments = paymentsJson
-      ? (JSON.parse(paymentsJson) as PaymentInput[])
-      : undefined;
+    const payments = paymentsJson ? (JSON.parse(paymentsJson) as PaymentInput[]) : undefined;
 
     await useCase.execute({
       orderId,
@@ -140,9 +135,7 @@ export async function receivePurchaseOrderAction(
     const useCase = new ConfirmPurchaseReceipt(repo, financialRepo);
 
     const paymentsJson = formData.get("payments") as string | null;
-    const payments = paymentsJson
-      ? (JSON.parse(paymentsJson) as PaymentInput[])
-      : undefined;
+    const payments = paymentsJson ? (JSON.parse(paymentsJson) as PaymentInput[]) : undefined;
 
     await useCase.execute({
       orderId,
@@ -160,20 +153,36 @@ export async function receivePurchaseOrderAction(
   }
 }
 
-export async function cancelPurchaseOrderAction(orderId: string, collectionId: string) {
+export async function cancelPurchaseOrderAction(
+  orderId: string,
+  collectionId: string,
+  deleteCatalog = false,
+) {
   const supabase = await createClient();
   const repo = getRepo(supabase);
 
   try {
-    const financialRepo = new SupabaseFinancialRepository(supabase);
-    const useCase = new CancelPurchaseOrder(repo, financialRepo);
-    await useCase.execute(orderId);
+    const useCase = new CancelPurchaseOrder(repo);
+    await useCase.execute(orderId, deleteCatalog);
 
     revalidatePath(`/collections/${collectionId}`);
     return { success: true };
   } catch (error) {
     Sentry.captureException(error);
     return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
+  }
+}
+
+export async function getCatalogCandidatesForOrderAction(
+  orderId: string,
+): Promise<CatalogCandidate[]> {
+  const supabase = await createClient();
+  const repo = getRepo(supabase);
+  try {
+    return await repo.getCatalogCandidatesForOrder(orderId);
+  } catch (error) {
+    console.error("Error fetching catalog candidates for PO:", error);
+    return [];
   }
 }
 
@@ -185,9 +194,8 @@ export async function importCsvAction(payload: ImportPurchaseOrderCsvInput) {
   const supabase = await createClient();
   const productRepo = new SupabaseProductRepository(supabase);
   const collectionRepo = getRepo(supabase);
-  const financialRepo = new SupabaseFinancialRepository(supabase);
 
-  const useCase = new ImportPurchaseOrderCsv(productRepo, collectionRepo, financialRepo);
+  const useCase = new ImportPurchaseOrderCsv(productRepo, collectionRepo);
 
   try {
     const result = await useCase.execute(payload);

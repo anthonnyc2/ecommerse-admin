@@ -2,14 +2,14 @@
 // ENTIDADES DE DOMINIO: Colecciones y Lotes de Compra
 // ==========================================================
 
-export type CollectionStatus = 'OPEN' | 'CLOSED';
-export type PurchaseOrderStatus = 'PENDING' | 'PARTIAL' | 'RECEIVED' | 'CANCELLED';
+export type CollectionStatus = "OPEN" | "CLOSED";
+export type PurchaseOrderStatus = "PENDING" | "PARTIAL" | "RECEIVED" | "CANCELLED";
 
 // Una temporada / grupo de compras
 export interface Collection {
   id: string;
   name: string;
-  season?: string | null;      // Ej: "2026-VERANO"
+  season?: string | null; // Ej: "2026-VERANO"
   status: CollectionStatus;
   notes?: string | null;
   createdAt?: string;
@@ -21,7 +21,7 @@ export interface PurchaseOrder {
   id: string;
   collectionId: string;
   supplier?: string | null;
-  orderDate: string;           // ISO date string
+  orderDate: string; // ISO date string
   receivedDate?: string | null;
   shippingEur?: number | null; // Costo de envío real (puede ser null hasta recibir)
   exchangeRate: number;
@@ -38,8 +38,8 @@ export interface PurchaseOrderItem {
   variantId: string;
   quantityOrdered: number;
   quantityReceived: number;
-  costEur: number;             // Costo unitario neto en EUR
-  costPriceBs: number;         // Costo final en Bs (calculado al recibir: incluye envío)
+  costEur: number; // Costo unitario neto en EUR
+  costPriceBs: number; // Costo final en Bs (calculado al recibir: incluye envío)
   createdAt?: string;
 }
 
@@ -62,20 +62,23 @@ export interface PurchaseOrderItemWithVariant extends PurchaseOrderItem {
 // Colección con sus órdenes y estadísticas de ROI
 export interface CollectionWithStats extends Collection {
   orders?: PurchaseOrderWithItems[];
-  totalInvestedBs: number;    // Suma de cost_price_bs * quantity_received de todos los items
-  totalRecoveredBs: number;   // Suma de ventas de variantes de esta colección
+  totalInvestedBs: number; // Suma de cost_price_bs * quantity_received de todos los items
+  totalRecoveredBs: number; // Suma de ventas de variantes de esta colección
   totalRecoveredExactBs?: number;
   totalRecoveredEstimatedBs?: number;
   attributionHealth?: unknown;
-  roiPercent: number;         // (totalRecoveredBs / totalInvestedBs) * 100
+  roiPercent: number; // (totalRecoveredBs / totalInvestedBs) * 100
 }
 
 // ==========================================================
 // TIPOS DE INPUT (para crear/actualizar)
 // ==========================================================
 
-export type CreateCollectionInput = Pick<Collection, 'name'> & Partial<Pick<Collection, 'season' | 'notes'>>;
-export type UpdateCollectionInput = Partial<Pick<Collection, 'name' | 'season' | 'status' | 'notes'>>;
+export type CreateCollectionInput = Pick<Collection, "name"> &
+  Partial<Pick<Collection, "season" | "notes">>;
+export type UpdateCollectionInput = Partial<
+  Pick<Collection, "name" | "season" | "status" | "notes">
+>;
 
 export interface CreatePurchaseOrderInput {
   collectionId: string;
@@ -95,10 +98,27 @@ export interface CreatePurchaseOrderItemInput {
 
 // Al recibir la orden, se confirma cuántas unidades llegaron realmente
 export interface ReceivePurchaseOrderInput {
-  shippingEur: number;         // Costo de envío real (obligatorio al recibir)
-  exchangeRate?: number;       // Por si cambió la tasa al momento de recibir
+  shippingEur: number; // Costo de envío real (obligatorio al recibir)
+  exchangeRate?: number; // Por si cambió la tasa al momento de recibir
   receivedItems: {
     itemId: string;
     quantityReceived: number;
   }[];
+}
+
+// Pago asociado a la creación/edición atómica de un pedido (RPC create_purchase_order_full / update_purchase_order_full)
+export interface PurchaseOrderPaymentInput {
+  accountId: string;
+  amount: number;
+  currency: string;
+  exchangeRate?: number | null;
+  description: string;
+}
+
+// Producto/variante que sería eliminado si se cancela un pedido PENDING con `deleteCatalog = true`
+export interface CatalogCandidate {
+  variantId: string;
+  variantSku: string;
+  productId: string;
+  productName: string;
 }

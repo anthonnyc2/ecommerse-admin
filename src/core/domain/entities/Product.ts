@@ -21,6 +21,8 @@ export interface Product {
   categoryCode?: string | null;
   brand: string | null;
   active: boolean;
+  /** Set when this product was auto-created by a CSV purchase-order import; enables safe cleanup if that order is later cancelled. */
+  createdViaPurchaseOrderId?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -38,6 +40,8 @@ export interface ProductVariant {
   shippingEur: number;
   exchangeRate: number;
   costPriceBs: number;
+  /** Set when this variant was auto-created by a CSV purchase-order import; enables safe cleanup if that order is later cancelled. */
+  createdViaPurchaseOrderId?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -59,7 +63,10 @@ export interface ProductWithDetails extends Product {
 }
 
 // Representación pública para el catálogo (sin datos sensibles de costos)
-export type PublicProductVariant = Omit<ProductVariant, 'costEur' | 'shippingEur' | 'exchangeRate' | 'costPriceBs'> & {
+export type PublicProductVariant = Omit<
+  ProductVariant,
+  "costEur" | "shippingEur" | "exchangeRate" | "costPriceBs"
+> & {
   stock: number;
 };
 

@@ -1,39 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CancelPurchaseOrder } from "./CancelPurchaseOrder";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 
 describe("CancelPurchaseOrder Use Case", () => {
   let cancelPurchaseOrder: CancelPurchaseOrder;
   let mockCollectionRepo: ICollectionRepository;
-  let mockFinancialRepo: IFinancialRepository;
 
   beforeEach(() => {
     mockCollectionRepo = {
       cancelPurchaseOrder: vi.fn(),
     } as unknown as ICollectionRepository;
 
-    mockFinancialRepo = {
-      deleteTransactionByReference: vi.fn(),
-    } as unknown as IFinancialRepository;
-
-    cancelPurchaseOrder = new CancelPurchaseOrder(mockCollectionRepo, mockFinancialRepo);
+    cancelPurchaseOrder = new CancelPurchaseOrder(mockCollectionRepo);
   });
 
-  it("debería cancelar el pedido y eliminar sus transacciones financieras", async () => {
+  it("debería cancelar el pedido sin borrar catálogo por defecto", async () => {
     vi.mocked(mockCollectionRepo.cancelPurchaseOrder).mockResolvedValue(true);
 
     const result = await cancelPurchaseOrder.execute("order_123");
 
     expect(result).toBe(true);
-    expect(mockCollectionRepo.cancelPurchaseOrder).toHaveBeenCalledWith("order_123");
+    expect(mockCollectionRepo.cancelPurchaseOrder).toHaveBeenCalledWith("order_123", false);
+  });
 
-    /***
-     * Verificación financiera: Limpiar all rastro de gastos asociados
-     *  */
-    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
-      "PURCHASE_ORDER",
-      "order_123",
-    );
+  it("debería propagar deleteCatalog=true al repositorio cuando se solicita", async () => {
+    vi.mocked(mockCollectionRepo.cancelPurchaseOrder).mockResolvedValue(true);
+
+    await cancelPurchaseOrder.execute("order_123", true);
+
+    expect(mockCollectionRepo.cancelPurchaseOrder).toHaveBeenCalledWith("order_123", true);
   });
 });

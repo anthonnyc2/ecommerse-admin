@@ -1,13 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { UpdatePurchaseOrder, UpdatePurchaseOrderInput } from "./UpdatePurchaseOrder";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 
 describe("UpdatePurchaseOrder Use Case", () => {
   let updatePurchaseOrder: UpdatePurchaseOrder;
   let mockCollectionRepo: ICollectionRepository;
-  let mockFinancialRepo: IFinancialRepository;
 
   const MOCK_ORDER_ID = "order_123";
   const MOCK_COLL_ID = "coll_123";
@@ -35,42 +33,22 @@ describe("UpdatePurchaseOrder Use Case", () => {
 
   beforeEach(() => {
     mockCollectionRepo = {
-      updatePurchaseOrder: vi.fn().mockResolvedValue(mockOrder),
+      updatePurchaseOrderFull: vi.fn().mockResolvedValue(mockOrder),
     } as unknown as ICollectionRepository;
 
-    mockFinancialRepo = {
-      createTransaction: vi.fn(),
-      deleteTransactionByReference: vi.fn(),
-    } as unknown as IFinancialRepository;
-
-    updatePurchaseOrder = new UpdatePurchaseOrder(mockCollectionRepo, mockFinancialRepo);
+    updatePurchaseOrder = new UpdatePurchaseOrder(mockCollectionRepo);
   });
 
   it("debería actualizar el pedido sin pagos si payments está vacío", async () => {
     await updatePurchaseOrder.execute(baseInput);
 
-    expect(mockCollectionRepo.updatePurchaseOrder).toHaveBeenCalled();
-    expect(mockFinancialRepo.deleteTransactionByReference).not.toHaveBeenCalled();
-    expect(mockFinancialRepo.createTransaction).not.toHaveBeenCalled();
-  });
-
-  it("debería reemplazar transacciones existentes al registrar pagos", async () => {
-    await updatePurchaseOrder.execute({
-      ...baseInput,
-      payments: [{ accountId: "acc_gift", amount: 100, currency: "EUR" }],
-    });
-
-    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
-      "PURCHASE_ORDER",
+    expect(mockCollectionRepo.updatePurchaseOrderFull).toHaveBeenCalledWith(
       MOCK_ORDER_ID,
-    );
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledOnce();
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({ accountId: "acc_gift", amount: 100, currency: "EUR" }),
+      expect.objectContaining({ items: baseInput.items, payments: undefined }),
     );
   });
 
-  it("debería crear dos transacciones para pago dividido", async () => {
+  it("debería adjuntar la descripción de edición a cada pago", async () => {
     await updatePurchaseOrder.execute({
       ...baseInput,
       payments: [
@@ -79,13 +57,42 @@ describe("UpdatePurchaseOrder Use Case", () => {
       ],
     });
 
-    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledOnce();
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledTimes(2);
+    expect(mockCollectionRepo.updatePurchaseOrderFull).toHaveBeenCalledWith(
+      MOCK_ORDER_ID,
+      expect.objectContaining({
+        payments: [
+          expect.objectContaining({
+            accountId: "acc_gift",
+            amount: 80,
+            description: expect.any(String),
+          }),
+          expect.objectContaining({
+            accountId: "acc_meru",
+            amount: 20,
+            description: expect.any(String),
+          }),
+        ],
+      }),
+    );
+  });
+
+  it("debería propagar el error del repositorio sin haber perdido nada localmente", async () => {
+    vi.mocked(mockCollectionRepo.updatePurchaseOrderFull).mockRejectedValue(
+      new Error("Fondos insuficientes"),
+    );
+
+    await expect(
+      updatePurchaseOrder.execute({
+        ...baseInput,
+        payments: [{ accountId: "acc_1", amount: 999, currency: "EUR" }],
+      }),
+    ).rejects.toThrow("Fondos insuficientes");
   });
 
   it("debería lanzar error si items está vacío", async () => {
     await expect(updatePurchaseOrder.execute({ ...baseInput, items: [] })).rejects.toThrow(
       "Debes agregar al menos un producto al pedido.",
     );
+    expect(mockCollectionRepo.updatePurchaseOrderFull).not.toHaveBeenCalled();
   });
 });

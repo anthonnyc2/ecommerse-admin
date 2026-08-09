@@ -7,6 +7,7 @@ export interface DbProduct {
   category_id: string | null;
   brand: string | null;
   active: boolean;
+  created_via_purchase_order_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -41,6 +42,7 @@ export interface DbVariant {
   shipping_eur: number;
   exchange_rate: number;
   cost_price_bs: number;
+  created_via_purchase_order_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -117,10 +119,7 @@ export interface DbPayment {
 
 export type InventoryLotOrigin = "ORDER" | "ADJUSTMENT" | "LEGACY";
 export type InventoryLotAllocationType = "SALE" | "ADJUSTMENT";
-export type InventoryLotAllocationMethod =
-  | "LIVE_FIFO"
-  | "BACKFILL_FIFO"
-  | "ADJUSTMENT_FIFO";
+export type InventoryLotAllocationMethod = "LIVE_FIFO" | "BACKFILL_FIFO" | "ADJUSTMENT_FIFO";
 
 export interface DbInventoryLot {
   id: string;
@@ -162,13 +161,7 @@ export interface DbCollectionRoi {
   attribution_health: Json;
 }
 
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 // Joined Types for queries
 

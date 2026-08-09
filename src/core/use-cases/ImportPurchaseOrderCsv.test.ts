@@ -6,7 +6,6 @@ import {
 } from "./ImportPurchaseOrderCsv";
 import { IProductRepository } from "../domain/repositories/IProductRepository";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 import {
   Category,
@@ -20,7 +19,6 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
   let importUseCase: ImportPurchaseOrderCsv;
   let mockProductRepo: IProductRepository;
   let mockCollectionRepo: ICollectionRepository;
-  let mockFinancialRepo: IFinancialRepository;
 
   const MOCK_CATEGORY_NAME = "Categoria Test";
   const MOCK_PRODUCT_LONG_NAME = "Product Long Name";
@@ -34,22 +32,16 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
       getAllProducts: vi.fn().mockResolvedValue([]),
       createProduct: vi.fn(),
       createProductVariants: vi.fn().mockResolvedValue([]),
+      deleteProductVariants: vi.fn(),
+      deleteProduct: vi.fn(),
+      tagCreatedViaPurchaseOrder: vi.fn(),
     } as unknown as IProductRepository;
 
     mockCollectionRepo = {
-      createPurchaseOrder: vi.fn(),
-      deletePurchaseOrder: vi.fn(),
+      createPurchaseOrderFull: vi.fn(),
     } as unknown as ICollectionRepository;
 
-    mockFinancialRepo = {
-      createTransaction: vi.fn(),
-    } as unknown as IFinancialRepository;
-
-    importUseCase = new ImportPurchaseOrderCsv(
-      mockProductRepo,
-      mockCollectionRepo,
-      mockFinancialRepo,
-    );
+    importUseCase = new ImportPurchaseOrderCsv(mockProductRepo, mockCollectionRepo);
   });
 
   const baseInput: ImportPurchaseOrderCsvInput = {
@@ -195,7 +187,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     );
   });
 
-  it("debería importar correctamente creando producto y variantes nuevas", async () => {
+  it("debería importar correctamente creando producto y variantes nuevas, taggeadas con el id del pedido", async () => {
     vi.mocked(mockProductRepo.getAllCategories).mockResolvedValue([mockCategory]);
     vi.mocked(mockProductRepo.getAllColors).mockResolvedValue([mockColor]);
 
@@ -209,7 +201,7 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
       id: "order_1",
       items: [{ variantId: "new_v_1", productName: MOCK_PRODUCT_NAME_1 }],
     } as unknown as PurchaseOrderWithItems;
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(savedOrder);
+    vi.mocked(mockCollectionRepo.createPurchaseOrderFull).mockResolvedValue(savedOrder);
 
     const rows: CsvImportRow[] = [
       {
@@ -238,29 +230,36 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
       expect.objectContaining({ name: MOCK_PRODUCT_NAME_1 }),
     );
     expect(mockProductRepo.createProductVariants).toHaveBeenCalled();
-    expect(mockCollectionRepo.createPurchaseOrder).toHaveBeenCalled();
 
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
+    expect(mockCollectionRepo.createPurchaseOrderFull).toHaveBeenCalledWith(
       expect.objectContaining({
-        amount: 4250,
-        accountId: "acc_1",
+        payments: [
+          expect.objectContaining({
+            accountId: "acc_1",
+            amount: 4250,
+            description: expect.any(String),
+          }),
+        ],
       }),
     );
+
+    // El tagueo de procedencia solo puede pasar DESPUÉS de que el pedido ya existe (FK).
+    expect(mockProductRepo.tagCreatedViaPurchaseOrder).toHaveBeenCalledWith("order_1", {
+      productIds: ["new_p_1"],
+      variantIds: ["new_v_1"],
+    });
   });
 
-  it("debería ejecutar el ROLLBACK si el registro financiero falla", async () => {
+  it("debería eliminar el producto y la variante recién creados si el registro atómico del pedido falla", async () => {
     vi.mocked(mockProductRepo.getAllCategories).mockResolvedValue([mockCategory]);
     vi.mocked(mockProductRepo.getAllColors).mockResolvedValue([mockColor]);
     vi.mocked(mockProductRepo.createProduct).mockResolvedValue({ id: "p1" } as Product);
     vi.mocked(mockProductRepo.createProductVariants).mockResolvedValue([
       { id: "v1" } as ProductVariant,
     ]);
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue({
-      id: "order_to_delete",
-    } as unknown as PurchaseOrderWithItems);
 
-    // Fallo financiero
-    vi.mocked(mockFinancialRepo.createTransaction).mockRejectedValue(
+    // Fallo atómico (ej. fondos insuficientes) dentro de create_purchase_order_full
+    vi.mocked(mockCollectionRepo.createPurchaseOrderFull).mockRejectedValue(
       new Error("Fondos insuficientes"),
     );
 
@@ -289,7 +288,8 @@ describe("ImportPurchaseOrderCsv Unit Test", () => {
     expect(result.success).toBe(false);
     expect(result.error).toBe("Fondos insuficientes");
 
-    // VERIFICACIÓN DEL ROLLBACK
-    expect(mockCollectionRepo.deletePurchaseOrder).toHaveBeenCalledWith("order_to_delete");
+    // VERIFICACIÓN DEL ROLLBACK: se borran las filas de catálogo creadas en esta llamada
+    expect(mockProductRepo.deleteProductVariants).toHaveBeenCalledWith(["v1"]);
+    expect(mockProductRepo.deleteProduct).toHaveBeenCalledWith("p1");
   });
 });

@@ -1,13 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { RegisterPurchaseOrder, RegisterPurchaseOrderInput } from "./RegisterPurchaseOrder";
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 
 describe("RegisterPurchaseOrder Use Case", () => {
   let registerPurchaseOrder: RegisterPurchaseOrder;
   let mockCollectionRepo: ICollectionRepository;
-  let mockFinancialRepo: IFinancialRepository;
 
   const MOCK_SUPPLIER = "Test Supplier";
   const MOCK_ORDER_ID = "order_123";
@@ -15,16 +13,10 @@ describe("RegisterPurchaseOrder Use Case", () => {
 
   beforeEach(() => {
     mockCollectionRepo = {
-      createPurchaseOrder: vi.fn(),
-      deletePurchaseOrder: vi.fn(),
+      createPurchaseOrderFull: vi.fn(),
     } as unknown as ICollectionRepository;
 
-    mockFinancialRepo = {
-      createTransaction: vi.fn(),
-      deleteTransactionByReference: vi.fn(),
-    } as unknown as IFinancialRepository;
-
-    registerPurchaseOrder = new RegisterPurchaseOrder(mockCollectionRepo, mockFinancialRepo);
+    registerPurchaseOrder = new RegisterPurchaseOrder(mockCollectionRepo);
   });
 
   const mockSavedOrder: PurchaseOrderWithItems = {
@@ -61,36 +53,21 @@ describe("RegisterPurchaseOrder Use Case", () => {
   };
 
   it("debería registrar el pedido sin pagos si payments está vacío", async () => {
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(mockSavedOrder);
+    vi.mocked(mockCollectionRepo.createPurchaseOrderFull).mockResolvedValue(mockSavedOrder);
 
     await registerPurchaseOrder.execute(baseInput);
 
-    expect(mockCollectionRepo.createPurchaseOrder).toHaveBeenCalled();
-    expect(mockFinancialRepo.createTransaction).not.toHaveBeenCalled();
-  });
-
-  it("debería crear una transacción por pago en EUR", async () => {
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(mockSavedOrder);
-
-    await registerPurchaseOrder.execute({
-      ...baseInput,
-      payments: [{ accountId: "acc_gift", amount: 150, currency: "EUR" }],
-    });
-
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledOnce();
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledWith(
+    expect(mockCollectionRepo.createPurchaseOrderFull).toHaveBeenCalledWith(
       expect.objectContaining({
-        accountId: "acc_gift",
-        amount: 150,
-        currency: "EUR",
-        referenceType: "PURCHASE_ORDER",
-        referenceId: MOCK_ORDER_ID,
+        collectionId: MOCK_COLL_ID,
+        items: baseInput.items,
+        payments: undefined,
       }),
     );
   });
 
-  it("debería crear dos transacciones para pago dividido", async () => {
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(mockSavedOrder);
+  it("debería adjuntar la descripción del pago a cada transacción", async () => {
+    vi.mocked(mockCollectionRepo.createPurchaseOrderFull).mockResolvedValue(mockSavedOrder);
 
     await registerPurchaseOrder.execute({
       ...baseInput,
@@ -100,25 +77,26 @@ describe("RegisterPurchaseOrder Use Case", () => {
       ],
     });
 
-    expect(mockFinancialRepo.createTransaction).toHaveBeenCalledTimes(2);
-    expect(mockFinancialRepo.createTransaction).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ accountId: "acc_gift", amount: 100, currency: "EUR" }),
-    );
-    expect(mockFinancialRepo.createTransaction).toHaveBeenNthCalledWith(
-      2,
+    expect(mockCollectionRepo.createPurchaseOrderFull).toHaveBeenCalledWith(
       expect.objectContaining({
-        accountId: "acc_meru",
-        amount: 50,
-        currency: "USD",
-        exchangeRate: 1.0,
+        payments: [
+          expect.objectContaining({
+            accountId: "acc_gift",
+            amount: 100,
+            description: expect.any(String),
+          }),
+          expect.objectContaining({
+            accountId: "acc_meru",
+            amount: 50,
+            description: expect.any(String),
+          }),
+        ],
       }),
     );
   });
 
-  it("debería activar el ROLLBACK si una transacción financiera falla", async () => {
-    vi.mocked(mockCollectionRepo.createPurchaseOrder).mockResolvedValue(mockSavedOrder);
-    vi.mocked(mockFinancialRepo.createTransaction).mockRejectedValue(
+  it("debería propagar el error del repositorio (ej. fondos insuficientes) sin crear nada más", async () => {
+    vi.mocked(mockCollectionRepo.createPurchaseOrderFull).mockRejectedValue(
       new Error("Fondos insuficientes"),
     );
 
@@ -129,16 +107,13 @@ describe("RegisterPurchaseOrder Use Case", () => {
       }),
     ).rejects.toThrow("Fondos insuficientes");
 
-    expect(mockFinancialRepo.deleteTransactionByReference).toHaveBeenCalledWith(
-      "PURCHASE_ORDER",
-      MOCK_ORDER_ID,
-    );
-    expect(mockCollectionRepo.deletePurchaseOrder).toHaveBeenCalledWith(MOCK_ORDER_ID);
+    expect(mockCollectionRepo.createPurchaseOrderFull).toHaveBeenCalledOnce();
   });
 
   it("debería lanzar error si items está vacío", async () => {
     await expect(registerPurchaseOrder.execute({ ...baseInput, items: [] })).rejects.toThrow(
       "Debes agregar al menos un producto al pedido.",
     );
+    expect(mockCollectionRepo.createPurchaseOrderFull).not.toHaveBeenCalled();
   });
 });

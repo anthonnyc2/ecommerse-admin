@@ -139,7 +139,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         const collection = await repository.create({ name: `ROI-Test-${ctx.uniqueSuffix}` });
 
         // Crear Pedido: 10 unidades a 20 EUR (Tasa 10) = 200 EUR = 2000 BOB
-        const po = await repository.createPurchaseOrder({
+        const po = await repository.createPurchaseOrderFull({
           collectionId: collection.id,
           supplier: "Test Supplier",
           orderDate: new Date().toISOString().split("T")[0],
@@ -175,7 +175,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         const collection = await repository.create({ name: `PO-Life-${ctx.uniqueSuffix}` });
 
         // 1. CREATE PENDING
-        const po = await repository.createPurchaseOrder({
+        const po = await repository.createPurchaseOrderFull({
           collectionId: collection.id,
           orderDate: FUTURE_DATE,
           exchangeRate: 10,
@@ -184,7 +184,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         expect(po.status).toBe("PENDING");
 
         // 2. UPDATE (Items/ExchangeRate)
-        const updatedPo = await repository.updatePurchaseOrder(po.id, {
+        const updatedPo = await repository.updatePurchaseOrderFull(po.id, {
           collectionId: collection.id,
           orderDate: FUTURE_DATE,
           exchangeRate: 12, // Cambiamos tasa
@@ -231,7 +231,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
       const ctx = await setupTestData();
       try {
         const collection = await repository.create({ name: `Cancel-PO-${ctx.uniqueSuffix}` });
-        const po = await repository.createPurchaseOrder({
+        const po = await repository.createPurchaseOrderFull({
           collectionId: collection.id,
           orderDate: FUTURE_DATE,
           exchangeRate: 10,

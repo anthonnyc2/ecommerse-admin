@@ -1,5 +1,4 @@
 import { ICollectionRepository } from "../domain/repositories/ICollectionRepository";
-import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { CurrencyType } from "../domain/entities/Account";
 import { PurchaseOrderWithItems } from "../domain/entities/Collection";
 
@@ -22,17 +21,16 @@ export interface RegisterPurchaseOrderInput {
 }
 
 export class RegisterPurchaseOrder {
-  constructor(
-    private collectionRepository: ICollectionRepository,
-    private financialRepository: IFinancialRepository,
-  ) {}
+  constructor(private collectionRepository: ICollectionRepository) {}
 
   async execute(input: RegisterPurchaseOrderInput): Promise<PurchaseOrderWithItems> {
     if (!input.items || input.items.length === 0) {
       throw new Error("Debes agregar al menos un producto al pedido.");
     }
 
-    const order = await this.collectionRepository.createPurchaseOrder({
+    const description = `Pago de productos - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`;
+
+    return this.collectionRepository.createPurchaseOrderFull({
       collectionId: input.collectionId,
       supplier: input.supplier,
       orderDate: input.orderDate,
@@ -40,29 +38,7 @@ export class RegisterPurchaseOrder {
       shippingEur: input.shippingEur,
       notes: input.notes,
       items: input.items,
+      payments: input.payments?.map((payment) => ({ ...payment, description })),
     });
-
-    if (input.payments && input.payments.length > 0) {
-      try {
-        for (const payment of input.payments) {
-          await this.financialRepository.createTransaction({
-            accountId: payment.accountId,
-            type: "EXPENSE",
-            amount: payment.amount,
-            currency: payment.currency,
-            referenceType: "PURCHASE_ORDER",
-            referenceId: order.id,
-            description: `Pago de productos - Pedido a ${input.supplier || "Proveedor"} - Colección ${input.collectionId.slice(0, 8)}`,
-            exchangeRate: payment.exchangeRate ?? null,
-          });
-        }
-      } catch (error) {
-        await this.financialRepository.deleteTransactionByReference("PURCHASE_ORDER", order.id);
-        await this.collectionRepository.deletePurchaseOrder(order.id);
-        throw error;
-      }
-    }
-
-    return order;
   }
 }

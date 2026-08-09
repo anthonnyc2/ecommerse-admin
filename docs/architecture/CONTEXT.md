@@ -130,14 +130,14 @@ Este cálculo se hace en la RPC al cierre de la venta/abono. El cliente no infie
 
 **RPCs de la frontera transaccional (autoridad del flujo):**
 
-| RPC | Responsabilidad | Migración |
-| --- | --- | --- |
-| `create_sale_full(p_idempotency_key, p_customer_id?, p_discount, p_shipping, p_tags, p_note, p_created_at, p_items jsonb, p_payments jsonb)` | Crea venta + ítems + pagos + ledger en una sola transacción. Calcula `total`, `amount_paid` y `payment_status` en PostgreSQL. Deja que el trigger `process_sale_inventory` descuente stock y cree asignaciones FIFO. Idempotente vía `idempotency_key` con índice único. | Pendiente (Fase 2 del plan de paridad) |
-| `register_sale_payment_full(p_idempotency_key, p_sale_id, p_amount, p_method, p_note?, p_account_id, p_currency, p_created_at?)` | Bloquea la venta `FOR UPDATE`, valida que no esté cancelada, rechaza sobrepago, inserta pago, actualiza `amount_paid`/`payment_status` y crea la transacción financiera en la misma tx. Idempotente. | Pendiente (Fase 2) |
-| `update_sale_customer(p_sale_id, p_customer_id)` | Cambia el cliente de una venta (incluyendo `null` para consumidor final). Rechaza ventas canceladas. Reemplaza el `UPDATE` directo. | Pendiente (Fase 2) |
-| `cancel_sale_full(p_sale_id)` | Atómica: marca `status = 'CANCELLED'`, restaura stock vía `cancel_sale_and_return_inventory` (FIFO), borra las `financial_transactions` con `reference_type = 'SALE'` y `reference_id = p_sale_id`. | `20260401000001_atomic_cancel_sale.sql` |
-| `recalculate_account_balances(p_account_id, p_from_date?)` | Recalcula `running_balance` para una cuenta desde una fecha. Usada tras ventas retroactivas y tras abonos. | `20260612000001_recalculate_account_balances_rpc.sql` |
-| `process_sale_inventory()` (trigger) | FIFO sobre `inventory_lots`, descuenta stock, crea asignaciones `LIVE_FIFO` y registra movimiento `SALE`. | `20260721000003_process_sale_inventory_security_definer.sql` |
+| RPC                                                                                                                                          | Responsabilidad                                                                                                                                                                                                                                                          | Migración                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `create_sale_full(p_idempotency_key, p_customer_id?, p_discount, p_shipping, p_tags, p_note, p_created_at, p_items jsonb, p_payments jsonb)` | Crea venta + ítems + pagos + ledger en una sola transacción. Calcula `total`, `amount_paid` y `payment_status` en PostgreSQL. Deja que el trigger `process_sale_inventory` descuente stock y cree asignaciones FIFO. Idempotente vía `idempotency_key` con índice único. | Pendiente (Fase 2 del plan de paridad)                       |
+| `register_sale_payment_full(p_idempotency_key, p_sale_id, p_amount, p_method, p_note?, p_account_id, p_currency, p_created_at?)`             | Bloquea la venta `FOR UPDATE`, valida que no esté cancelada, rechaza sobrepago, inserta pago, actualiza `amount_paid`/`payment_status` y crea la transacción financiera en la misma tx. Idempotente.                                                                     | Pendiente (Fase 2)                                           |
+| `update_sale_customer(p_sale_id, p_customer_id)`                                                                                             | Cambia el cliente de una venta (incluyendo `null` para consumidor final). Rechaza ventas canceladas. Reemplaza el `UPDATE` directo.                                                                                                                                      | Pendiente (Fase 2)                                           |
+| `cancel_sale_full(p_sale_id)`                                                                                                                | Atómica: marca `status = 'CANCELLED'`, restaura stock vía `cancel_sale_and_return_inventory` (FIFO), borra las `financial_transactions` con `reference_type = 'SALE'` y `reference_id = p_sale_id`.                                                                      | `20260401000001_atomic_cancel_sale.sql`                      |
+| `recalculate_account_balances(p_account_id, p_from_date?)`                                                                                   | Recalcula `running_balance` para una cuenta desde una fecha. Usada tras ventas retroactivas y tras abonos.                                                                                                                                                               | `20260612000001_recalculate_account_balances_rpc.sql`        |
+| `process_sale_inventory()` (trigger)                                                                                                         | FIFO sobre `inventory_lots`, descuenta stock, crea asignaciones `LIVE_FIFO` y registra movimiento `SALE`.                                                                                                                                                                | `20260721000003_process_sale_inventory_security_definer.sql` |
 
 **Reglas de seguridad de las RPCs nuevas:**
 
@@ -201,13 +201,19 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
     - Se incrementa el stock físico de cada variante.
     - Se calcula el `cost_price_bs` final: `cost_eur * exchange_rate`.
     - Se registran movimientos de inventario tipo `PURCHASE`.
-3.  **`CANCELLED`**: Anula el pedido. Solo permitido si está `PENDING`. Si tenía un gasto asociado, este debe revertirse.
+3.  **`CANCELLED`**: Anula el pedido. Solo permitido si está `PENDING`. Se elimina cualquier transacción financiera asociada. Opcionalmente (`deleteCatalog=true`), también borra los `products`/`product_variants` creados exclusivamente por ese pedido (vía CSV) — ver `created_via_purchase_order_id` más abajo.
 
-#### D. Integración Financiera y Consistencia
+#### D. Integración Financiera y Consistencia (RPCs atómicas)
 
-- **Registro de Pagos**: Al crear o importar un pedido, se puede marcar la opción `registrarPago`. Esto genera automáticamente un **Gasto (EXPENSE)** en la cuenta bancaria seleccionada.
-- **Lógica de Reemplazo**: Si se edita un pedido (`UpdatePurchaseOrder`), el sistema elimina la transacción financiera anterior y crea una nueva con el monto recalculado para mantener el saldo exacto.
-- **Mecanismo de Rollback**: En la creación de pedidos (Manual o CSV), si el registro financiero falla (ej: fondos insuficientes), el sistema elimina el pedido recién creado (Pedido "huérfano") para evitar que queden deudas sin registro en el libro mayor.
+Crear, editar y cancelar un pedido son operaciones **atómicas** a nivel de base de datos — cada una es una única función Postgres (`SECURITY DEFINER`) que envuelve todas sus escrituras en una sola transacción, siguiendo el mismo patrón que `cancel_sale_full`/`create_sale_full` del módulo de Ventas. Si cualquier paso falla, Postgres revierte todo automáticamente; no quedan filas a medias.
+
+- **`create_purchase_order_full`** (usada por `RegisterPurchaseOrder` y `ImportPurchaseOrderCsv`): inserta el pedido, sus `purchase_order_items` y, si se pasan pagos, sus `financial_transactions` (`EXPENSE`), validando el saldo disponible en la misma transacción.
+- **`update_purchase_order_full`** (usada por `UpdatePurchaseOrder`): reemplaza items y, si se pasan pagos, reemplaza también la(s) transacción(es) financiera(s) — el `DELETE` de la transacción vieja y el `INSERT` de la nueva ocurren en la misma transacción, así que si el nuevo pago excede el saldo disponible, la transacción original queda intacta (antes se perdía).
+- **`cancel_purchase_order_full`** (usada por `CancelPurchaseOrder`): solo aplica a pedidos `PENDING`. Con `p_delete_catalog=false` (default) es un cancel suave: cambia el estado a `CANCELLED` y borra la transacción financiera, conservando los items como historial. Con `p_delete_catalog=true` hace un borrado físico del pedido y de los `products`/`product_variants` creados exclusivamente para él — ver más abajo.
+
+**Trazabilidad de origen (`created_via_purchase_order_id`)**: `products` y `product_variants` tienen una columna nullable `created_via_purchase_order_id` (FK a `purchase_orders.id`, `ON DELETE SET NULL`), seteada por `ImportPurchaseOrderCsv` **después** de que `create_purchase_order_full` retorna el id real del pedido (la columna no puede setearse antes: violaría la FK). Esto permite que `cancel_purchase_order_full(..., p_delete_catalog=true)` identifique con certeza qué filas de catálogo pertenecen solo a ese pedido — y las borre solo si ningún otro `purchase_order_item` las referencia.
+
+**Alcance intencional**: la reversión de inventario para pedidos ya `RECEIVED`/`PARTIAL` (des-recibir un pedido) sigue sin existir — es una fase separada, pendiente, con su propia RPC (`reverse_purchase_order_full`) y un nuevo estado `REVERSED`. Por diseño, esa reversión futura solo tocará inventario y finanzas, nunca el catálogo (a diferencia de la cancelación de un pedido `PENDING`, que si lo hace).
 
 ### 11. Rendimiento y ROI
 
@@ -331,14 +337,14 @@ Sin `SECURITY DEFINER`, la función corre con los permisos del caller (típicame
 
 **Funciones lot que actualmente respetan la regla** (verificadas vía `pg_proc.prosecdef = true`):
 
-| Función | SECURITY DEFINER desde |
-|---|---|
-| `process_purchase_order_restock` | Migración `20260721000001_restock_trigger_security_definer.sql` |
-| `process_sale_inventory` | Migración `20260721000003_process_sale_inventory_security_definer.sql` |
-| `cancel_sale_and_return_inventory` | Original en `20260720000002_lot_triggers.sql` |
-| `adjust_inventory_lot_aware` | Original en `20260720000002_lot_triggers.sql` |
-| `adjust_inventory_negative` | Original en `20260720000002_lot_triggers.sql` |
-| `ensure_legacy_lot` | Original en `20260720000005_legacy_lot_autocreate_and_movement_type.sql` |
+| Función                            | SECURITY DEFINER desde                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `process_purchase_order_restock`   | Migración `20260721000001_restock_trigger_security_definer.sql`          |
+| `process_sale_inventory`           | Migración `20260721000003_process_sale_inventory_security_definer.sql`   |
+| `cancel_sale_and_return_inventory` | Original en `20260720000002_lot_triggers.sql`                            |
+| `adjust_inventory_lot_aware`       | Original en `20260720000002_lot_triggers.sql`                            |
+| `adjust_inventory_negative`        | Original en `20260720000002_lot_triggers.sql`                            |
+| `ensure_legacy_lot`                | Original en `20260720000005_legacy_lot_autocreate_and_movement_type.sql` |
 
 `check_sale_item_allocation_sum` y `check_inventory_stock_not_negative` **no** necesitan el flag: solo leen (no escriben ni lockean) sobre tablas lot. La tabla `inventory` tiene policy `FOR ALL` para `authenticated`, así que cualquier escritura directa del Server Action funciona.
 
@@ -425,9 +431,7 @@ El sistema gestiona la tesorería de forma centralizada en `financial_transactio
   1.  Marcado de venta como `CANCELLED`.
   2.  Devolución del stock a `inventory`.
   3.  Registro del movimiento `RETURN`.
-- **Integridad en Compras**:
-  - **Edición de Pedidos**: Al editar un pedido, el sistema aplica un patrón de **Eliminar y Recrear** para las transacciones bancarias, asegurando que el libro mayor siempre refleje el monto final de la compra.
-  - **Mecanismo de Rollback**: Si el registro financiero de un pedido falla, se elimina el pedido "huérfano" automáticamente.
+- **Integridad en Compras**: crear, editar y cancelar un pedido son RPCs atómicas (`create_purchase_order_full`, `update_purchase_order_full`, `cancel_purchase_order_full` — ver sección 10.D) en vez de varias llamadas de aplicación encadenadas. Un pago que excede el saldo revierte todo lo demás en la misma transacción, incluyendo cualquier producto/variante creado por una importación CSV.
 
 ### 4. Estándares de Calidad de Datos
 

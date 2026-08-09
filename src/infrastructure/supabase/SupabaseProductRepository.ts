@@ -42,6 +42,7 @@ function mapVariant(v: DbVariantWithInventory): ProductVariant {
     shippingEur: Number(v.shipping_eur || 0),
     exchangeRate: Number(v.exchange_rate || 0),
     costPriceBs: Number(v.cost_price_bs || 0),
+    createdViaPurchaseOrderId: v.created_via_purchase_order_id ?? null,
     createdAt: v.created_at,
     updatedAt: v.updated_at,
   };
@@ -668,6 +669,7 @@ export class SupabaseProductRepository implements IProductRepository {
           category_id: productData.categoryId,
           brand: productData.brand,
           active: productData.active,
+          created_via_purchase_order_id: productData.createdViaPurchaseOrderId ?? null,
         },
       ])
       .select()
@@ -684,6 +686,7 @@ export class SupabaseProductRepository implements IProductRepository {
       categoryId: data.category_id,
       brand: data.brand,
       active: data.active,
+      createdViaPurchaseOrderId: data.created_via_purchase_order_id,
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
@@ -707,6 +710,7 @@ export class SupabaseProductRepository implements IProductRepository {
       shipping_eur: v.shippingEur,
       exchange_rate: v.exchangeRate,
       cost_price_bs: v.costPriceBs,
+      created_via_purchase_order_id: v.createdViaPurchaseOrderId ?? null,
     }));
 
     const { data, error } = await supabase.from("product_variants").insert(dbVariants).select();
@@ -714,6 +718,32 @@ export class SupabaseProductRepository implements IProductRepository {
     if (error) throw new Error(error.message);
 
     return (data as DbVariantWithInventory[]).map(mapVariant);
+  }
+
+  async deleteProductVariants(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const { error } = await this.supabase.from("product_variants").delete().in("id", ids);
+    if (error) throw new Error(error.message);
+  }
+
+  async tagCreatedViaPurchaseOrder(
+    orderId: string,
+    ids: { productIds: string[]; variantIds: string[] },
+  ): Promise<void> {
+    if (ids.productIds.length > 0) {
+      const { error } = await this.supabase
+        .from("products")
+        .update({ created_via_purchase_order_id: orderId })
+        .in("id", ids.productIds);
+      if (error) throw new Error(error.message);
+    }
+    if (ids.variantIds.length > 0) {
+      const { error } = await this.supabase
+        .from("product_variants")
+        .update({ created_via_purchase_order_id: orderId })
+        .in("id", ids.variantIds);
+      if (error) throw new Error(error.message);
+    }
   }
 
   async createProductImages(
