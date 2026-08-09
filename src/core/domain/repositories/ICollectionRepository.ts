@@ -8,6 +8,7 @@ import {
   PurchaseOrderPaymentInput,
   ReceivePurchaseOrderInput,
   CatalogCandidate,
+  ConsumedLotInfo,
 } from "../entities/Collection";
 
 export interface ICollectionRepository {
@@ -70,4 +71,18 @@ export interface ICollectionRepository {
     orderId: string,
     data: CreatePurchaseOrderInput & { payments?: PurchaseOrderPaymentInput[] },
   ): Promise<PurchaseOrderWithItems>;
+
+  /**
+   * Lotes de este pedido que ya fueron consumidos (vendidos o ajustados). Si
+   * la lista no está vacía, `reversePurchaseOrder` debe bloquearse.
+   */
+  getConsumedLotsForOrder(orderId: string): Promise<ConsumedLotInfo[]>;
+
+  /**
+   * Revierte un pedido RECEIVED/PARTIAL: repone el stock, borra sus lotes FIFO
+   * y marca el pedido como REVERSED, en una sola transacción de BD
+   * (RPC reverse_purchase_order_full). Nunca toca products/product_variants.
+   * Falla si hay unidades ya consumidas (ver getConsumedLotsForOrder).
+   */
+  reversePurchaseOrder(orderId: string, reason?: string | null): Promise<PurchaseOrderWithItems>;
 }

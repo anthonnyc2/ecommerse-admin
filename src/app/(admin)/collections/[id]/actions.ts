@@ -13,8 +13,10 @@ import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
 import { ConfirmPurchaseReceipt } from "@/core/use-cases/ConfirmPurchaseReceipt";
 import { UpdatePurchaseOrder } from "@/core/use-cases/UpdatePurchaseOrder";
 import { CancelPurchaseOrder } from "@/core/use-cases/CancelPurchaseOrder";
+import { ReversePurchaseOrder } from "@/core/use-cases/ReversePurchaseOrder";
+import { OrderReversalBlockedError } from "@/core/domain/errors/OrderReversalBlockedError";
 import type { FinancialTransaction } from "@/core/domain/entities/Transaction";
-import type { CatalogCandidate } from "@/core/domain/entities/Collection";
+import type { CatalogCandidate, ConsumedLotInfo } from "@/core/domain/entities/Collection";
 import { MESSAGES } from "@/lib/messages";
 
 function getRepo(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -183,6 +185,40 @@ export async function getCatalogCandidatesForOrderAction(
   } catch (error) {
     console.error("Error fetching catalog candidates for PO:", error);
     return [];
+  }
+}
+
+export async function getConsumedLotsForOrderAction(orderId: string): Promise<ConsumedLotInfo[]> {
+  const supabase = await createClient();
+  const repo = getRepo(supabase);
+  try {
+    return await repo.getConsumedLotsForOrder(orderId);
+  } catch (error) {
+    console.error("Error fetching consumed lots for PO:", error);
+    return [];
+  }
+}
+
+export async function reversePurchaseOrderAction(
+  orderId: string,
+  collectionId: string,
+  reason?: string,
+) {
+  const supabase = await createClient();
+  const repo = getRepo(supabase);
+
+  try {
+    const useCase = new ReversePurchaseOrder(repo);
+    await useCase.execute(orderId, reason || null);
+
+    revalidatePath(`/collections/${collectionId}`);
+    return { success: true };
+  } catch (error) {
+    Sentry.captureException(error);
+    if (error instanceof OrderReversalBlockedError) {
+      return { error: error.message, consumedLots: error.consumedLots };
+    }
+    return { error: error instanceof Error ? error.message : MESSAGES.ERRORS.UNKNOWN };
   }
 }
 

@@ -3,7 +3,7 @@
 // ==========================================================
 
 export type CollectionStatus = "OPEN" | "CLOSED";
-export type PurchaseOrderStatus = "PENDING" | "PARTIAL" | "RECEIVED" | "CANCELLED";
+export type PurchaseOrderStatus = "PENDING" | "PARTIAL" | "RECEIVED" | "CANCELLED" | "REVERSED";
 
 // Una temporada / grupo de compras
 export interface Collection {
@@ -27,6 +27,7 @@ export interface PurchaseOrder {
   exchangeRate: number;
   status: PurchaseOrderStatus;
   notes?: string | null;
+  reversedAt?: string | null; // Seteado cuando status pasa a REVERSED
   createdAt?: string;
   updatedAt?: string;
 }
@@ -121,4 +122,17 @@ export interface CatalogCandidate {
   variantSku: string;
   productId: string;
   productName: string;
+}
+
+// Lote FIFO de este pedido que ya fue parcial o totalmente consumido (vendido
+// o ajustado). Si existe al menos uno, la reversión de un pedido RECEIVED/PARTIAL
+// debe bloquearse por completo.
+export interface ConsumedLotInfo {
+  purchaseOrderItemId: string;
+  variantId: string;
+  variantSku: string;
+  lotId: string;
+  initialQuantity: number;
+  remainingQuantity: number;
+  consumedQuantity: number;
 }

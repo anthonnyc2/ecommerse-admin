@@ -9,6 +9,7 @@ import {
   PencilSquareIcon,
   CheckIcon,
   XMarkIcon,
+  ArrowUturnLeftIcon,
 } from "@heroicons/react/20/solid";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -18,11 +19,16 @@ import {
   CollectionWithStats,
   PurchaseOrderWithItems,
   CatalogCandidate,
+  ConsumedLotInfo,
 } from "@/core/domain/entities/Collection";
 import { AccountWithBalance } from "@/core/domain/entities/Account";
 import { FinancialTransaction } from "@/core/domain/entities/Transaction";
 
-import { getPurchaseOrderTransactionsAction, getCatalogCandidatesForOrderAction } from "./actions";
+import {
+  getPurchaseOrderTransactionsAction,
+  getCatalogCandidatesForOrderAction,
+  getConsumedLotsForOrderAction,
+} from "./actions";
 import { formatCurrency, formatNumber } from "@/lib/utils/currency";
 import { STYLES } from "./utils";
 
@@ -31,6 +37,7 @@ import OrderModal from "./components/OrderModal";
 import ReceiveOrderModal from "./components/ReceiveOrderModal";
 import CsvImportModal from "./components/CsvImportModal";
 import CancelOrderDialog from "./components/CancelOrderDialog";
+import ReverseOrderModal from "./components/ReverseOrderModal";
 
 // ─── ROI Bar ───────────────────────────────────────────────────────────────────
 function RoiBar({ percent }: { percent: number }) {
@@ -57,12 +64,15 @@ function OrderStatusBadge({ status }: { status: string }) {
     RECEIVED:
       "bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-900/50",
     CANCELLED: "bg-neutral-100 dark:bg-neutral-800 text-muted border-card-border",
+    REVERSED:
+      "bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-900/50",
   };
   const labels: Record<string, string> = {
     PENDING: "Pendiente",
     PARTIAL: "Parcial",
     RECEIVED: "Recibido",
     CANCELLED: "Cancelado",
+    REVERSED: "Revertido",
   };
   return (
     <span
@@ -106,6 +116,8 @@ export default function CollectionDetailClient({
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<PurchaseOrderWithItems | null>(null);
   const [cancelCandidates, setCancelCandidates] = useState<CatalogCandidate[]>([]);
+  const [reversingOrder, setReversingOrder] = useState<PurchaseOrderWithItems | null>(null);
+  const [reverseConsumedLots, setReverseConsumedLots] = useState<ConsumedLotInfo[]>([]);
 
   // ── Handlers ──────────────────────────────────────────────────────────
   const openEditOrder = async (order: PurchaseOrderWithItems) => {
@@ -118,6 +130,11 @@ export default function CollectionDetailClient({
   const openCancelOrder = async (order: PurchaseOrderWithItems) => {
     setCancellingOrder(order);
     setCancelCandidates(await getCatalogCandidatesForOrderAction(order.id));
+  };
+
+  const openReverseOrder = async (order: PurchaseOrderWithItems) => {
+    setReversingOrder(order);
+    setReverseConsumedLots(await getConsumedLotsForOrderAction(order.id));
   };
 
   return (
@@ -252,7 +269,9 @@ export default function CollectionDetailClient({
               );
               const totalEur = subtotalEur + (order.shippingEur || 0);
               const totalInvertidoBs =
-                order.status === "PENDING" || order.status === "CANCELLED"
+                order.status === "PENDING" ||
+                order.status === "CANCELLED" ||
+                order.status === "REVERSED"
                   ? totalEur * order.exchangeRate
                   : order.items.reduce(
                       (sum, item) => sum + item.quantityReceived * item.costPriceBs,
@@ -364,6 +383,16 @@ export default function CollectionDetailClient({
                           </Button>
                         </>
                       )}
+                      {(order.status === "RECEIVED" || order.status === "PARTIAL") && (
+                        <Button
+                          onClick={() => openReverseOrder(order)}
+                          variant="ghost-danger"
+                          size="icon"
+                          title="Revertir recepción"
+                        >
+                          <ArrowUturnLeftIcon className="h-5 w-5" />
+                        </Button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -411,6 +440,17 @@ export default function CollectionDetailClient({
         onClose={() => {
           setCancellingOrder(null);
           setCancelCandidates([]);
+        }}
+        collectionId={collection.id}
+      />
+
+      <ReverseOrderModal
+        key={reversingOrder?.id ?? "none"}
+        order={reversingOrder}
+        consumedLots={reverseConsumedLots}
+        onClose={() => {
+          setReversingOrder(null);
+          setReverseConsumedLots([]);
         }}
         collectionId={collection.id}
       />

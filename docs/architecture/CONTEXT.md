@@ -202,6 +202,7 @@ Este módulo es el corazón financiero del inventario, encargado de transformar 
     - Se calcula el `cost_price_bs` final: `cost_eur * exchange_rate`.
     - Se registran movimientos de inventario tipo `PURCHASE`.
 3.  **`CANCELLED`**: Anula el pedido. Solo permitido si está `PENDING`. Se elimina cualquier transacción financiera asociada. Opcionalmente (`deleteCatalog=true`), también borra los `products`/`product_variants` creados exclusivamente por ese pedido (vía CSV) — ver `created_via_purchase_order_id` más abajo.
+4.  **`REVERSED`**: Deshace la recepción de un pedido `RECEIVED`/`PARTIAL` — repone el stock, borra sus lotes FIFO y revierte cualquier transacción financiera asociada. **Nunca toca el catálogo** (a diferencia de cancelar un `PENDING`): el producto ya se consideró "real" desde que se recibió. Se bloquea por completo (nada cambia) si alguna unidad del pedido ya fue vendida o ajustada — ver sección D.
 
 #### D. Integración Financiera y Consistencia (RPCs atómicas)
 
@@ -213,7 +214,13 @@ Crear, editar y cancelar un pedido son operaciones **atómicas** a nivel de base
 
 **Trazabilidad de origen (`created_via_purchase_order_id`)**: `products` y `product_variants` tienen una columna nullable `created_via_purchase_order_id` (FK a `purchase_orders.id`, `ON DELETE SET NULL`), seteada por `ImportPurchaseOrderCsv` **después** de que `create_purchase_order_full` retorna el id real del pedido (la columna no puede setearse antes: violaría la FK). Esto permite que `cancel_purchase_order_full(..., p_delete_catalog=true)` identifique con certeza qué filas de catálogo pertenecen solo a ese pedido — y las borre solo si ningún otro `purchase_order_item` las referencia.
 
-**Alcance intencional**: la reversión de inventario para pedidos ya `RECEIVED`/`PARTIAL` (des-recibir un pedido) sigue sin existir — es una fase separada, pendiente, con su propia RPC (`reverse_purchase_order_full`) y un nuevo estado `REVERSED`. Por diseño, esa reversión futura solo tocará inventario y finanzas, nunca el catálogo (a diferencia de la cancelación de un pedido `PENDING`, que si lo hace).
+**Reversión de recepción (`reverse_purchase_order_full`)**: deshace un pedido `RECEIVED`/`PARTIAL`, usada por `ReversePurchaseOrder`. Bajo lock de fila:
+
+1. Re-chequea (no confía en el pre-chequeo de la capa TS) si algún lote del pedido tiene `remaining_quantity < initial_quantity` — es decir, si alguna unidad ya fue vendida o ajustada. Si hay conflicto, **bloquea la reversión por completo** con un mensaje itemizado por SKU/cantidad; no hay reversión parcial.
+2. Si no hay conflicto: por cada lote, decrementa `inventory.stock`, inserta un movimiento `REVERSAL` (cantidad negativa, simétrico a `RESTOCK`), y borra el lote (y cualquier asignación ya reversada que le quedara colgada) de `inventory_lots`/`inventory_lot_allocations`.
+3. Resetea `quantity_received = 0` en los items del pedido (mantiene consistente `collection_roi.total_invested_bs`) y marca el pedido como `REVERSED` con `reversed_at`.
+
+`get_purchase_order_consumed_lots` es la consulta de solo lectura que expone la misma detección para la UI (previsualizar el bloqueo antes de intentar). **Por diseño, esta reversión nunca toca `products`/`product_variants`** — a diferencia de cancelar un pedido `PENDING`, un pedido ya recibido se considera catálogo "real" y solo se revierte su impacto en inventario y finanzas.
 
 ### 11. Rendimiento y ROI
 

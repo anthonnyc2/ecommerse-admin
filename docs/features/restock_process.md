@@ -25,15 +25,15 @@ collections
 
 ### Key Tables
 
-| Table                        | Purpose                                                       |
-| ---------------------------- | ------------------------------------------------------------- |
-| `collections`                | Groups purchase orders by season                              |
-| `purchase_orders`            | A single order from a supplier                                |
-| `purchase_order_items`       | Line items: variant, qty ordered, qty received, cost         |
-| `inventory`                  | Aggregate stock per variant (cache derived from movements)    |
-| `inventory_movements`        | Audit trail of all stock changes                              |
-| `inventory_lots`             | **(new)** Per-lot ledger of inbound stock with FIFO ordering  |
-| `inventory_lot_allocations`  | **(new)** Per-sale-item attribution linking lots to consumption |
+| Table                       | Purpose                                                         |
+| --------------------------- | --------------------------------------------------------------- |
+| `collections`               | Groups purchase orders by season                                |
+| `purchase_orders`           | A single order from a supplier                                  |
+| `purchase_order_items`      | Line items: variant, qty ordered, qty received, cost            |
+| `inventory`                 | Aggregate stock per variant (cache derived from movements)      |
+| `inventory_movements`       | Audit trail of all stock changes                                |
+| `inventory_lots`            | **(new)** Per-lot ledger of inbound stock with FIFO ordering    |
+| `inventory_lot_allocations` | **(new)** Per-sale-item attribution linking lots to consumption |
 
 ### Purchase Order Statuses
 
@@ -179,14 +179,14 @@ A deferred constraint trigger (`trg_check_sale_item_allocation_sum`, `DEFERRABLE
 
 The `collection_roi` SQL view calculates return on investment per collection in real time, attributed to specific purchase order items through the FIFO lot ledger:
 
-| Metric                          | Formula                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------ |
-| `total_invested_bs`             | `Σ (cost_price_bs × quantity_received)` over all PO items in the collection               |
-| `total_recovered_exact_bs`      | `Σ allocation_value WHERE allocation_method = 'LIVE_FIFO'`                                |
-| `total_recovered_estimated_bs`  | `Σ allocation_value WHERE allocation_method = 'BACKFILL_FIFO'`                            |
-| `total_recovered_bs`            | `total_recovered_exact_bs + total_recovered_estimated_bs` (always)                        |
-| `roi_percent`                   | `(total_recovered_bs / total_invested_bs) × 100` (0 if no investment)                     |
-| `attribution_health`            | `jsonb` with `unattributed_recovered_bs` (lots without a PO item) and `rounding_residual_bs` |
+| Metric                         | Formula                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `total_invested_bs`            | `Σ (cost_price_bs × quantity_received)` over all PO items in the collection                  |
+| `total_recovered_exact_bs`     | `Σ allocation_value WHERE allocation_method = 'LIVE_FIFO'`                                   |
+| `total_recovered_estimated_bs` | `Σ allocation_value WHERE allocation_method = 'BACKFILL_FIFO'`                               |
+| `total_recovered_bs`           | `total_recovered_exact_bs + total_recovered_estimated_bs` (always)                           |
+| `roi_percent`                  | `(total_recovered_bs / total_invested_bs) × 100` (0 if no investment)                        |
+| `attribution_health`           | `jsonb` with `unattributed_recovered_bs` (lots without a PO item) and `rounding_residual_bs` |
 
 The admin UI shows a color-coded ROI bar per collection:
 
@@ -200,11 +200,11 @@ The admin UI shows a color-coded ROI bar per collection:
 
 All stock changes are recorded in `inventory_movements` for a full audit trail:
 
-| Type         | Trigger                                                        |
-| ------------ | -------------------------------------------------------------- |
-| `RESTOCK`    | Purchase order received (this flow) — followed by lot + aggregate write |
-| `SALE`       | Sale item inserted — followed by FIFO lot allocation + aggregate write |
-| `RETURN`     | Sale cancelled — restores lots and aggregate stock             |
+| Type         | Trigger                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `RESTOCK`    | Purchase order received (this flow) — followed by lot + aggregate write                                       |
+| `SALE`       | Sale item inserted — followed by FIFO lot allocation + aggregate write                                        |
+| `RETURN`     | Sale cancelled — restores lots and aggregate stock                                                            |
 | `ADJUSTMENT` | Manual stock correction (positive creates an `ADJUSTMENT` lot; negative consumes FIFO with `ADJUSTMENT_FIFO`) |
 
 Every movement of type `RESTOCK`, `SALE`, and positive `ADJUSTMENT` is paired with a corresponding row in `inventory_lots` (the source) or `inventory_lot_allocations` (the consumer). Negative adjustments do not create lots but consume existing FIFO lots via `ADJUSTMENT_FIFO` allocations.
@@ -247,7 +247,7 @@ flowchart TD
 ## Known Limitations
 
 1. **No UI to receive remaining items on a `PARTIAL` order.** Once partial, a new purchase order must be created for the missing units.
-2. **Cancellation only works from `PENDING`.** A received order cannot be "un-received" through the UI; stock corrections require a manual `ADJUSTMENT`.
-3. **No stock reversion if an order regresses from `RECEIVED` to `PENDING`** — the trigger only fires on the forward transition.
-4. **Deletion blocked for `RECEIVED` / `PARTIAL` orders.** The `DeletePurchaseOrder` use case throws `OrderDeletionForbiddenError` for any order in those statuses, because doing so would orphan attributed FIFO lots in `inventory_lots`. Operators must cancel the order instead, or strip the attributed lots via manual adjustment before retrying the delete.
+2. **Cancellation only works from `PENDING`.** A received order cannot be cancelled — it can be _reversed_ instead (see below), which is a distinct, stricter operation.
+3. ~~No stock reversion if an order regresses from `RECEIVED` to `PENDING`~~ — **resolved**: `ReversePurchaseOrder` (RPC `reverse_purchase_order_full`) reverses stock, deletes the order's FIFO lots, and moves the order to a new terminal status `REVERSED` (not back to `PENDING`). It's blocked entirely — no partial reversal — if any unit from the order was already sold or adjusted; see `docs/architecture/CONTEXT.md` §10.D.
+4. **Deletion blocked for `RECEIVED` / `PARTIAL` orders.** The `DeletePurchaseOrder` use case throws `OrderDeletionForbiddenError` for any order in those statuses, because doing so would orphan attributed FIFO lots in `inventory_lots`. Operators must reverse the order first (or cancel it, if still `PENDING`) before retrying the delete — a `REVERSED` order has no lots left, so it isn't blocked by this guard.
 5. **Lot ledger must remain consistent with `inventory.stock`.** The deferred constraint trigger `trg_check_sale_item_allocation_sum` aborts the transaction if any `sale_item.quantity` diverges from the sum of its active allocations, so any code path that mutates lots outside the FIFO triggers must go through `adjust_inventory_lot_aware` to stay consistent.

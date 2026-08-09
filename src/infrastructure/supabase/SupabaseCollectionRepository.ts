@@ -12,6 +12,7 @@ import {
   PurchaseOrderPaymentInput,
   ReceivePurchaseOrderInput,
   CatalogCandidate,
+  ConsumedLotInfo,
 } from "@/core/domain/entities/Collection";
 import { type Json } from "./types";
 
@@ -53,8 +54,9 @@ interface DbPurchaseOrder {
   received_date: string | null;
   shipping_eur: number | null;
   exchange_rate: number;
-  status: "PENDING" | "PARTIAL" | "RECEIVED" | "CANCELLED";
+  status: "PENDING" | "PARTIAL" | "RECEIVED" | "CANCELLED" | "REVERSED";
   notes: string | null;
+  reversed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -129,6 +131,7 @@ function mapPurchaseOrder(
     exchangeRate: Number(order.exchange_rate),
     status: order.status,
     notes: order.notes,
+    reversedAt: order.reversed_at,
     createdAt: order.created_at,
     updatedAt: order.updated_at,
     items: items.map(mapPurchaseOrderItem),
@@ -487,6 +490,50 @@ export class SupabaseCollectionRepository implements ICollectionRepository {
 
     const result = await this.getPurchaseOrderById(orderId);
     if (!result) throw new Error("Pedido actualizado pero no se pudo recuperar.");
+    return result;
+  }
+
+  async getConsumedLotsForOrder(orderId: string): Promise<ConsumedLotInfo[]> {
+    const { data, error } = await this.supabase.rpc("get_purchase_order_consumed_lots", {
+      p_order_id: orderId,
+    });
+
+    if (error) throw new Error(error.message);
+
+    return (
+      (data ?? []) as {
+        purchase_order_item_id: string;
+        variant_id: string;
+        variant_sku: string;
+        lot_id: string;
+        initial_quantity: number;
+        remaining_quantity: number;
+        consumed_quantity: number;
+      }[]
+    ).map((row) => ({
+      purchaseOrderItemId: row.purchase_order_item_id,
+      variantId: row.variant_id,
+      variantSku: row.variant_sku,
+      lotId: row.lot_id,
+      initialQuantity: row.initial_quantity,
+      remainingQuantity: row.remaining_quantity,
+      consumedQuantity: row.consumed_quantity,
+    }));
+  }
+
+  async reversePurchaseOrder(
+    orderId: string,
+    reason?: string | null,
+  ): Promise<PurchaseOrderWithItems> {
+    const { error } = await this.supabase.rpc("reverse_purchase_order_full", {
+      p_order_id: orderId,
+      p_reason: reason ?? null,
+    });
+
+    if (error) throw new Error(error.message);
+
+    const result = await this.getPurchaseOrderById(orderId);
+    if (!result) throw new Error("Pedido revertido pero no se pudo recuperar.");
     return result;
   }
 }
