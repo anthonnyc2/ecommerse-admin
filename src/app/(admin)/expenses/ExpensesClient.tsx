@@ -21,21 +21,7 @@ import { Pagination } from "@/components/Pagination";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
-
-const CATEGORIES = [
-  "Marketing & Publicidad",
-  "Insumos / Packaging",
-  "Alquiler / Servicios",
-  "Transporte / Envío",
-  "Software & Suscripciones",
-  "Comisiones & Gastos Bancarios",
-  "Sueldos & Comisiones",
-  "Fotografía & Contenido",
-  "Impuestos & Tasas",
-  "Mantenimiento",
-  "Viajes & Logística",
-  "Otros",
-];
+import { EXPENSE_CATEGORIES } from "@/lib/expense-constants";
 
 export default function ExpensesClient({
   initialExpenses,
@@ -324,10 +310,10 @@ export default function ExpensesClient({
                 <select
                   name="category"
                   required
-                  defaultValue={editingExpense?.category || CATEGORIES[0]}
+                  defaultValue={editingExpense?.category || EXPENSE_CATEGORIES[0]}
                   className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all appearance-none"
                 >
-                  {CATEGORIES.map((c) => (
+                  {EXPENSE_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>

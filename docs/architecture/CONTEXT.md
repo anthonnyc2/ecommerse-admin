@@ -175,6 +175,7 @@ Este cálculo se hace en la RPC al cierre de la venta/abono. El cliente no infie
 - Gestión de **OPEX**: Registro de gastos de Marketing, Insumos, Alquiler, Transporte, etc.
 - **Integración Financiera**: Al registrar un gasto, el usuario selecciona de qué cuenta (en BOB) se descontará el monto.
 - Permite crear, editar y eliminar registros de gastos con fecha, categoría y notas.
+- **Taxonomía P&L**: Cada categoría de gasto se mapea a un bucket contable (`Gastos de Venta`, `Gastos Administrativos`, `Gastos Financieros`, `Impuestos`, `Otros`) vía `src/lib/expense-constants.ts`, como base para un futuro reporte de Estado de Resultados (aún no implementado).
 
 ### 10. Colecciones e Inversión (Gestión de Compras)
 
