@@ -449,6 +449,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     accountId: string;
     amount: number;
     currency: string;
+    exchangeRate?: number;
     description: string;
     date?: string;
   }): Promise<void> {
@@ -462,6 +463,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
       p_currency: params.currency,
       p_description: params.description,
       p_created_at: newDate,
+      p_exchange_rate: params.exchangeRate ?? null,
     });
 
     if (error) throw new Error(`upsert_expense_transaction failed: ${error.message}`);

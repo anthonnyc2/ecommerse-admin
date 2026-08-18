@@ -67,6 +67,7 @@ export interface IFinancialRepository {
     accountId: string;
     amount: number;
     currency: string;
+    exchangeRate?: number;
     description: string;
     date?: string;
   }): Promise<void>;
