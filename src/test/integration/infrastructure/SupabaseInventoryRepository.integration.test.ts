@@ -110,6 +110,56 @@ describe("SupabaseInventoryRepository Integration (Infraestructura)", () => {
     });
   });
 
+  describe("getPaginatedStock (búsqueda)", () => {
+    it("debería encontrar resultados buscando por SKU", async () => {
+      const ctx = await setupTestData();
+      try {
+        const { stock, total } = await repository.getPaginatedStock({
+          page: 1,
+          limit: 10,
+          search: `SKU-RED-${ctx.uniqueSuffix}`,
+        });
+
+        expect(total).toBe(1);
+        expect(stock[0]?.variantId).toBe(ctx.redVariantId);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+
+    it("debería encontrar resultados buscando por nombre de producto", async () => {
+      const ctx = await setupTestData();
+      try {
+        const { stock, total } = await repository.getPaginatedStock({
+          page: 1,
+          limit: 10,
+          search: `InvProd-${ctx.uniqueSuffix}`,
+        });
+
+        expect(total).toBe(1);
+        expect(stock[0]?.variantId).toBe(ctx.redVariantId);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+
+    it("debería retornar vacío (sin lanzar error) cuando no hay coincidencias", async () => {
+      const ctx = await setupTestData();
+      try {
+        const { stock, total } = await repository.getPaginatedStock({
+          page: 1,
+          limit: 10,
+          search: `sin-coincidencias-${ctx.uniqueSuffix}`,
+        });
+
+        expect(total).toBe(0);
+        expect(stock).toHaveLength(0);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+  });
+
   describe("updateStock (Escritura Directa)", () => {
     it("debería crear un registro de inventario si no existe (upsert)", async () => {
       const ctx = await setupTestData();

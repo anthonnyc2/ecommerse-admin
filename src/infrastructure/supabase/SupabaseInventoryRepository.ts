@@ -93,6 +93,18 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     });
   }
 
+  private async findMatchingVariantIds(term: string): Promise<string[]> {
+    const [{ data: skuMatches }, { data: nameMatches }] = await Promise.all([
+      this.supabase.from("product_variants").select("id").ilike("sku", `%${term}%`),
+      this.supabase
+        .from("product_variants")
+        .select("id, products!inner(name)")
+        .ilike("products.name", `%${term}%`),
+    ]);
+
+    return [...new Set([...(skuMatches ?? []), ...(nameMatches ?? [])].map((v) => v.id))];
+  }
+
   async getPaginatedStock(options: {
     page: number;
     limit: number;
@@ -132,9 +144,11 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     if (options.search) {
       const term = options.search.trim();
       if (term) {
-        query = query.or(`sku.ilike.%${term}%,products.name.ilike.%${term}%`, {
-          referencedTable: "product_variants",
-        });
+        const matchingVariantIds = await this.findMatchingVariantIds(term);
+        if (matchingVariantIds.length === 0) {
+          return { stock: [], total: 0 };
+        }
+        query = query.in("variant_id", matchingVariantIds);
       }
     }
 
