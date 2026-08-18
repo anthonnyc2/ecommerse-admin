@@ -99,4 +99,48 @@ describe("UpdateExpense (Integración OPEX)", () => {
     expect(typedTxs?.[0].amount).toBe(150);
     expect(typedTxs?.[0].account_id).toBe(testAccountId);
   });
+
+  it("debería actualizar un gasto en USD recalculando el BOB equivalente", async () => {
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const usdAccount = await financialRepo.createAccount({
+      name: `Caja Test Update USD ${Date.now()}`,
+      type: "DIGITAL_WALLET",
+      currency: "USD",
+      initialBalance: 100,
+    });
+
+    const expense = await registerUseCase.execute({
+      description: "Gasto USD para editar",
+      amount: 10,
+      category: "Software & Suscripciones",
+      date: new Date(),
+      accountId: usdAccount.id,
+      currency: "USD",
+      exchangeRate: 6.96,
+    });
+
+    await updateUseCase.execute(expense.id, {
+      amount: 20,
+      accountId: usdAccount.id,
+      currency: "USD",
+      exchangeRate: 7.0,
+    });
+
+    const { data: dbExpense } = await supabase
+      .from("expenses")
+      .select("*")
+      .eq("id", expense.id)
+      .single();
+    expect((dbExpense as unknown as { amount: number }).amount).toBeCloseTo(20 * 7.0, 2);
+
+    const { data: tx } = await supabase
+      .from("financial_transactions")
+      .select("*")
+      .eq("reference_id", expense.id)
+      .eq("reference_type", "OPEX")
+      .single();
+    const typedTx = tx as unknown as { amount: number; exchange_rate: number };
+    expect(typedTx.amount).toBe(20);
+    expect(Number(typedTx.exchange_rate)).toBeCloseTo(7.0, 2);
+  });
 });

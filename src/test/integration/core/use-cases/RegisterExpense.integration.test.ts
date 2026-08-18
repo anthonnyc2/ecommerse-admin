@@ -114,4 +114,43 @@ describe("RegisterExpense (Integración OPEX)", () => {
 
     await expect(useCase.execute(input)).rejects.toThrow(/Fondos insuficientes/);
   });
+
+  it("debería convertir un gasto en USD a BOB y guardar la tasa en el libro mayor", async () => {
+    const financialRepo = new SupabaseFinancialRepository(supabase);
+    const usdAccount = await financialRepo.createAccount({
+      name: `Caja Test USD ${Date.now()}`,
+      type: "DIGITAL_WALLET",
+      currency: "USD",
+      initialBalance: 100,
+    });
+
+    const exchangeRate = 6.96;
+    const result = await useCase.execute({
+      description: "Suscripción en dólares",
+      amount: 10,
+      category: "Software & Suscripciones",
+      date: new Date(),
+      accountId: usdAccount.id,
+      currency: "USD",
+      exchangeRate,
+    });
+
+    expect(result.amount).toBeCloseTo(10 * exchangeRate, 2);
+
+    const { data: transaction } = await supabase
+      .from("financial_transactions")
+      .select("*")
+      .eq("reference_id", result.id)
+      .eq("reference_type", "OPEX")
+      .single();
+
+    const typedTx = transaction as unknown as {
+      amount: number;
+      currency: string;
+      exchange_rate: number;
+    };
+    expect(typedTx.amount).toBe(10);
+    expect(typedTx.currency).toBe("USD");
+    expect(Number(typedTx.exchange_rate)).toBeCloseTo(exchangeRate, 2);
+  });
 });
