@@ -6,6 +6,7 @@ import { CurrencyType } from "../domain/entities/Account";
 export interface RegisterExpenseInput extends Omit<Expense, "id" | "createdAt" | "updatedAt"> {
   accountId: string;
   currency: CurrencyType;
+  exchangeRate?: number;
 }
 
 export class RegisterExpense {
@@ -23,22 +24,32 @@ export class RegisterExpense {
       throw new Error("La descripción del gasto es obligatoria.");
     }
 
-    // 1. Crear el gasto en la BD.
+    const isForeignCurrency = expenseInput.currency !== "BOB";
+    if (isForeignCurrency && (!expenseInput.exchangeRate || expenseInput.exchangeRate <= 0)) {
+      throw new Error("La tasa de cambio es obligatoria para gastos en moneda extranjera.");
+    }
+
+    const amountBob = isForeignCurrency
+      ? expenseInput.amount * expenseInput.exchangeRate!
+      : expenseInput.amount;
+
+    // 1. Crear el gasto en la BD (siempre en BOB).
     const createdExpense = await this.expenseRepository.create({
       description: expenseInput.description,
-      amount: expenseInput.amount,
+      amount: amountBob,
       category: expenseInput.category,
       date: expenseInput.date,
       note: expenseInput.note,
     });
 
     try {
-      // 2. Registrar la salida de dinero en el módulo financiero.
+      // 2. Registrar la salida de dinero en el módulo financiero (moneda nativa de la cuenta).
       await this.financialRepository.createTransaction({
         accountId: expenseInput.accountId,
         type: "EXPENSE",
         amount: expenseInput.amount,
         currency: expenseInput.currency,
+        exchangeRate: isForeignCurrency ? expenseInput.exchangeRate : undefined,
         referenceType: "OPEX",
         referenceId: createdExpense.id,
         description: `Gasto Operativo: ${expenseInput.description}`,

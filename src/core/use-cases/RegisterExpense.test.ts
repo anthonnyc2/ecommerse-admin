@@ -130,4 +130,89 @@ describe("RegisterExpense Use Case", () => {
     expect(mockExpenseRepository.create).toHaveBeenCalledTimes(1);
     expect(mockExpenseRepository.delete).toHaveBeenCalledWith("expense_id_123");
   });
+
+  it("debería convertir a BOB usando la tasa de cambio cuando la cuenta es extranjera", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Suscripción Figma",
+      amount: 15, // USD
+      category: "Software & Suscripciones",
+      date: new Date(),
+      note: null,
+      accountId: "acc_usd",
+      currency: "USD",
+      exchangeRate: 6.96,
+    };
+
+    const mockSavedExpense: Expense = {
+      id: "2",
+      description: expenseData.description,
+      amount: 15 * 6.96,
+      category: expenseData.category,
+      date: expenseData.date,
+      note: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    vi.mocked(mockExpenseRepository.create).mockResolvedValue(mockSavedExpense);
+
+    const result = await registerExpense.execute(expenseData);
+
+    expect(result.amount).toBeCloseTo(15 * 6.96);
+    expect(mockExpenseRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: expect.closeTo(15 * 6.96) }),
+    );
+    expect(mockFinancialRepository.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 15, currency: "USD", exchangeRate: 6.96 }),
+    );
+  });
+
+  it("debería lanzar un error si la cuenta es extranjera y no se envía tasa de cambio", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Sin tasa",
+      amount: 15,
+      category: "Otros",
+      date: new Date(),
+      note: null,
+      accountId: "acc_usd",
+      currency: "USD",
+    };
+
+    await expect(registerExpense.execute(expenseData)).rejects.toThrow(
+      "La tasa de cambio es obligatoria para gastos en moneda extranjera.",
+    );
+    expect(mockExpenseRepository.create).not.toHaveBeenCalled();
+  });
+
+  it("no debería requerir tasa de cambio cuando la cuenta es BOB", async () => {
+    const expenseData: RegisterExpenseInput = {
+      description: "Gasto BOB normal",
+      amount: 100,
+      category: "Otros",
+      date: new Date(),
+      note: null,
+      accountId: "acc_bob",
+      currency: "BOB",
+    };
+
+    const mockSavedExpense: Expense = {
+      id: "3",
+      description: expenseData.description,
+      amount: 100,
+      category: expenseData.category,
+      date: expenseData.date,
+      note: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    vi.mocked(mockExpenseRepository.create).mockResolvedValue(mockSavedExpense);
+
+    const result = await registerExpense.execute(expenseData);
+
+    expect(result.amount).toBe(100);
+    expect(mockFinancialRepository.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 100, currency: "BOB", exchangeRate: undefined }),
+    );
+  });
 });
