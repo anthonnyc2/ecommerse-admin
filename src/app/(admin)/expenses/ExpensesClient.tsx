@@ -9,7 +9,12 @@ import {
   BuildingLibraryIcon,
   ChartBarIcon,
 } from "@heroicons/react/20/solid";
-import { createExpenseAction, deleteExpenseAction, updateExpenseAction } from "./actions";
+import {
+  createExpenseAction,
+  deleteExpenseAction,
+  updateExpenseAction,
+  getExpenseTransactionAction,
+} from "./actions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -43,20 +48,27 @@ export default function ExpensesClient({
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
-  // Filter accounts to show only BOB
-  const bobAccounts = accounts.filter((a) => a.currency === "BOB");
-  const defaultAccount = bobAccounts.find((a) => a.isDefault);
+  const defaultAccount = accounts.find((a) => a.currency === "BOB" && a.isDefault) || accounts[0];
 
   const [selectedAccountId, setSelectedAccountId] = useState(defaultAccount?.id || "");
+  const [existingExchangeRate, setExistingExchangeRate] = useState<number | null>(null);
 
-  const handleEdit = (expense: Expense) => {
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  const isForeignCurrency = !!selectedAccount && selectedAccount.currency !== "BOB";
+  const amountLabel = selectedAccount ? `Monto (${selectedAccount.currency})` : "Monto (Bs.)";
+
+  const handleEdit = async (expense: Expense) => {
     setEditingExpense(expense);
+    const tx = await getExpenseTransactionAction(expense.id);
+    setSelectedAccountId(tx?.accountId || "");
+    setExistingExchangeRate(tx?.exchangeRate ?? null);
     setIsModalOpen(true);
   };
 
   const handleAddNew = () => {
     setEditingExpense(null);
     setSelectedAccountId(defaultAccount?.id || "");
+    setExistingExchangeRate(null);
     setIsModalOpen(true);
   };
 
@@ -242,7 +254,7 @@ export default function ExpensesClient({
               {!editingExpense && (
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                    Cuenta de Origen (Sólo BOB)
+                    Cuenta de Origen
                   </label>
                   <div className="relative">
                     <select
@@ -253,9 +265,9 @@ export default function ExpensesClient({
                       className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3.5 px-4 text-foreground font-black focus:ring-2 focus:ring-foreground transition-all appearance-none cursor-pointer"
                     >
                       <option value="">Selecciona una cuenta...</option>
-                      {bobAccounts.map((acc) => (
+                      {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
-                          {acc.name} ({formatCurrency(acc.balance)})
+                          {acc.name} ({acc.currency}) — {formatCurrency(acc.balance, acc.currency)}
                         </option>
                       ))}
                     </select>
@@ -263,13 +275,15 @@ export default function ExpensesClient({
                       <BuildingLibraryIcon className="w-5 h-5" />
                     </div>
                   </div>
-                  {bobAccounts.length === 0 && (
+                  {accounts.length === 0 && (
                     <p className="mt-2 text-[10px] text-red-500 font-bold ml-1 uppercase tracking-tighter">
-                      ⚠️ No tienes cuentas en BOB configuradas
+                      ⚠️ No tienes cuentas configuradas
                     </p>
                   )}
                 </div>
               )}
+
+              <input type="hidden" name="currency" value={selectedAccount?.currency || "BOB"} />
 
               <Input
                 label="Descripción"
@@ -282,7 +296,7 @@ export default function ExpensesClient({
 
               <div className="grid grid-cols-2 gap-4">
                 <Input
-                  label="Monto (Bs.)"
+                  label={amountLabel}
                   type="number"
                   name="amount"
                   step="0.01"
@@ -302,6 +316,20 @@ export default function ExpensesClient({
                   }
                 />
               </div>
+
+              {isForeignCurrency && (
+                <Input
+                  label={`Tasa de Cambio (${selectedAccount!.currency} → Bs.)`}
+                  type="number"
+                  name="exchangeRate"
+                  step="0.0001"
+                  min="0.0001"
+                  required
+                  defaultValue={existingExchangeRate ?? ""}
+                  placeholder="Ej: 6.96"
+                  description="1 unidad de moneda extranjera equivale a cuántos Bs."
+                />
+              )}
 
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
