@@ -8,6 +8,7 @@ export interface UpdateExpenseInput extends Partial<
 > {
   accountId?: string;
   currency?: CurrencyType;
+  exchangeRate?: number;
 }
 
 /**
@@ -22,6 +23,23 @@ export class UpdateExpense {
     private financialRepository: IFinancialRepository,
   ) {}
 
+  private convertToBobAmount(
+    amount: number | undefined,
+    currency: CurrencyType | undefined,
+    exchangeRate: number | undefined,
+  ): number | undefined {
+    if (amount === undefined) {
+      return undefined;
+    }
+
+    const isForeignCurrency = !!currency && currency !== "BOB";
+    if (isForeignCurrency) {
+      return amount * exchangeRate!;
+    }
+
+    return amount;
+  }
+
   async execute(id: string, expense: UpdateExpenseInput): Promise<Expense> {
     if (expense.amount !== undefined && expense.amount <= 0) {
       throw new Error("El monto del gasto debe ser mayor a cero.");
@@ -31,12 +49,30 @@ export class UpdateExpense {
       throw new Error("La descripción del gasto es obligatoria.");
     }
 
+    if (expense.accountId && expense.amount === undefined) {
+      throw new Error("El monto es obligatorio al sincronizar la cuenta de un gasto.");
+    }
+
+    const isForeignCurrency = !!expense.currency && expense.currency !== "BOB";
+    if (isForeignCurrency && (!expense.exchangeRate || expense.exchangeRate <= 0)) {
+      throw new Error("La tasa de cambio es obligatoria para gastos en moneda extranjera.");
+    }
+
     // 1. Guardamos el estado anterior por si necesitamos hacer rollback
     const oldExpense = await this.expenseRepository.getById(id);
     if (!oldExpense) throw new Error("Gasto no encontrado");
 
-    // 2. Actualizar el registro del gasto en la tabla expenses.
-    const updatedExpense = await this.expenseRepository.update(id, expense);
+    const amountBob = this.convertToBobAmount(
+      expense.amount,
+      expense.currency,
+      expense.exchangeRate,
+    );
+
+    // 2. Actualizar el registro del gasto en la tabla expenses (siempre en BOB).
+    const updatedExpense = await this.expenseRepository.update(id, {
+      ...expense,
+      amount: amountBob,
+    });
 
     // 3. Sincronizar el libro mayor de forma atómica (si aplica).
     if (expense.accountId) {
@@ -44,8 +80,9 @@ export class UpdateExpense {
         await this.financialRepository.upsertExpenseTransaction({
           expenseId: updatedExpense.id,
           accountId: expense.accountId,
-          amount: updatedExpense.amount,
+          amount: expense.amount!,
           currency: expense.currency || "BOB",
+          exchangeRate: isForeignCurrency ? expense.exchangeRate : undefined,
           description: `Gasto Operativo (Editado): ${updatedExpense.description}`,
           date: updatedExpense.date.toISOString(),
         });
