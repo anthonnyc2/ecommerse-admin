@@ -134,6 +134,7 @@ export async function getExpenseTransactionAction(expenseId: string) {
     accountId: tx.accountId,
     currency: tx.currency,
     exchangeRate: tx.exchangeRate ?? null,
+    amount: tx.amount,
   };
 }
 

@@ -36,6 +36,8 @@ vi.mock("@/components/Breadcrumbs", () => ({
 }));
 
 const DESCRIPTION_EXPENSE = "Alquiler Marzo";
+const DESCRIPTION_USD_EXPENSE = "Compra Insumos USD";
+const SAVE_BUTTON_LABEL = "Guardar Gasto";
 
 const mockExpenses = [
   {
@@ -54,6 +56,16 @@ const mockExpenses = [
     amount: 200,
     category: "Insumos / Packaging",
     date: new Date("2024-03-05"),
+    note: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  },
+  {
+    id: "exp3",
+    description: DESCRIPTION_USD_EXPENSE,
+    amount: 104.4, // 15 USD * 6.96 exchange rate (BOB-converted value stored on Expense.amount)
+    category: "Insumos / Packaging",
+    date: new Date("2024-03-10"),
     note: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -167,7 +179,7 @@ describe("ExpensesClient Component", () => {
     });
 
     // El botón de enviar usando aria-label
-    const submitButton = screen.getByLabelText("Guardar Gasto");
+    const submitButton = screen.getByLabelText(SAVE_BUTTON_LABEL);
     fireEvent.click(submitButton);
 
     await waitFor(() => {
@@ -186,6 +198,7 @@ describe("ExpensesClient Component", () => {
       accountId: "acc1",
       currency: "BOB",
       exchangeRate: null,
+      amount: 1000,
     });
 
     render(
@@ -207,7 +220,7 @@ describe("ExpensesClient Component", () => {
     const amountInput = screen.getByDisplayValue("1000");
     fireEvent.change(amountInput, { target: { value: "1100" } });
 
-    fireEvent.click(screen.getByLabelText("Guardar Gasto"));
+    fireEvent.click(screen.getByLabelText(SAVE_BUTTON_LABEL));
 
     await waitFor(() => {
       expect(updateExpenseAction).toHaveBeenCalledWith("exp1", expect.any(FormData));
@@ -235,5 +248,39 @@ describe("ExpensesClient Component", () => {
     });
 
     expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it("no debe duplicar la conversión de moneda al editar un gasto en moneda extranjera sin modificar el monto", async () => {
+    vi.mocked(updateExpenseAction).mockResolvedValue({ success: true });
+    vi.mocked(getExpenseTransactionAction).mockResolvedValue({
+      accountId: "acc3",
+      currency: "USD",
+      exchangeRate: 6.96,
+      amount: 15,
+    });
+
+    render(
+      <ExpensesClient
+        initialExpenses={mockExpenses}
+        accounts={mockAccounts}
+        {...paginationProps}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText(`Editar ${DESCRIPTION_USD_EXPENSE}`));
+
+    // El campo de monto debe mostrar el monto NATIVO (15 USD), no el valor en Bs. (104.4)
+    const amountInput = await screen.findByDisplayValue("15");
+    expect(amountInput).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("104.4")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(SAVE_BUTTON_LABEL));
+
+    await waitFor(() => {
+      expect(updateExpenseAction).toHaveBeenCalledWith("exp3", expect.any(FormData));
+    });
+
+    const formData = vi.mocked(updateExpenseAction).mock.calls[0][1] as FormData;
+    expect(formData.get("amount")).toBe("15");
   });
 });

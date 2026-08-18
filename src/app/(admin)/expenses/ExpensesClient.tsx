@@ -52,6 +52,7 @@ export default function ExpensesClient({
 
   const [selectedAccountId, setSelectedAccountId] = useState(defaultAccount?.id || "");
   const [existingExchangeRate, setExistingExchangeRate] = useState<number | null>(null);
+  const [editingNativeAmount, setEditingNativeAmount] = useState<number | null>(null);
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
   const isForeignCurrency = !!selectedAccount && selectedAccount.currency !== "BOB";
@@ -62,6 +63,7 @@ export default function ExpensesClient({
     const tx = await getExpenseTransactionAction(expense.id);
     setSelectedAccountId(tx?.accountId || "");
     setExistingExchangeRate(tx?.exchangeRate ?? null);
+    setEditingNativeAmount(tx?.amount ?? null);
     setIsModalOpen(true);
   };
 
@@ -69,6 +71,7 @@ export default function ExpensesClient({
     setEditingExpense(null);
     setSelectedAccountId(defaultAccount?.id || "");
     setExistingExchangeRate(null);
+    setEditingNativeAmount(null);
     setIsModalOpen(true);
   };
 
@@ -296,12 +299,15 @@ export default function ExpensesClient({
 
               <div className="grid grid-cols-2 gap-4">
                 <Input
+                  key={selectedAccountId}
                   label={amountLabel}
                   type="number"
                   name="amount"
                   step="0.01"
                   required
-                  defaultValue={editingExpense?.amount || ""}
+                  defaultValue={
+                    editingExpense ? (editingNativeAmount ?? editingExpense.amount) : ""
+                  }
                   placeholder="0.00"
                 />
                 <Input
@@ -319,6 +325,7 @@ export default function ExpensesClient({
 
               {isForeignCurrency && (
                 <Input
+                  key={selectedAccountId}
                   label={`Tasa de Cambio (${selectedAccount!.currency} → Bs.)`}
                   type="number"
                   name="exchangeRate"
