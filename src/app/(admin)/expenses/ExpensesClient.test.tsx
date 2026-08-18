@@ -19,10 +19,16 @@ vi.mock("./actions", () => ({
   createExpenseAction: vi.fn(),
   updateExpenseAction: vi.fn(),
   deleteExpenseAction: vi.fn(),
+  getExpenseTransactionAction: vi.fn(),
 }));
 
 // Importamos las acciones mockeadas
-import { createExpenseAction, updateExpenseAction, deleteExpenseAction } from "./actions";
+import {
+  createExpenseAction,
+  updateExpenseAction,
+  deleteExpenseAction,
+  getExpenseTransactionAction,
+} from "./actions";
 
 // Mock de Breadcrumbs
 vi.mock("@/components/Breadcrumbs", () => ({
@@ -119,7 +125,7 @@ describe("ExpensesClient Component", () => {
     expect(screen.getByText(/1.200/)).toBeInTheDocument();
   });
 
-  it("debe mostrar solo las cuentas en BOB en el selector de cuenta de origen", () => {
+  it("debe mostrar todas las cuentas (BOB y moneda extranjera) en el selector de cuenta de origen", () => {
     render(
       <ExpensesClient
         initialExpenses={mockExpenses}
@@ -135,8 +141,8 @@ describe("ExpensesClient Component", () => {
     expect(screen.getByText(/Caja Fuerte/i)).toBeInTheDocument();
     expect(screen.getByText(/Banco Union/i)).toBeInTheDocument();
 
-    // La cuenta USD NO debe estar
-    expect(screen.queryByText(/Caja USD/i)).not.toBeInTheDocument();
+    // La cuenta USD también debe estar disponible
+    expect(screen.getByText(/Caja USD/i)).toBeInTheDocument();
   });
 
   it("debe llamar a createExpenseAction correctamente al registrar un nuevo gasto", async () => {
@@ -176,6 +182,11 @@ describe("ExpensesClient Component", () => {
 
   it("debe cargar los datos en el modal al editar un gasto", async () => {
     vi.mocked(updateExpenseAction).mockResolvedValue({ success: true });
+    vi.mocked(getExpenseTransactionAction).mockResolvedValue({
+      accountId: "acc1",
+      currency: "BOB",
+      exchangeRate: null,
+    });
 
     render(
       <ExpensesClient
@@ -188,8 +199,8 @@ describe("ExpensesClient Component", () => {
     // Buscamos el botón de editar del primer gasto usando su aria-label único
     fireEvent.click(screen.getByLabelText(`Editar ${DESCRIPTION_EXPENSE}`));
 
-    // Verificamos que el input tenga el valor precargado
-    const descriptionInput = screen.getByDisplayValue(DESCRIPTION_EXPENSE);
+    // Verificamos que el input tenga el valor precargado (tras resolver getExpenseTransactionAction)
+    const descriptionInput = await screen.findByDisplayValue(DESCRIPTION_EXPENSE);
     expect(descriptionInput).toBeInTheDocument();
 
     // Cambiamos el monto
