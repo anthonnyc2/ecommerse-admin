@@ -1,6 +1,7 @@
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetProductCount } from "@/core/use-cases/GetProductCount";
 import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
 import { createClient } from "@/infrastructure/supabase/server";
@@ -23,11 +24,12 @@ export default async function DashboardContent({
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
   const expenseRepo = new SupabaseExpenseRepository(supabase);
+  const financialRepo = new SupabaseFinancialRepository(supabase);
 
   const allSales = await saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
 
   const [analytics, productCount, customerCount] = await Promise.all([
-    new GetFinancialAnalytics(saleRepo, expenseRepo).execute(start, end, allSales),
+    new GetFinancialAnalytics(saleRepo, expenseRepo, financialRepo).execute(start, end, allSales),
     new GetProductCount(productRepo).execute().catch(() => 0),
     saleRepo.getCustomerCount().catch(() => 0),
   ]);

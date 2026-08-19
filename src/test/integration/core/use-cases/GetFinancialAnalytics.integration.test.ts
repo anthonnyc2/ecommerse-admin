@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
 
 // Setup Supabase Client
@@ -12,7 +13,8 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 describe("GetFinancialAnalytics Integration Test", () => {
   const saleRepo = new SupabaseSaleRepository(supabase);
   const expenseRepo = new SupabaseExpenseRepository(supabase);
-  const getAnalytics = new GetFinancialAnalytics(saleRepo, expenseRepo);
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  const getAnalytics = new GetFinancialAnalytics(saleRepo, expenseRepo, financialRepo);
 
   const TEST_TAG = "analyt-test";
 
@@ -100,10 +102,7 @@ describe("GetFinancialAnalytics Integration Test", () => {
       .select("id")
       .eq("variant_id", ctx.variantId);
     for (const si of saleItemRows ?? []) {
-      await supabase
-        .from("inventory_lot_allocations")
-        .delete()
-        .eq("sale_item_id", si.id);
+      await supabase.from("inventory_lot_allocations").delete().eq("sale_item_id", si.id);
     }
     await supabase.from("inventory_movements").delete().eq("variant_id", ctx.variantId);
     await supabase.from("sale_items").delete().eq("variant_id", ctx.variantId);

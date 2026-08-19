@@ -1,6 +1,9 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
+import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { SaleWithDetails } from "../domain/entities/Sale";
+import { CurrencyType } from "../domain/entities/Account";
+import { FinancialTransaction } from "../domain/entities/Transaction";
 
 export interface FinancialAnalytics {
   totalBilled: number;
@@ -28,34 +31,60 @@ export class GetFinancialAnalytics {
   constructor(
     private saleRepository: ISaleRepository,
     private expenseRepository: IExpenseRepository,
+    private financialRepository: IFinancialRepository,
   ) {}
+
+  private convertToBob(
+    amount: number,
+    currency: CurrencyType,
+    exchangeRate?: number | null,
+  ): number {
+    if (currency === "BOB") return amount;
+    return amount * (exchangeRate ?? 0);
+  }
+
+  // Manual transactions marked affects_pnl=true fold directly into Sales
+  // (income) or OPEX (expense) — no separate "Otros Ingresos/Gastos" bucket,
+  // per the approved design (docs/superpowers/specs/2026-08-18-manual-transactions-pnl-design.md).
+  private computeManualPnlTotals(manualTransactions: FinancialTransaction[]): {
+    manualIncomeBob: number;
+    manualExpenseBob: number;
+  } {
+    const manualIncomeBob = manualTransactions
+      .filter((tx) => tx.type === "INCOME")
+      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+    const manualExpenseBob = manualTransactions
+      .filter((tx) => tx.type === "EXPENSE")
+      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+    return { manualIncomeBob, manualExpenseBob };
+  }
 
   async execute(
     startDate: string,
     endDate: string,
     existingSales?: SaleWithDetails[],
   ): Promise<FinancialAnalytics> {
-    const [sales, expenses] = await Promise.all([
+    const [sales, expenses, manualTransactions] = await Promise.all([
       existingSales
         ? Promise.resolve(existingSales)
         : this.saleRepository.getAllSales({ startDate, endDate }),
       this.expenseRepository.findByDateRange(startDate, endDate),
+      this.financialRepository.getManualPnlTransactions(startDate, endDate),
     ]);
 
     // 2. Filter out non-contributing operations
     const activeSales = sales.filter((sale) => sale.status !== "CANCELLED");
 
     // 3. Billing & Collection Metrics
-    const totalBilled = activeSales.reduce((acc, sale) => acc + Number(sale.total), 0);
-    const totalCollected = activeSales.reduce((acc, sale) => acc + Number(sale.amountPaid || 0), 0);
+    let totalBilled = activeSales.reduce((acc, sale) => acc + Number(sale.total), 0);
+    let totalCollected = activeSales.reduce((acc, sale) => acc + Number(sale.amountPaid || 0), 0);
     const totalReceivable = activeSales.reduce(
       (acc, sale) => acc + (Number(sale.total) - Number(sale.amountPaid || 0)),
       0,
     );
 
-    // 4. Net Revenue (Subtracting shipping costs as they are non-marginable operational pass-throughs)
+    // 4. Shipping (non-marginable operational pass-through)
     const totalShipping = activeSales.reduce((acc, sale) => acc + Number(sale.shipping || 0), 0);
-    const totalCollectedNet = totalCollected - totalShipping;
 
     // 5. Cost of Goods Sold (COGS)
     // Calculated from historical cost_price stored at the moment of sale
@@ -68,7 +97,7 @@ export class GetFinancialAnalytics {
     }, 0);
 
     // 6. Gross Revenue calculation (Original item prices before sale-level discounts)
-    const totalGrossRevenue = activeSales.reduce((acc, sale) => {
+    let totalGrossRevenue = activeSales.reduce((acc, sale) => {
       const subtotal = sale.items.reduce(
         (itemAcc, item) => itemAcc + item.price * item.quantity,
         0,
@@ -79,7 +108,17 @@ export class GetFinancialAnalytics {
     const totalDiscounts = activeSales.reduce((acc, sale) => acc + (Number(sale.discount) || 0), 0);
 
     // 7. Operating Expenses (OPEX)
-    const totalOpex = expenses.reduce((acc, exp) => acc + exp.amount, 0);
+    let totalOpex = expenses.reduce((acc, exp) => acc + exp.amount, 0);
+
+    // 7b. Manual transactions flagged as P&L-relevant
+    const { manualIncomeBob, manualExpenseBob } = this.computeManualPnlTotals(manualTransactions);
+    totalBilled += manualIncomeBob;
+    totalCollected += manualIncomeBob;
+    totalGrossRevenue += manualIncomeBob;
+    totalOpex += manualExpenseBob;
+
+    // Net Revenue (after manual income is folded in above)
+    const totalCollectedNet = totalCollected - totalShipping;
 
     // 8. Profitability Metrics
     // Gross Profit: (Item Revenue - Item Costs)
