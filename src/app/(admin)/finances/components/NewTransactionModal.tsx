@@ -128,6 +128,20 @@ function ManualForm({
         />
       </div>
 
+      {selectedManualAccount && selectedManualAccount.currency !== "BOB" && (
+        <Input
+          id="manual-exchange-rate"
+          label={`Tasa de Cambio (${selectedManualAccount.currency} → Bs.)`}
+          type="number"
+          name="exchangeRate"
+          step="0.0001"
+          min="0.0001"
+          required
+          placeholder="Ej: 6.96"
+          description="1 unidad de moneda extranjera equivale a cuántos Bs."
+        />
+      )}
+
       <div className="grid grid-cols-1 gap-4">
         <div className="space-y-0">
           <label
@@ -163,6 +177,24 @@ function ManualForm({
         name="date"
         description="Si dejas este campo vacío, se usará la fecha actual."
       />
+
+      <label className="flex items-start gap-3 rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 px-4 py-3 cursor-pointer">
+        <input
+          type="checkbox"
+          name="affectsPnl"
+          defaultChecked
+          className="mt-1 h-4 w-4 rounded border-card-border text-foreground focus:ring-foreground"
+        />
+        <span>
+          <span className="block font-semibold text-sm text-foreground">
+            ¿Afecta el Estado de Resultados?
+          </span>
+          <span className="block text-xs text-muted mt-0.5">
+            Desmárcalo para movimientos que no son ingreso/gasto real del negocio (ej. aporte de
+            capital, préstamo, retiro de socio).
+          </span>
+        </span>
+      </label>
 
       <SubmitButton isPending={isPending} />
     </form>

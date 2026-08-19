@@ -110,6 +110,76 @@ describe("NewTransactionModal Component", () => {
     expect(formData.get("amount")).toBe("100");
     expect(formData.get("description")).toBe("Venta de prueba");
     expect(formData.get("currency")).toBe("BOB"); // Auto-inyectado por el componente
+    expect(formData.get("affectsPnl")).toBe("on"); // Marcado por defecto
+  });
+
+  /**
+   * TEST 2b: Checkbox "¿Afecta el Estado de Resultados?"
+   */
+  it("debe permitir desmarcar '¿Afecta el Estado de Resultados?' y omitirlo del FormData", async () => {
+    vi.mocked(actions.createManualTransactionAction).mockResolvedValue({ success: true });
+
+    render(
+      <NewTransactionModal
+        isOpen={true}
+        onClose={mockOnClose}
+        accounts={mockAccounts}
+        onSuccess={mockOnSuccess}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Abonar a \/ Retirar de/i), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(/Monto/i), { target: { value: "100" } });
+    fireEvent.click(screen.getByLabelText(/¿Afecta el Estado de Resultados\?/i));
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Movimiento/i }));
+
+    await waitFor(() => {
+      expect(actions.createManualTransactionAction).toHaveBeenCalled();
+    });
+
+    const formData = vi.mocked(actions.createManualTransactionAction).mock.calls[0][0] as FormData;
+    expect(formData.get("affectsPnl")).toBeNull();
+  });
+
+  /**
+   * TEST 2c: Tasa de cambio para cuentas Manual en moneda extranjera
+   */
+  it("debe mostrar el campo de tasa de cambio solo para cuentas Manual en moneda extranjera", () => {
+    render(<NewTransactionModal isOpen={true} onClose={mockOnClose} accounts={mockAccounts} />);
+
+    expect(screen.queryByLabelText(/Tasa de Cambio/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Abonar a \/ Retirar de/i), { target: { value: "2" } });
+
+    expect(screen.getByLabelText(/Tasa de Cambio/i)).toBeInTheDocument();
+  });
+
+  it("debe enviar la tasa de cambio para una transacción manual en cuenta USD", async () => {
+    vi.mocked(actions.createManualTransactionAction).mockResolvedValue({ success: true });
+
+    render(
+      <NewTransactionModal
+        isOpen={true}
+        onClose={mockOnClose}
+        accounts={mockAccounts}
+        onSuccess={mockOnSuccess}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Abonar a \/ Retirar de/i), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText(/Monto/i), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText(/Tasa de Cambio/i), { target: { value: "6.96" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Confirmar Movimiento/i }));
+
+    await waitFor(() => {
+      expect(actions.createManualTransactionAction).toHaveBeenCalled();
+    });
+
+    const formData = vi.mocked(actions.createManualTransactionAction).mock.calls[0][0] as FormData;
+    expect(formData.get("exchangeRate")).toBe("6.96");
+    expect(formData.get("currency")).toBe("USD");
   });
 
   /**
