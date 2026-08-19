@@ -620,6 +620,44 @@ export default function AccountDetailClient({
                 />
               </div>
 
+              {editingTransaction.referenceType === "MANUAL" && (
+                <>
+                  {editingTransaction.currency !== "BOB" && (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
+                        {`Tasa de Cambio (${editingTransaction.currency} → Bs.)`}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.0001"
+                        min="0.0001"
+                        name="exchangeRate"
+                        required
+                        defaultValue={editingTransaction.exchangeRate ?? ""}
+                        className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
+                      />
+                    </div>
+                  )}
+                  <label className="flex items-start gap-3 rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 px-4 py-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="affectsPnl"
+                      defaultChecked={editingTransaction.affectsPnl}
+                      className="mt-1 h-4 w-4 rounded border-card-border text-foreground focus:ring-foreground"
+                    />
+                    <span>
+                      <span className="block font-semibold text-sm text-foreground">
+                        ¿Afecta el Estado de Resultados?
+                      </span>
+                      <span className="block text-xs text-muted mt-0.5">
+                        Desmárcalo para movimientos que no son ingreso/gasto real del negocio (ej.
+                        aporte de capital, préstamo, retiro de socio).
+                      </span>
+                    </span>
+                  </label>
+                </>
+              )}
+
               <div className="pt-4">
                 <Button
                   type="submit"
