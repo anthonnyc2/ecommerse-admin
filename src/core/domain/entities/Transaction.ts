@@ -2,12 +2,7 @@ import { CurrencyType } from "./Account";
 
 export type TransactionType = "INCOME" | "EXPENSE";
 export type ReferenceType =
-  | "SALE"
-  | "OPEX"
-  | "PURCHASE_ORDER"
-  | "MANUAL"
-  | "TRANSFER"
-  | "INITIAL_BALANCE";
+  "SALE" | "OPEX" | "PURCHASE_ORDER" | "MANUAL" | "TRANSFER" | "INITIAL_BALANCE";
 
 export interface FinancialTransaction {
   id: string; // UUID
@@ -21,6 +16,7 @@ export interface FinancialTransaction {
   exchangeRate?: number | null;
   description?: string | null;
   createdAt: string;
+  affectsPnl: boolean;
 }
 
 export interface CreateTransactionInput {
@@ -33,4 +29,5 @@ export interface CreateTransactionInput {
   exchangeRate?: number | null;
   description?: string | null;
   createdAt?: string;
+  affectsPnl?: boolean;
 }

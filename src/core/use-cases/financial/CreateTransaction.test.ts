@@ -77,6 +77,7 @@ describe("CreateTransaction Use Case", () => {
       ...validInput,
       runningBalance: 100,
       createdAt: new Date().toISOString(),
+      affectsPnl: true,
     };
 
     vi.mocked(mockFinancialRepo.getAccountById).mockResolvedValue(mockAccount);

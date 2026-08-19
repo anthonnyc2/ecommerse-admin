@@ -220,6 +220,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         reference_id: input.referenceId || null,
         exchange_rate: input.exchangeRate || null,
         description: input.description || null,
+        affects_pnl: input.affectsPnl ?? true,
         ...(input.createdAt ? { created_at: input.createdAt } : {}),
       })
       .select()
@@ -283,6 +284,25 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     return (data ?? []).map((row) => this.mapToTransaction(row));
   }
 
+  async getManualPnlTransactions(
+    startDate: string,
+    endDate: string,
+  ): Promise<FinancialTransaction[]> {
+    const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+
+    const { data, error } = await this.supabase
+      .from("financial_transactions")
+      .select("*")
+      .eq("reference_type", "MANUAL")
+      .eq("affects_pnl", true)
+      .gte("created_at", start)
+      .lte("created_at", end);
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => this.mapToTransaction(row));
+  }
+
   async deleteTransactionByReference(referenceType: string, referenceId: string): Promise<void> {
     const { data: affected, error: fetchError } = await this.supabase
       .from("financial_transactions")
@@ -336,6 +356,8 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
         reference_type: input.referenceType as ReferenceType,
         reference_id: input.referenceId,
         description: input.description,
+        affects_pnl: input.affectsPnl,
+        exchange_rate: input.exchangeRate,
       })
       .eq("id", id)
       .select()
@@ -428,6 +450,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     exchange_rate: number | null;
     description: string | null;
     created_at: string;
+    affects_pnl: boolean;
   }): FinancialTransaction {
     return {
       id: raw.id,
@@ -441,6 +464,7 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
       exchangeRate: raw.exchange_rate ? Number(raw.exchange_rate) : undefined,
       description: raw.description,
       createdAt: raw.created_at,
+      affectsPnl: raw.affects_pnl,
     };
   }
 

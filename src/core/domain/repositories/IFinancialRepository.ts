@@ -52,6 +52,8 @@ export interface IFinancialRepository {
     referenceType: ReferenceType,
     referenceId: string,
   ): Promise<FinancialTransaction[]>;
+  /** Transacciones MANUAL marcadas como relevantes para el Estado de Resultados, en un rango de fechas. */
+  getManualPnlTransactions(startDate: string, endDate: string): Promise<FinancialTransaction[]>;
   createTransaction(input: CreateTransactionInput): Promise<FinancialTransaction>;
   updateTransaction(
     id: string,
