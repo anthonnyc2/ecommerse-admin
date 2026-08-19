@@ -1,8 +1,15 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { IInventoryRepository } from "@/core/domain/repositories/IInventoryRepository";
-import { Inventory, InventoryMovement, MovementType } from "@/core/domain/entities/Inventory";
-import { DbInventoryWithRelations, DbMovement } from "./types";
+import {
+  AdjustmentReason,
+  Inventory,
+  InventoryMovement,
+  MovementType,
+} from "@/core/domain/entities/Inventory";
+import { DbInventoryWithRelations, DbMovement, DbShrinkageMovement } from "./types";
+
+const SHRINKAGE_REASONS: AdjustmentReason[] = ["LOSS", "DAMAGE", "THEFT"];
 
 export class SupabaseInventoryRepository implements IInventoryRepository {
   constructor(private supabase: SupabaseClient) {}
@@ -212,6 +219,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     quantity: number,
     type: MovementType,
     referenceId?: string,
+    reason?: AdjustmentReason,
   ): Promise<Inventory> {
     const supabase = this.supabase;
 
@@ -221,6 +229,7 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       p_unit_cost_bs: 0,
       p_note: referenceId ?? null,
       p_movement_type: type,
+      p_adjustment_reason: reason ?? null,
     });
 
     if (error) throw new Error(`Inventory adjustment failed: ${error.message}`);
@@ -256,8 +265,42 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       type: item.type as MovementType,
       quantity: item.quantity,
       referenceId: item.reference_id || undefined,
+      adjustmentReason: item.adjustment_reason,
       createdAt: item.created_at,
     }));
+  }
+
+  async getShrinkageValue(
+    startDate: string,
+    endDate: string,
+  ): Promise<{ totalValue: number; totalUnits: number }> {
+    const { data, error } = await this.supabase
+      .from("inventory_movements")
+      .select(
+        `
+        inventory_lot_allocations (
+          quantity,
+          inventory_lots ( unit_cost_bs )
+        )
+      `,
+      )
+      .eq("type", "ADJUSTMENT")
+      .in("adjustment_reason", SHRINKAGE_REASONS)
+      .gte("created_at", startDate)
+      .lte("created_at", endDate);
+
+    if (error) throw new Error(error.message);
+
+    return (data as unknown as DbShrinkageMovement[]).reduce(
+      (acc, movement) => {
+        for (const allocation of movement.inventory_lot_allocations) {
+          acc.totalUnits += allocation.quantity;
+          acc.totalValue += allocation.quantity * (allocation.inventory_lots?.unit_cost_bs ?? 0);
+        }
+        return acc;
+      },
+      { totalValue: 0, totalUnits: 0 },
+    );
   }
 
   getVariantDetail = cache(

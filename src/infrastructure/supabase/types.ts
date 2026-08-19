@@ -63,6 +63,8 @@ export interface DbInventory {
   updated_at: string;
 }
 
+export type InventoryAdjustmentReason = "LOSS" | "DAMAGE" | "THEFT" | "CORRECTION";
+
 export interface DbMovement {
   id: string;
   variant_id: string;
@@ -70,6 +72,7 @@ export interface DbMovement {
   quantity: number;
   reference_id: string | null;
   created_at: string;
+  adjustment_reason: InventoryAdjustmentReason | null;
 }
 
 export interface DbCustomer {
@@ -188,6 +191,13 @@ export interface DbInventoryWithRelations extends DbInventory {
         };
       })
     | null;
+}
+
+export interface DbShrinkageMovement {
+  inventory_lot_allocations: {
+    quantity: number;
+    inventory_lots: { unit_cost_bs: number } | null;
+  }[];
 }
 
 export interface DbSaleWithRelations extends DbSale {

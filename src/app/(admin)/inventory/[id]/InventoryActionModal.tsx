@@ -1,10 +1,17 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { inventoryAdjustmentAction } from "../actions";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+
+const ADJUSTMENT_REASONS = [
+  { value: "LOSS", label: "Pérdida" },
+  { value: "DAMAGE", label: "Daño" },
+  { value: "THEFT", label: "Robo" },
+  { value: "CORRECTION", label: "Corrección" },
+] as const;
 
 interface Props {
   variantId: string;
@@ -18,12 +25,15 @@ export default function InventoryActionModal({ variantId, sku, mode, onClose }: 
     inventoryAdjustmentAction,
     null as { error?: string; success?: boolean } | null,
   );
+  const [quantity, setQuantity] = useState("");
 
   useEffect(() => {
     if (state?.success) {
       onClose();
     }
   }, [state, onClose]);
+
+  const isShrinkage = mode === "ADJUSTMENT" && Number(quantity) < 0;
 
   const title = mode === "RESTOCK" ? "Ingresar Mercadería" : "Ajustar Stock Manual";
   const description =
@@ -71,10 +81,39 @@ export default function InventoryActionModal({ variantId, sku, mode, onClose }: 
             id="quantity"
             name="quantity"
             required
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
             label={`Cantidad a ${mode === "RESTOCK" ? "Añadir" : "Ajustar"}`}
             placeholder={mode === "RESTOCK" ? "Ej: 10" : "Ej: -2 para una reducción en stock"}
             className="font-black"
           />
+
+          {isShrinkage && (
+            <div>
+              <label
+                htmlFor="reason"
+                className="block text-[10px] font-black text-muted uppercase mb-2 tracking-widest ml-1"
+              >
+                Motivo <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="reason"
+                name="reason"
+                required
+                defaultValue=""
+                className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all appearance-none"
+              >
+                <option value="" disabled>
+                  Selecciona un motivo
+                </option>
+                {ADJUSTMENT_REASONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="pt-4 flex gap-3">
             <Button type="button" onClick={onClose} variant="secondary" className="flex-1">

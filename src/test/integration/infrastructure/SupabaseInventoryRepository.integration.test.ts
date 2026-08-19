@@ -180,6 +180,35 @@ describe("SupabaseInventoryRepository Integration (Infraestructura)", () => {
     });
   });
 
+  describe("getShrinkageValue (mermas valorizadas)", () => {
+    it("valoriza solo los ajustes LOSS/DAMAGE/THEFT, excluyendo CORRECTION", async () => {
+      const ctx = await setupTestData();
+      try {
+        await repository.updateStock(ctx.blueVariantId, 10, "RESTOCK");
+
+        // El lote se crea con unit_cost_bs=0 vía updateStock; se fija un costo
+        // conocido para poder verificar la valorización.
+        await supabase
+          .from("inventory_lots")
+          .update({ unit_cost_bs: 25 })
+          .eq("variant_id", ctx.blueVariantId);
+
+        await repository.updateStock(ctx.blueVariantId, -3, "ADJUSTMENT", undefined, "LOSS");
+        await repository.updateStock(ctx.blueVariantId, -2, "ADJUSTMENT", undefined, "CORRECTION");
+
+        const startDate = new Date(Date.now() - 60_000).toISOString();
+        const endDate = new Date(Date.now() + 60_000).toISOString();
+
+        const { totalValue, totalUnits } = await repository.getShrinkageValue(startDate, endDate);
+
+        expect(totalUnits).toBe(3);
+        expect(totalValue).toBe(75); // 3 unidades * 25 Bs
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+  });
+
   describe("consultas complejas (getAllStock / getVariantDetail)", () => {
     it("debería asociar la imagen correcta según el color de la variante", async () => {
       const ctx = await setupTestData();

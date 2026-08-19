@@ -1,4 +1,9 @@
-import { Inventory, InventoryMovement, MovementType } from "../entities/Inventory";
+import {
+  AdjustmentReason,
+  Inventory,
+  InventoryMovement,
+  MovementType,
+} from "../entities/Inventory";
 
 export interface IInventoryRepository {
   getStockByVariant(variantId: string): Promise<Inventory | null>;
@@ -39,9 +44,17 @@ export interface IInventoryRepository {
     quantity: number,
     type: MovementType,
     referenceId?: string,
+    reason?: AdjustmentReason,
   ): Promise<Inventory>;
   getMovementsByVariant(variantId: string): Promise<InventoryMovement[]>;
   getVariantDetail(
     variantId: string,
   ): Promise<import("../entities/Inventory").VariantDetail | null>;
+  getShrinkageValue(
+    startDate: string,
+    endDate: string,
+  ): Promise<{
+    totalValue: number;
+    totalUnits: number;
+  }>;
 }

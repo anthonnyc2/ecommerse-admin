@@ -104,7 +104,7 @@ describe("UpdateStock (Integración Inventario)", () => {
     const ctx = await setupTestData(20);
     try {
       // Disminuir 5 unidades
-      await useCase.execute(ctx.variantId, -5, "ADJUSTMENT");
+      await useCase.execute(ctx.variantId, -5, "ADJUSTMENT", undefined, "LOSS");
 
       const { data: inventory } = await supabase
         .from("inventory")
@@ -128,9 +128,9 @@ describe("UpdateStock (Integración Inventario)", () => {
       // short by N units" desde la RPC porque no hay lotes con suficiente
       // remaining_quantity. El aggregate-stock CHECK constraint solo dispara
       // si la lógica de lotes permitiera dejar aggregate stock negativo.
-      await expect(useCase.execute(ctx.variantId, illegalAdjustment, "ADJUSTMENT")).rejects.toThrow(
-        /short by|check_stock_not_negative/,
-      );
+      await expect(
+        useCase.execute(ctx.variantId, illegalAdjustment, "ADJUSTMENT", undefined, "LOSS"),
+      ).rejects.toThrow(/short by|check_stock_not_negative/);
     } finally {
       await cleanupTestData(ctx);
     }

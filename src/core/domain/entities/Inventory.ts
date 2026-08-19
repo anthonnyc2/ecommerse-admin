@@ -4,7 +4,9 @@ export interface Inventory {
   updatedAt?: string;
 }
 
-export type MovementType = 'SALE' | 'RESTOCK' | 'ADJUSTMENT' | 'RETURN';
+export type MovementType = "SALE" | "RESTOCK" | "ADJUSTMENT" | "RETURN";
+
+export type AdjustmentReason = "LOSS" | "DAMAGE" | "THEFT" | "CORRECTION";
 
 export interface InventoryMovement {
   id: string;
@@ -12,6 +14,7 @@ export interface InventoryMovement {
   type: MovementType;
   quantity: number;
   referenceId?: string;
+  adjustmentReason?: AdjustmentReason | null;
   createdAt?: string;
 }
 
