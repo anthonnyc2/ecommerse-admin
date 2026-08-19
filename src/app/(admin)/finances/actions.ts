@@ -118,6 +118,7 @@ export async function createManualTransactionAction(formData: FormData) {
   const currency = formData.get("currency") as FinanceCurrencyType;
   const referenceType = formData.get("referenceType") as FinanceReferenceType;
   const exchangeRateStr = formData.get("exchangeRate") as string | null;
+  const affectsPnl = formData.get("affectsPnl") === "on";
   const description = formData.get("description") as string;
   const dateStr = formData.get("date") as string | null;
 
@@ -130,6 +131,9 @@ export async function createManualTransactionAction(formData: FormData) {
     // Basic validation
     if (amount <= 0) return { error: "El monto debe ser numérico y mayor a 0." };
     if (!accountId) return { error: "Debes seleccionar una cuenta." };
+    if (currency !== "BOB" && !(exchangeRateStr && parseFloat(exchangeRateStr) > 0)) {
+      return { error: "La tasa de cambio es obligatoria para cuentas en moneda extranjera." };
+    }
 
     await repo.createTransaction({
       accountId,
@@ -138,6 +142,7 @@ export async function createManualTransactionAction(formData: FormData) {
       currency,
       referenceType,
       exchangeRate: exchangeRateStr ? parseFloat(exchangeRateStr) : null,
+      affectsPnl,
       description: description || "Transacción manual",
       createdAt,
     });
@@ -205,9 +210,14 @@ export async function updateTransactionAction(id: string, formData: FormData) {
   const currency = formData.get("currency") as FinanceCurrencyType;
   const referenceType = formData.get("referenceType") as ReferenceType;
   const description = formData.get("description") as string;
+  const exchangeRateStr = formData.get("exchangeRate") as string | null;
+  const isManual = referenceType === "MANUAL";
 
   try {
     if (amount <= 0) return { error: "El monto debe ser mayor a 0." };
+    if (isManual && currency !== "BOB" && !(exchangeRateStr && parseFloat(exchangeRateStr) > 0)) {
+      return { error: "La tasa de cambio es obligatoria para cuentas en moneda extranjera." };
+    }
 
     await repo.updateTransaction(id, {
       accountId,
@@ -216,6 +226,12 @@ export async function updateTransactionAction(id: string, formData: FormData) {
       currency,
       referenceType,
       description,
+      ...(isManual
+        ? {
+            affectsPnl: formData.get("affectsPnl") === "on",
+            exchangeRate: exchangeRateStr ? parseFloat(exchangeRateStr) : null,
+          }
+        : {}),
     });
   } catch (error) {
     Sentry.captureException(error);
