@@ -222,4 +222,78 @@ describe("GetFinancialAnalytics Integration Test", () => {
       await cleanupTestData(ctx);
     }
   });
+
+  it("debería incluir transacciones MANUAL con affects_pnl=true convertidas a BOB, e ignorar las marcadas como false", async () => {
+    const ctx = await setupTestData();
+    const day = Math.floor(Math.random() * 28) + 1;
+    const testDate = `2098-11-${day.toString().padStart(2, "0")}`;
+
+    const { data: usdAccount, error: usdAccError } = await supabase
+      .from("financial_accounts")
+      .insert({ name: `Analyt USD ${Date.now()}`, type: "BANK", currency: "USD" })
+      .select()
+      .single();
+    if (usdAccError) throw new Error(`USD account setup failed: ${usdAccError.message}`);
+
+    try {
+      // Fondeo inicial de la cuenta USD (INITIAL_BALANCE queda fuera del filtro
+      // reference_type='MANUAL' de getManualPnlTransactions, así que no afecta los totales).
+      await financialRepo.createTransaction({
+        accountId: usdAccount.id,
+        type: "INCOME",
+        amount: 100,
+        currency: "USD",
+        referenceType: "INITIAL_BALANCE",
+        description: "Fondeo de prueba",
+        createdAt: `${testDate}T08:00:00Z`,
+      });
+
+      // Manual income en BOB, affects_pnl=true (default) -> debe sumar a Ventas
+      await financialRepo.createTransaction({
+        accountId: ctx.accountId,
+        type: "INCOME",
+        amount: 30,
+        currency: "BOB",
+        referenceType: "MANUAL",
+        description: "Reembolso proveedor",
+        createdAt: `${testDate}T09:00:00Z`,
+      });
+
+      // Manual expense en USD con tasa de cambio -> debe sumar a OPEX convertido a BOB
+      await financialRepo.createTransaction({
+        accountId: usdAccount.id,
+        type: "EXPENSE",
+        amount: 10,
+        currency: "USD",
+        referenceType: "MANUAL",
+        exchangeRate: 7,
+        description: "Comisión en efectivo",
+        createdAt: `${testDate}T09:30:00Z`,
+      });
+
+      // Manual income marcado affects_pnl=false -> NO debe sumar (ej. aporte de capital)
+      await financialRepo.createTransaction({
+        accountId: ctx.accountId,
+        type: "INCOME",
+        amount: 500,
+        currency: "BOB",
+        referenceType: "MANUAL",
+        affectsPnl: false,
+        description: "Aporte de capital",
+        createdAt: `${testDate}T10:00:00Z`,
+      });
+
+      const result = await getAnalytics.execute(testDate, testDate);
+
+      expect(result.totalBilled).toBe(30);
+      expect(result.totalCollected).toBe(30);
+      expect(result.totalGrossRevenue).toBe(30);
+      expect(result.totalOpex).toBe(70); // 10 USD * 7
+      expect(result.netUtility).toBe(30 - 70);
+    } finally {
+      await supabase.from("financial_transactions").delete().eq("account_id", usdAccount.id);
+      await supabase.from("financial_accounts").delete().eq("id", usdAccount.id);
+      await cleanupTestData(ctx);
+    }
+  });
 });
