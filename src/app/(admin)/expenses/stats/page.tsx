@@ -2,6 +2,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetExpenseStats } from "@/core/use-cases/GetExpenseStats";
 import StatsClient from "./StatsClient";
 import { getCurrentMonthRange } from "@/lib/utils/date";
@@ -26,7 +27,8 @@ export default async function ExpenseStatsPage({ searchParams }: PageProps) {
   const expensesRepo = new SupabaseExpenseRepository(supabase);
   const salesRepo = new SupabaseSaleRepository(supabase);
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
-  const useCase = new GetExpenseStats(expensesRepo, salesRepo, inventoryRepo);
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  const useCase = new GetExpenseStats(expensesRepo, salesRepo, inventoryRepo, financialRepo);
   const stats = await useCase.execute(startDate, endDate);
 
   return (

@@ -1,6 +1,11 @@
 import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
+import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
+import { FinancialTransaction } from "../domain/entities/Transaction";
+import { CurrencyType } from "../domain/entities/Account";
+
+const MANUAL_EXPENSE_CATEGORY = "Transacción Manual";
 
 export interface ExpenseStatsResult {
   expenses: {
@@ -30,6 +35,7 @@ export class GetExpenseStats {
     private expenseRepository: IExpenseRepository,
     private saleRepository: ISaleRepository,
     private inventoryRepository: IInventoryRepository,
+    private financialRepository: IFinancialRepository,
   ) {}
 
   async execute(startDate: string, endDate: string): Promise<ExpenseStatsResult> {
@@ -42,6 +48,8 @@ export class GetExpenseStats {
       prevCategoryMetrics,
       currentShrinkage,
       prevShrinkage,
+      currentManualTransactions,
+      prevManualTransactions,
     ] = await Promise.all([
       this.expenseRepository.findByDateRange(startDate, endDate),
       this.saleRepository.getSalesMetricsByCategory(startDate, endDate),
@@ -49,6 +57,8 @@ export class GetExpenseStats {
       this.saleRepository.getSalesMetricsByCategory(previousStart, previousEnd),
       this.inventoryRepository.getShrinkageValue(startDate, endDate),
       this.inventoryRepository.getShrinkageValue(previousStart, previousEnd),
+      this.financialRepository.getManualPnlTransactions(startDate, endDate),
+      this.financialRepository.getManualPnlTransactions(previousStart, previousEnd),
     ]);
 
     const currentSales = await this.saleRepository.getAllSales({ startDate, endDate });
@@ -64,14 +74,20 @@ export class GetExpenseStats {
       .filter((s) => s.status !== "CANCELLED")
       .reduce((acc, s) => acc + (Number(s.discount) || 0), 0);
 
-    const currentExpensesWithVirtuals = this.addVirtualShrinkage(
-      this.addVirtualDiscount(currentExpenses, currentTotalDiscounts),
-      currentShrinkage.totalValue,
-    );
-    const prevExpensesWithVirtuals = this.addVirtualShrinkage(
-      this.addVirtualDiscount(prevExpenses, prevTotalDiscounts),
-      prevShrinkage.totalValue,
-    );
+    const currentExpensesWithVirtuals = [
+      ...this.addVirtualShrinkage(
+        this.addVirtualDiscount(currentExpenses, currentTotalDiscounts),
+        currentShrinkage.totalValue,
+      ),
+      ...this.mapManualExpenseTransactions(currentManualTransactions),
+    ];
+    const prevExpensesWithVirtuals = [
+      ...this.addVirtualShrinkage(
+        this.addVirtualDiscount(prevExpenses, prevTotalDiscounts),
+        prevShrinkage.totalValue,
+      ),
+      ...this.mapManualExpenseTransactions(prevManualTransactions),
+    ];
 
     const currentTotalAmount = currentExpensesWithVirtuals.reduce((sum, e) => sum + e.amount, 0);
     const prevTotalAmount = prevExpensesWithVirtuals.reduce((sum, e) => sum + e.amount, 0);
@@ -147,6 +163,32 @@ export class GetExpenseStats {
       });
     }
     return result;
+  }
+
+  private convertToBob(
+    amount: number,
+    currency: CurrencyType,
+    exchangeRate?: number | null,
+  ): number {
+    if (currency === "BOB") return amount;
+    return amount * (exchangeRate ?? 0);
+  }
+
+  // Manual transactions marked affects_pnl=true, type EXPENSE. Each keeps its
+  // own real description/date instead of being aggregated into a single
+  // virtual line, since (unlike discounts/shrinkage) they're already
+  // individual transactions.
+  private mapManualExpenseTransactions(transactions: FinancialTransaction[]) {
+    return transactions
+      .filter((tx) => tx.type === "EXPENSE")
+      .map((tx) => ({
+        id: tx.id,
+        description: tx.description || "Egreso manual",
+        amount: this.convertToBob(tx.amount, tx.currency, tx.exchangeRate),
+        category: MANUAL_EXPENSE_CATEGORY,
+        date: new Date(tx.createdAt),
+        note: "Transacción manual marcada como relevante para el Estado de Resultados",
+      }));
   }
 
   private computePreviousPeriod(startDate: string, endDate: string) {
