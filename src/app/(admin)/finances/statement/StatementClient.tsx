@@ -11,14 +11,13 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
-import { formatToZonedISODate } from "@/lib/utils/date";
 import { IncomeStatementResult } from "@/core/use-cases/GetIncomeStatement";
 import { PNL_BUCKETS } from "@/lib/expense-constants";
 
 interface Props {
   statement: IncomeStatementResult;
-  startDate: Date;
-  endDate: Date;
+  startDate: string;
+  endDate: string;
 }
 
 function DeltaBadge({ value }: { value: number }) {
@@ -100,10 +99,7 @@ function StatementRow({
 export default function StatementClient({ statement, startDate, endDate }: Props) {
   const router = useRouter();
 
-  const [dateRange, setDateRange] = useState({
-    start: formatToZonedISODate(startDate),
-    end: formatToZonedISODate(endDate),
-  });
+  const [dateRange, setDateRange] = useState({ start: startDate, end: endDate });
 
   const handleFilter = () => {
     router.push(`/finances/statement?start=${dateRange.start}&end=${dateRange.end}`);

@@ -29,15 +29,14 @@ import {
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
-import { formatToZonedISODate } from "@/lib/utils/date";
 import { SalesStatsResult } from "@/core/use-cases/GetSalesStats";
 
 type ChartValue = number | string | readonly (string | number)[] | undefined;
 
 interface Props {
   stats: SalesStatsResult;
-  startDate: Date;
-  endDate: Date;
+  startDate: string;
+  endDate: string;
 }
 
 const COLORS = [
@@ -127,10 +126,7 @@ function KpiCard({
 export default function SalesStatsClient({ stats, startDate, endDate }: Props) {
   const router = useRouter();
 
-  const [dateRange, setDateRange] = useState({
-    start: formatToZonedISODate(startDate),
-    end: formatToZonedISODate(endDate),
-  });
+  const [dateRange, setDateRange] = useState({ start: startDate, end: endDate });
 
   const handleFilter = () => {
     router.push(`/sales/stats?start=${dateRange.start}&end=${dateRange.end}`);

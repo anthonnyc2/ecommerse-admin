@@ -33,11 +33,5 @@ export default async function IncomeStatementPage({
   const useCase = new GetIncomeStatement(saleRepo, expenseRepo, inventoryRepo, financialRepo);
   const statement = await useCase.execute(startDate, endDate);
 
-  return (
-    <StatementClient
-      statement={statement}
-      startDate={new Date(startDate)}
-      endDate={new Date(endDate)}
-    />
-  );
+  return <StatementClient statement={statement} startDate={startDate} endDate={endDate} />;
 }

@@ -29,7 +29,5 @@ export default async function SalesStatsPage({
   const useCase = new GetSalesStats(repo, financialRepo);
   const stats = await useCase.execute(startDate, endDate);
 
-  return (
-    <SalesStatsClient stats={stats} startDate={new Date(startDate)} endDate={new Date(endDate)} />
-  );
+  return <SalesStatsClient stats={stats} startDate={startDate} endDate={endDate} />;
 }
