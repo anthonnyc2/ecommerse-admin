@@ -166,11 +166,17 @@ export class SupabaseProductRepository implements IProductRepository {
     const from = (options.page - 1) * options.limit;
     const to = from + options.limit - 1;
 
+    // A plain (left-joined) product_variants embed only filters the nested
+    // array when `.eq("product_variants.color", …)` is applied — it does not
+    // exclude the parent product row. `!inner` makes the color filter also
+    // exclude products with no matching variant.
+    const variantsEmbed = options.color ? "product_variants!inner" : "product_variants";
+
     let query = this.supabase.from("products").select(
       `
         *,
         categories (code),
-        product_variants (*, inventory(*)),
+        ${variantsEmbed} (*, inventory(*)),
         product_images (*)
       `,
       { count: "exact" },

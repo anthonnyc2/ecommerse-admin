@@ -204,6 +204,47 @@ describe("SupabaseProductRepository Integration (Catálogo & Productos)", () => 
     });
   });
 
+  describe("Listado Admin (getPaginatedProducts)", () => {
+    it("debería excluir productos sin una variante del color filtrado", async () => {
+      const ctx = await setupTestData();
+      try {
+        // El producto de prueba tiene 2 variantes: una del color único generado
+        // (v1) y otra "Rojo" (v2). Filtrar por el color único no debe devolver
+        // ningún otro producto de la base real (el nombre es irrepetible), y
+        // el array de variantes del producto encontrado debe incluir solo v1.
+        const result = await repository.getPaginatedProducts({
+          page: 1,
+          limit: 50,
+          color: `Color-${ctx.suffix}`,
+        });
+
+        expect(result.products.map((p) => p.id)).toEqual([ctx.activeProdId]);
+        expect(result.total).toBe(1);
+        expect(result.products[0].variants).toHaveLength(1);
+        expect(result.products[0].variants[0].id).toBe(ctx.v1Id);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+
+    it("sin filtro de color debería devolver el producto con todas sus variantes", async () => {
+      const ctx = await setupTestData();
+      try {
+        const result = await repository.getPaginatedProducts({
+          page: 1,
+          limit: 50,
+          category: `Cat-${ctx.suffix}`,
+          status: "active",
+        });
+
+        expect(result.products.map((p) => p.id)).toEqual([ctx.activeProdId]);
+        expect(result.products[0].variants).toHaveLength(2);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+  });
+
   describe("Gestión de Medios & Admin", () => {
     it("debería fallar al duplicar un SKU durante updateVariant", async () => {
       const ctx = await setupTestData();
