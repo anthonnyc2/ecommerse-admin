@@ -447,6 +447,21 @@ El sistema gestiona la tesorería de forma centralizada en `financial_transactio
 - **Identificación Única (CRM)**: El **número de teléfono** es el identificador primario de los clientes. El sistema impide duplicados para mantener un historial de deudas limpio.
 - **Lógica de SKUs**: Se promueve el uso de SKUs estandarizados para facilitar la trazabilidad manual:
 
+### 5. Manejo de Zona Horaria (Timezone)
+
+El servidor de aplicación corre en UTC, pero el negocio opera en Bolivia (UTC-4). Todas las columnas de fecha/hora relevantes para reportes (`sales.created_at`, `inventory_movements.created_at`, `financial_transactions.created_at`) son `timestamptz` — internamente siempre se guardan en UTC (esto es correcto y no requiere cambios: es solo un instante universal en el tiempo, como una marca GPS).
+
+El punto crítico es cómo se **interpreta ese instante al decidir a qué día del calendario pertenece**, tanto al guardar como al consultar por rango de fechas:
+
+- **Constante `TIMEZONE`** (`src/lib/utils/date.ts`) — hoy fijada a `"America/Caracas"` (mismo offset UTC-4 que Bolivia; el nombre es heredado y no se ha renombrado, pero el offset es correcto).
+- **Al consultar por rango de fechas**: cualquier repositorio Supabase que filtre `created_at` (`timestamptz`) contra un string de fecha `"yyyy-MM-dd"` debe convertirlo primero a un límite explícito en `-04:00`, nunca pasarlo crudo ni con sufijo `Z` (UTC). Patrón usado (`SupabaseFinancialRepository.getManualPnlTransactions`/`getPaginatedTransactions`, `SupabaseSaleRepository.getAllSales`, `SupabaseInventoryRepository.getShrinkageValue`):
+  ```ts
+  const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+  const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+  ```
+- **Al calcular "hoy"/"este mes" en el servidor**: nunca usar `new Date().getFullYear()/getMonth()/getDate()` directamente (eso lee el reloj del proceso, que corre en UTC) — usar `toZonedTime(new Date(), TIMEZONE)` de `date-fns-tz` primero, para obtener los componentes de fecha ya ajustados a hora Bolivia. `getCurrentMonthRange()` (`src/lib/utils/date.ts`) sigue este patrón.
+- **Riesgo si se ignora**: un registro creado entre las 20:00 y las 23:59 hora Bolivia cae, en UTC, ya en el día siguiente. Sin el ajuste de zona horaria, esos registros quedan excluidos o mal atribuidos en reportes por rango de fechas, y el rango "mes actual" por defecto puede saltar al mes siguiente hasta 4 horas antes de tiempo respecto a Bolivia.
+
 ## Estándares de Calidad y Complejidad (SonarJS)
 
 Para asegurar la mantenibilidad a largo plazo, el proyecto sigue reglas estrictas de limpieza de código y complejidad, validadas tanto por ESLint como por las instrucciones de la IA:

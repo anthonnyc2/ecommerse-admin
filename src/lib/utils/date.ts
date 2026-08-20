@@ -67,15 +67,16 @@ export function getSimpleSubMonths(date: Date, months: number): Date {
 }
 
 /**
- * Returns the first and last day of the current month as YYYY-MM-DD strings.
- * No timezone conversion - uses simple date math so user always sees
- * the 1st to last day of the current month regardless of server timezone.
+ * Returns the first and last day of the current month as YYYY-MM-DD strings,
+ * computed in the business timezone (TIMEZONE) rather than the server's
+ * system clock — otherwise a server running in UTC rolls over to next month
+ * up to 4h early (during the last evening of the month in TIMEZONE).
  */
 export function getCurrentMonthRange(): { start: string; end: string } {
-  const now = new Date();
+  const zonedNow = toZonedTime(new Date(), TIMEZONE);
   return {
-    start: getSimpleStartOfMonth(now),
-    end: getSimpleEndOfMonth(now),
+    start: getSimpleStartOfMonth(zonedNow),
+    end: getSimpleEndOfMonth(zonedNow),
   };
 }
 

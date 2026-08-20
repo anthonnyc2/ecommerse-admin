@@ -169,12 +169,14 @@ export class SupabaseFinancialRepository implements IFinancialRepository {
     }
 
     if (startDate) {
-      query = query.gte("created_at", startDate);
+      const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+      query = query.gte("created_at", start);
     }
 
     if (endDate) {
-      // Append time to include the entire end day
-      query = query.lte("created_at", `${endDate}T23:59:59.999Z`);
+      // Append time to include the entire end day, in the business timezone (-04:00)
+      const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+      query = query.lte("created_at", end);
     }
 
     if (search) {

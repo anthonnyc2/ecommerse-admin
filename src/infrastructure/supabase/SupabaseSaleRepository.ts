@@ -6,6 +6,7 @@ import { Customer, Sale, SaleItem, SaleWithDetails } from "@/core/domain/entitie
 import { DbCustomer, DbPayment, DbSaleWithRelations } from "./types";
 import { PaymentMethod } from "@/lib/sales-constants";
 import { MESSAGES } from "@/lib/messages";
+import { TIMEZONE } from "@/lib/utils/date";
 
 interface DbSalesMetricRow {
   quantity: number;
@@ -711,7 +712,7 @@ export class SupabaseSaleRepository implements ISaleRepository {
         tagMap.set(tag, t);
       }
 
-      const dateKey = formatInTimeZone(new Date(row.created_at), "America/Caracas", "yyyy-MM-dd");
+      const dateKey = formatInTimeZone(new Date(row.created_at), TIMEZONE, "yyyy-MM-dd");
       const d = trendMap.get(dateKey) || { date: dateKey, revenue: 0, transactions: 0 };
       d.revenue += total;
       d.transactions++;
