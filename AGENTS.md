@@ -38,6 +38,10 @@ Package manager is **pnpm**. Node version: **v24.13.1** (`.nvmrc`).
 - Integration tests need a running Supabase local instance (`supabase db reset`). They are excluded from `pnpm test` — only run via `test:integration`.
 - `sentry.edge.config.ts` / `sentry.server.config.ts` — Sentry is wired through `next.config.ts`.
 
+## Git commits
+
+- Commit messages must contain **no trace of being authored by an AI model or tool** — no "Co-Authored-By: Claude"/similar trailers, no "Generated with Claude Code" text, no assistant attribution of any kind.
+
 ## Code conventions
 
 - **No `any`** — use `unknown` or define types.
