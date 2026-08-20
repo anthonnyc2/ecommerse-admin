@@ -40,7 +40,7 @@ export default async function ProductsPage({
   const repository = new SupabaseProductRepository(supabase);
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
-  const [paginatedResult, stockMap, allCategories] = await Promise.all([
+  const [paginatedResult, stockMap, allCategories, allColors] = await Promise.all([
     repository
       .getPaginatedProducts({
         page: currentPage,
@@ -55,6 +55,7 @@ export default async function ProductsPage({
       .catch(() => ({ products: [], total: 0 })),
     inventoryRepo.getStockMap().catch(() => new Map<string, number>()),
     repository.getAllCategories().catch(() => []),
+    repository.getAllColors().catch(() => []),
   ]);
 
   return (
@@ -86,6 +87,7 @@ export default async function ProductsPage({
         itemsPerPage={ITEMS_PER_PAGE}
         stockMap={stockMap}
         categories={allCategories.map((c) => c.name).sort((a, b) => a.localeCompare(b, "es"))}
+        colors={allColors.map((c) => c.name).sort((a, b) => a.localeCompare(b, "es"))}
       />
     </div>
   );

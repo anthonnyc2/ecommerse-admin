@@ -27,6 +27,7 @@ interface ProductsClientProps {
   itemsPerPage: number;
   stockMap: Map<string, number>;
   categories: string[];
+  colors: string[];
 }
 
 const calculateTotalStock = (product: ProductWithDetails, stockMap: Map<string, number>) => {
@@ -46,6 +47,7 @@ export default function ProductsClient({
   itemsPerPage,
   stockMap,
   categories,
+  colors,
 }: ProductsClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -95,10 +97,6 @@ export default function ProductsClient({
 
     router.push(url);
   };
-
-  const colors = Array.from(
-    new Set(products.flatMap((p) => p.variants.map((v) => v.color).filter(Boolean))),
-  ) as string[];
 
   return (
     <div className="space-y-2">
