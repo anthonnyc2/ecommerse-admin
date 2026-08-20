@@ -1,6 +1,6 @@
 "use client";
 
-import { VariantDetail } from "@/core/domain/entities/Inventory";
+import { InventoryMovement, VariantDetail } from "@/core/domain/entities/Inventory";
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
@@ -47,6 +47,13 @@ const getStockStatus = (stock: number): StockStatus => {
       "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-900/50",
   };
 };
+
+// inventory_movements.quantity is always stored as a positive magnitude
+// (see adjust_inventory_lot_aware); direction must be derived from `type`,
+// and for ADJUSTMENT specifically from whether a shrinkage reason was given
+// (the modal only sends adjustmentReason when the entered quantity is negative).
+const isStockReduction = (mov: InventoryMovement): boolean =>
+  mov.type === "SALE" || (mov.type === "ADJUSTMENT" && mov.adjustmentReason != null);
 
 export default function VariantDetailClient({ detail }: Props) {
   const [modalMode, setModalMode] = useState<"RESTOCK" | "ADJUSTMENT" | null>(null);
@@ -204,9 +211,9 @@ export default function VariantDetailClient({ detail }: Props) {
                     </div>
                     <div className="text-right">
                       <p
-                        className={`text-sm font-black ${mov.quantity > 0 ? "text-green-600" : "text-red-600"}`}
+                        className={`text-sm font-black ${isStockReduction(mov) ? "text-red-600" : "text-green-600"}`}
                       >
-                        {mov.quantity > 0 ? "+" : ""}
+                        {isStockReduction(mov) ? "-" : "+"}
                         {mov.quantity}
                       </p>
                       {mov.referenceId && (
