@@ -54,6 +54,14 @@ export function getSimpleEndOfDay(date: Date = new Date()): string {
   return getSimpleDate(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+export function getSimpleStartOfYear(date: Date = new Date()): string {
+  return getSimpleDate(date.getFullYear(), 0, 1);
+}
+
+export function getSimpleEndOfYear(date: Date = new Date()): string {
+  return getSimpleDate(date.getFullYear(), 11, 31);
+}
+
 export function getSimpleSubDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setDate(result.getDate() - days);

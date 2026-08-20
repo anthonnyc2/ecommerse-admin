@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  CalendarIcon,
-  DocumentChartBarIcon,
-  ArrowUpIcon,
-  ArrowDownIcon,
-} from "@heroicons/react/24/outline";
+import { useRouter, useSearchParams } from "next/navigation";
+import { DocumentChartBarIcon, ArrowUpIcon, ArrowDownIcon } from "@heroicons/react/24/outline";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import {
+  getSimpleStartOfMonth,
+  getSimpleEndOfMonth,
+  getSimpleSubMonths,
+  getSimpleStartOfYear,
+  getSimpleEndOfYear,
+} from "@/lib/utils/date";
 import { IncomeStatementResult } from "@/core/use-cases/GetIncomeStatement";
 import { PNL_BUCKETS } from "@/lib/expense-constants";
 
@@ -18,6 +21,34 @@ interface Props {
   statement: IncomeStatementResult;
   startDate: string;
   endDate: string;
+}
+
+type NamedPreset = "currentMonth" | "lastMonth" | "lastQuarter" | "currentYear";
+type Preset = NamedPreset | "custom";
+
+const PRESET_ORDER: NamedPreset[] = ["currentMonth", "lastMonth", "lastQuarter", "currentYear"];
+
+const PRESET_LABELS: Record<NamedPreset, string> = {
+  currentMonth: "Mes en Curso",
+  lastMonth: "Mes Pasado",
+  lastQuarter: "Último Trimestre",
+  currentYear: "Año en Curso",
+};
+
+function computePresetRange(preset: NamedPreset): { start: string; end: string } {
+  const now = new Date();
+  if (preset === "lastMonth") {
+    const lastMonth = getSimpleSubMonths(now, 1);
+    return { start: getSimpleStartOfMonth(lastMonth), end: getSimpleEndOfMonth(lastMonth) };
+  }
+  if (preset === "lastQuarter") {
+    const quarterStart = getSimpleSubMonths(now, 2);
+    return { start: getSimpleStartOfMonth(quarterStart), end: getSimpleEndOfMonth(now) };
+  }
+  if (preset === "currentYear") {
+    return { start: getSimpleStartOfYear(now), end: getSimpleEndOfYear(now) };
+  }
+  return { start: getSimpleStartOfMonth(now), end: getSimpleEndOfMonth(now) };
 }
 
 function DeltaBadge({ value }: { value: number }) {
@@ -98,11 +129,34 @@ function StatementRow({
 
 export default function StatementClient({ statement, startDate, endDate }: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
-  const [dateRange, setDateRange] = useState({ start: startDate, end: endDate });
+  const [customRange, setCustomRange] = useState({ start: startDate, end: endDate });
+  const [isCustom, setIsCustom] = useState(() => searchParams.get("preset") === "custom");
 
-  const handleFilter = () => {
-    router.push(`/finances/statement?start=${dateRange.start}&end=${dateRange.end}`);
+  const getPreset = (): Preset => {
+    const preset = searchParams.get("preset");
+    if (preset && PRESET_ORDER.includes(preset as NamedPreset)) return preset as NamedPreset;
+    if (isCustom) return "custom";
+    return "currentMonth";
+  };
+  const currentPreset = getPreset();
+
+  const applyPreset = (preset: NamedPreset) => {
+    setIsCustom(false);
+    const { start, end } = computePresetRange(preset);
+    router.push(`/finances/statement?start=${start}&end=${end}&preset=${preset}`);
+  };
+
+  const openCustom = () => {
+    setCustomRange({ start: startDate, end: endDate });
+    setIsCustom(true);
+  };
+
+  const applyCustomFilter = () => {
+    router.push(
+      `/finances/statement?start=${customRange.start}&end=${customRange.end}&preset=custom`,
+    );
   };
 
   const isNetPositive = statement.utilidadNeta >= 0;
@@ -118,43 +172,80 @@ export default function StatementClient({ statement, startDate, endDate }: Props
       />
 
       <div className="bg-card p-6 rounded-3xl border border-card-border shadow-sm">
-        <div className="sm:flex sm:items-center sm:justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-black dark:bg-neutral-800 rounded-2xl flex items-center justify-center text-white">
-              <DocumentChartBarIcon className="w-7 h-7" />
-            </div>
-            <div>
-              <h1 className="text-xl font-black text-foreground uppercase tracking-tight">
-                Estado de Resultados
-              </h1>
-              <p className="text-[10px] text-muted font-bold uppercase tracking-widest">
-                Ingresos, costos y gastos del periodo
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 bg-black dark:bg-neutral-800 rounded-2xl flex items-center justify-center text-white">
+            <DocumentChartBarIcon className="w-7 h-7" />
           </div>
+          <div>
+            <h1 className="text-xl font-black text-foreground uppercase tracking-tight">
+              Estado de Resultados
+            </h1>
+            <p className="text-[10px] text-muted font-bold uppercase tracking-widest">
+              Ingresos, costos y gastos del periodo
+            </p>
+          </div>
+        </div>
+      </div>
 
-          <div className="mt-4 sm:mt-0 flex flex-wrap items-center gap-3">
-            <div className="flex items-center bg-neutral-50 dark:bg-neutral-900 rounded-xl px-3 border border-card-border text-foreground">
-              <CalendarIcon className="w-4 h-4 text-muted" />
-              <input
-                type="date"
-                value={dateRange.start}
-                onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                className="bg-transparent border-none py-2 px-2 text-xs font-bold focus:ring-0"
-              />
-              <span className="text-muted mx-1">-</span>
-              <input
-                type="date"
-                value={dateRange.end}
-                onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                className="bg-transparent border-none py-2 px-2 text-xs font-bold focus:ring-0"
-              />
-            </div>
-            <Button onClick={handleFilter} variant="primary">
+      <div className="bg-card p-4 rounded-xl border border-card-border shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {PRESET_ORDER.map((preset) => (
+            <Button
+              key={preset}
+              onClick={() => applyPreset(preset)}
+              variant={currentPreset === preset ? "primary" : "outline"}
+              tracking="normal"
+              size="sm"
+              isUppercase={false}
+              className="text-xs font-medium min-h-12"
+            >
+              {PRESET_LABELS[preset]}
+            </Button>
+          ))}
+          <Button
+            onClick={openCustom}
+            variant={currentPreset === "custom" ? "primary" : "outline"}
+            tracking="normal"
+            size="sm"
+            isUppercase={false}
+            className="text-xs font-medium min-h-12"
+          >
+            Personalizado
+          </Button>
+        </div>
+
+        {isCustom && (
+          <div className="flex flex-wrap items-end gap-4 pt-2 border-t border-card-border">
+            <Input
+              label="Desde"
+              type="date"
+              id="statement-start"
+              value={customRange.start}
+              onChange={(e) => setCustomRange({ ...customRange, start: e.target.value })}
+              containerClassName="w-auto"
+              className="py-1.5 px-3 min-w-[150px]"
+            />
+            <Input
+              label="Hasta"
+              type="date"
+              id="statement-end"
+              value={customRange.end}
+              onChange={(e) => setCustomRange({ ...customRange, end: e.target.value })}
+              containerClassName="w-auto"
+              className="py-1.5 px-3 min-w-[150px]"
+            />
+            <Button
+              onClick={applyCustomFilter}
+              variant="primary"
+              size="sm"
+              isUppercase={false}
+              tracking="normal"
+              className="min-h-12"
+            >
               Filtrar
             </Button>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="bg-card rounded-3xl border border-card-border shadow-sm divide-y divide-card-border overflow-hidden">
