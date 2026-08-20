@@ -44,6 +44,7 @@ interface DbCollectionRoi {
   total_recovered_estimated_bs: number;
   roi_percent: number;
   attribution_health: Json | null;
+  total_shrinkage_bs: number;
 }
 
 interface DbPurchaseOrder {
@@ -97,6 +98,7 @@ function mapCollection(row: DbCollectionRoi): CollectionWithStats {
     totalRecoveredEstimatedBs: Number(row.total_recovered_estimated_bs ?? 0),
     attributionHealth: row.attribution_health ?? null,
     roiPercent: Number(row.roi_percent ?? 0),
+    totalShrinkageBs: Number(row.total_shrinkage_bs ?? 0),
   };
 }
 

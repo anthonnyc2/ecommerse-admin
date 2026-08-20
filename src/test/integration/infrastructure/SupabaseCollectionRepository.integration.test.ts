@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { SupabaseCollectionRepository } from "../../../infrastructure/supabase/SupabaseCollectionRepository";
+import { SupabaseInventoryRepository } from "../../../infrastructure/supabase/SupabaseInventoryRepository";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -9,6 +10,7 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () => {
   let repository: SupabaseCollectionRepository;
   const FUTURE_DATE = "2099-01-01";
+  const TEST_SUPPLIER = "Test Supplier";
 
   beforeAll(() => {
     repository = new SupabaseCollectionRepository(supabase);
@@ -141,7 +143,7 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         // Crear Pedido: 10 unidades a 20 EUR (Tasa 10) = 200 EUR = 2000 BOB
         const po = await repository.createPurchaseOrderFull({
           collectionId: collection.id,
-          supplier: "Test Supplier",
+          supplier: TEST_SUPPLIER,
           orderDate: new Date().toISOString().split("T")[0],
           exchangeRate: 10,
           items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 20 }],
@@ -159,6 +161,84 @@ describe("SupabaseCollectionRepository Integration (Colecciones & Pedidos)", () 
         expect(Number(stats?.totalInvestedBs)).toBe(2000);
 
         // Limpieza manual de PO para evitar conflictos en cleanup global
+        await repository.deletePurchaseOrder(po.id);
+        await repository.delete(collection.id);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+
+    it("debería reflejar la merma (totalShrinkageBs) al aplicar una baja por pérdida (LOSS)", async () => {
+      const ctx = await setupTestData();
+      const inventoryRepository = new SupabaseInventoryRepository(supabase);
+      try {
+        const collection = await repository.create({ name: `Shrinkage-Test-${ctx.uniqueSuffix}` });
+
+        // Pedido: 10 unidades a 20 EUR (Tasa 10) => unit_cost_bs = 200 Bs/unidad
+        const po = await repository.createPurchaseOrderFull({
+          collectionId: collection.id,
+          supplier: TEST_SUPPLIER,
+          orderDate: new Date().toISOString().split("T")[0],
+          exchangeRate: 10,
+          items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 20 }],
+        });
+
+        await repository.receivePurchaseOrder(po.id, {
+          receivedItems: [{ itemId: po.items[0].id, quantityReceived: 10 }],
+          shippingEur: 0,
+          exchangeRate: 10,
+        });
+
+        // Baja de 3 unidades por pérdida (LOSS) — consume FIFO del único lote
+        // existente (unit_cost_bs = 200), así que la merma esperada es 3 * 200 = 600
+        await inventoryRepository.updateStock(ctx.variantId, -3, "ADJUSTMENT", undefined, "LOSS");
+
+        const stats = await repository.getById(collection.id);
+        expect(Number(stats?.totalShrinkageBs)).toBe(600);
+        // totalInvestedBs no debe verse afectado por la merma (costo hundido histórico)
+        expect(Number(stats?.totalInvestedBs)).toBe(2000);
+
+        await repository.deletePurchaseOrder(po.id);
+        await repository.delete(collection.id);
+      } finally {
+        await cleanupTestData(ctx);
+      }
+    });
+
+    it("no debería contar un ajuste de CORRECTION como merma (totalShrinkageBs)", async () => {
+      const ctx = await setupTestData();
+      const inventoryRepository = new SupabaseInventoryRepository(supabase);
+      try {
+        const collection = await repository.create({
+          name: `NoShrinkage-Test-${ctx.uniqueSuffix}`,
+        });
+
+        const po = await repository.createPurchaseOrderFull({
+          collectionId: collection.id,
+          supplier: TEST_SUPPLIER,
+          orderDate: new Date().toISOString().split("T")[0],
+          exchangeRate: 10,
+          items: [{ variantId: ctx.variantId, quantityOrdered: 10, costEur: 20 }],
+        });
+
+        await repository.receivePurchaseOrder(po.id, {
+          receivedItems: [{ itemId: po.items[0].id, quantityReceived: 10 }],
+          shippingEur: 0,
+          exchangeRate: 10,
+        });
+
+        // Ajuste de -3 con motivo CORRECTION (no es merma real)
+        await inventoryRepository.updateStock(
+          ctx.variantId,
+          -3,
+          "ADJUSTMENT",
+          undefined,
+          "CORRECTION",
+        );
+
+        const stats = await repository.getById(collection.id);
+        expect(Number(stats?.totalShrinkageBs)).toBe(0);
+
         await repository.deletePurchaseOrder(po.id);
         await repository.delete(collection.id);
       } finally {

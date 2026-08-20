@@ -69,6 +69,7 @@ export interface CollectionWithStats extends Collection {
   totalRecoveredEstimatedBs?: number;
   attributionHealth?: unknown;
   roiPercent: number; // (totalRecoveredBs / totalInvestedBs) * 100
+  totalShrinkageBs: number; // Valor de merma (LOSS/DAMAGE/THEFT) de lotes atribuidos a esta colección
 }
 
 // ==========================================================

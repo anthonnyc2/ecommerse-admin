@@ -197,7 +197,7 @@ export default function CollectionDetailClient({
         </div>
 
         {/* ROI Stats */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
             <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">
               Invertido
@@ -212,6 +212,16 @@ export default function CollectionDetailClient({
             </p>
             <p className="text-xl font-black text-green-600 dark:text-green-400">
               {formatCurrency(collection.totalRecoveredBs)}
+            </p>
+          </div>
+          <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-1">
+              Merma
+            </p>
+            <p
+              className={`text-xl font-black ${collection.totalShrinkageBs > 0 ? "text-red-600 dark:text-red-400" : "text-muted"}`}
+            >
+              {formatCurrency(collection.totalShrinkageBs)}
             </p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-xl p-4 border border-card-border">

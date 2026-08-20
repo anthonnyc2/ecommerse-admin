@@ -102,7 +102,7 @@ export default function CollectionsClient({
               key={col.id}
               className="bg-card border border-card-border rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow"
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-3 mb-1">
                     <h2 className="text-base font-black text-foreground truncate">{col.name}</h2>
@@ -121,7 +121,7 @@ export default function CollectionsClient({
                   )}
 
                   {/* Stats row */}
-                  <div className="grid grid-cols-3 gap-4 mb-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-3">
                     <div>
                       <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">
                         Invertido
@@ -136,6 +136,16 @@ export default function CollectionsClient({
                       </p>
                       <p className="text-sm font-black text-green-600 dark:text-green-400">
                         {formatCurrency(col.totalRecoveredBs)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-0.5">
+                        Merma
+                      </p>
+                      <p
+                        className={`text-sm font-black ${col.totalShrinkageBs > 0 ? "text-red-600 dark:text-red-400" : "text-muted"}`}
+                      >
+                        {formatCurrency(col.totalShrinkageBs)}
                       </p>
                     </div>
                     <div>
