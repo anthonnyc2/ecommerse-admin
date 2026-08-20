@@ -274,6 +274,12 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
     startDate: string,
     endDate: string,
   ): Promise<{ totalValue: number; totalUnits: number }> {
+    // A 10-char date string (e.g. from a Dashboard date picker) means "the
+    // whole day" — pad to day boundaries so a same-day range actually
+    // matches, same convention as SupabaseExpenseRepository.findByDateRange.
+    const start = startDate.length === 10 ? `${startDate}T00:00:00-04:00` : startDate;
+    const end = endDate.length === 10 ? `${endDate}T23:59:59.999-04:00` : endDate;
+
     const { data, error } = await this.supabase
       .from("inventory_movements")
       .select(
@@ -286,8 +292,8 @@ export class SupabaseInventoryRepository implements IInventoryRepository {
       )
       .eq("type", "ADJUSTMENT")
       .in("adjustment_reason", SHRINKAGE_REASONS)
-      .gte("created_at", startDate)
-      .lte("created_at", endDate);
+      .gte("created_at", start)
+      .lte("created_at", end);
 
     if (error) throw new Error(error.message);
 

@@ -1,5 +1,6 @@
 import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
+import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 
 export interface ExpenseStatsResult {
   expenses: {
@@ -28,18 +29,27 @@ export class GetExpenseStats {
   constructor(
     private expenseRepository: IExpenseRepository,
     private saleRepository: ISaleRepository,
+    private inventoryRepository: IInventoryRepository,
   ) {}
 
   async execute(startDate: string, endDate: string): Promise<ExpenseStatsResult> {
     const { previousStart, previousEnd } = this.computePreviousPeriod(startDate, endDate);
 
-    const [currentExpenses, currentCategoryMetrics, prevExpenses, prevCategoryMetrics] =
-      await Promise.all([
-        this.expenseRepository.findByDateRange(startDate, endDate),
-        this.saleRepository.getSalesMetricsByCategory(startDate, endDate),
-        this.expenseRepository.findByDateRange(previousStart, previousEnd),
-        this.saleRepository.getSalesMetricsByCategory(previousStart, previousEnd),
-      ]);
+    const [
+      currentExpenses,
+      currentCategoryMetrics,
+      prevExpenses,
+      prevCategoryMetrics,
+      currentShrinkage,
+      prevShrinkage,
+    ] = await Promise.all([
+      this.expenseRepository.findByDateRange(startDate, endDate),
+      this.saleRepository.getSalesMetricsByCategory(startDate, endDate),
+      this.expenseRepository.findByDateRange(previousStart, previousEnd),
+      this.saleRepository.getSalesMetricsByCategory(previousStart, previousEnd),
+      this.inventoryRepository.getShrinkageValue(startDate, endDate),
+      this.inventoryRepository.getShrinkageValue(previousStart, previousEnd),
+    ]);
 
     const currentSales = await this.saleRepository.getAllSales({ startDate, endDate });
     const prevSales = await this.saleRepository.getAllSales({
@@ -54,14 +64,17 @@ export class GetExpenseStats {
       .filter((s) => s.status !== "CANCELLED")
       .reduce((acc, s) => acc + (Number(s.discount) || 0), 0);
 
-    const currentExpensesWithDiscount = this.addVirtualDiscount(
-      currentExpenses,
-      currentTotalDiscounts,
+    const currentExpensesWithVirtuals = this.addVirtualShrinkage(
+      this.addVirtualDiscount(currentExpenses, currentTotalDiscounts),
+      currentShrinkage.totalValue,
     );
-    const prevExpensesWithDiscount = this.addVirtualDiscount(prevExpenses, prevTotalDiscounts);
+    const prevExpensesWithVirtuals = this.addVirtualShrinkage(
+      this.addVirtualDiscount(prevExpenses, prevTotalDiscounts),
+      prevShrinkage.totalValue,
+    );
 
-    const currentTotalAmount = currentExpensesWithDiscount.reduce((sum, e) => sum + e.amount, 0);
-    const prevTotalAmount = prevExpensesWithDiscount.reduce((sum, e) => sum + e.amount, 0);
+    const currentTotalAmount = currentExpensesWithVirtuals.reduce((sum, e) => sum + e.amount, 0);
+    const prevTotalAmount = prevExpensesWithVirtuals.reduce((sum, e) => sum + e.amount, 0);
 
     const currentRevenue = currentCategoryMetrics.reduce((s, m) => s + m.revenue, 0);
     const prevRevenue = prevCategoryMetrics.reduce((s, m) => s + m.revenue, 0);
@@ -70,7 +83,7 @@ export class GetExpenseStats {
     const prevRatio = prevRevenue > 0 ? (prevTotalAmount / prevRevenue) * 100 : 0;
 
     return {
-      expenses: currentExpensesWithDiscount,
+      expenses: currentExpensesWithVirtuals,
       totalAmount: currentTotalAmount,
       totalRevenue: currentRevenue,
       expenseToRevenueRatio: currentRatio,
@@ -106,6 +119,31 @@ export class GetExpenseStats {
         category: "Descuento en Ventas",
         date: new Date(),
         note: "Gasto virtual generado automáticamente desde las ventas del periodo",
+      });
+    }
+    return result;
+  }
+
+  private addVirtualShrinkage(
+    expenses: {
+      id: string;
+      description: string;
+      amount: number;
+      category: string;
+      date: Date;
+      note?: string | null;
+    }[],
+    totalShrinkage: number,
+  ) {
+    const result = [...expenses];
+    if (totalShrinkage > 0) {
+      result.push({
+        id: "virtual-shrinkage",
+        description: "Valor de mercancía dada de baja por robo, pérdida o daño",
+        amount: totalShrinkage,
+        category: "Merma de Inventario",
+        date: new Date(),
+        note: "Gasto virtual generado automáticamente desde ajustes de inventario del periodo",
       });
     }
     return result;

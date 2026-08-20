@@ -1,6 +1,7 @@
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { SupabaseExpenseRepository } from "@/infrastructure/supabase/SupabaseExpenseRepository";
+import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetProductCount } from "@/core/use-cases/GetProductCount";
 import { GetFinancialAnalytics } from "@/core/use-cases/GetFinancialAnalytics";
@@ -25,11 +26,16 @@ export default async function DashboardContent({
   const productRepo = new SupabaseProductRepository(supabase);
   const expenseRepo = new SupabaseExpenseRepository(supabase);
   const financialRepo = new SupabaseFinancialRepository(supabase);
+  const inventoryRepo = new SupabaseInventoryRepository(supabase);
 
   const allSales = await saleRepo.getAllSales({ startDate: start, endDate: end }).catch(() => []);
 
   const [analytics, productCount, customerCount] = await Promise.all([
-    new GetFinancialAnalytics(saleRepo, expenseRepo, financialRepo).execute(start, end, allSales),
+    new GetFinancialAnalytics(saleRepo, expenseRepo, financialRepo, inventoryRepo).execute(
+      start,
+      end,
+      allSales,
+    ),
     new GetProductCount(productRepo).execute().catch(() => 0),
     saleRepo.getCustomerCount().catch(() => 0),
   ]);
@@ -44,6 +50,7 @@ export default async function DashboardContent({
     grossMarginPercentage = 0,
     totalFinancialDrains = 0,
     totalDiscounts = 0,
+    totalShrinkage = 0,
     netUtility = 0,
     netMarginPercentage = 0,
     totalBilled = 0,
@@ -124,13 +131,20 @@ export default async function DashboardContent({
           href="/expenses/stats"
           className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-red-500/50 transition-all active:scale-[0.98]"
         >
-          <dt className="text-sm font-medium text-muted truncate italic">Gastos (OPEX) →</dt>
+          <dt className="text-sm font-medium text-muted truncate italic">Gastos Totales →</dt>
           <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">
             {formatCurrency(totalFinancialDrains)}
           </dd>
-          <p className="mt-1 text-[10px] text-muted font-bold uppercase tracking-tight">
-            Inc. {formatCurrency(totalDiscounts)} en descuentos
-          </p>
+          {totalDiscounts > 0 && (
+            <p className="mt-1 text-[10px] text-muted font-bold uppercase tracking-tight">
+              Inc. {formatCurrency(totalDiscounts)} en descuentos
+            </p>
+          )}
+          {totalShrinkage > 0 && (
+            <p className="mt-1 text-[10px] text-muted font-bold uppercase tracking-tight">
+              Inc. {formatCurrency(totalShrinkage)} en merma de inventario
+            </p>
+          )}
           <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-red-600 dark:text-red-400">
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12.79 21L3 11.21V2h9.21l9.79 9.79c.42.42.42 1.05 0 1.48l-8.73 8.73c-.41.42-1.07.42-1.48 0zM7 10c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z" />

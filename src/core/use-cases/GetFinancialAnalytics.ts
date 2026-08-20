@@ -1,9 +1,12 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
+import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 import { SaleWithDetails } from "../domain/entities/Sale";
 import { CurrencyType } from "../domain/entities/Account";
 import { FinancialTransaction } from "../domain/entities/Transaction";
+import { Expense } from "../domain/entities/Expense";
+import { PnLBucket, PNL_BUCKETS, BUCKET_OTROS, getPnLBucket } from "@/lib/expense-constants";
 
 export interface FinancialAnalytics {
   totalBilled: number;
@@ -15,6 +18,8 @@ export interface FinancialAnalytics {
   totalGrossRevenue: number;
   totalDiscounts: number;
   totalOpex: number;
+  opexByBucket: Record<PnLBucket, number>;
+  totalShrinkage: number;
   totalGrossProfit: number;
   grossMarginPercentage: number;
   totalFinancialDrains: number;
@@ -32,6 +37,7 @@ export class GetFinancialAnalytics {
     private saleRepository: ISaleRepository,
     private expenseRepository: IExpenseRepository,
     private financialRepository: IFinancialRepository,
+    private inventoryRepository: IInventoryRepository,
   ) {}
 
   private convertToBob(
@@ -59,17 +65,38 @@ export class GetFinancialAnalytics {
     return { manualIncomeBob, manualExpenseBob };
   }
 
+  // Manual expense transactions have no `category` to map, so they land in
+  // BUCKET_OTROS — the sum of all buckets must always reconcile to totalOpex.
+  private computeOpexByBucket(
+    expenses: Expense[],
+    manualExpenseBob: number,
+  ): Record<PnLBucket, number> {
+    const byBucket = Object.fromEntries(PNL_BUCKETS.map((bucket) => [bucket, 0])) as Record<
+      PnLBucket,
+      number
+    >;
+
+    for (const expense of expenses) {
+      const bucket = getPnLBucket(expense.category);
+      byBucket[bucket] += expense.amount;
+    }
+    byBucket[BUCKET_OTROS] += manualExpenseBob;
+
+    return byBucket;
+  }
+
   async execute(
     startDate: string,
     endDate: string,
     existingSales?: SaleWithDetails[],
   ): Promise<FinancialAnalytics> {
-    const [sales, expenses, manualTransactions] = await Promise.all([
+    const [sales, expenses, manualTransactions, shrinkage] = await Promise.all([
       existingSales
         ? Promise.resolve(existingSales)
         : this.saleRepository.getAllSales({ startDate, endDate }),
       this.expenseRepository.findByDateRange(startDate, endDate),
       this.financialRepository.getManualPnlTransactions(startDate, endDate),
+      this.inventoryRepository.getShrinkageValue(startDate, endDate),
     ]);
 
     // 2. Filter out non-contributing operations
@@ -117,6 +144,14 @@ export class GetFinancialAnalytics {
     totalGrossRevenue += manualIncomeBob;
     totalOpex += manualExpenseBob;
 
+    // 7c. OPEX broken down by accounting bucket (Ventas/Admin/Financiero/Impuestos/Otros)
+    const opexByBucket = this.computeOpexByBucket(expenses, manualExpenseBob);
+
+    // 7d. Inventory shrinkage (confirmed LOSS/DAMAGE/THEFT) — never part of a
+    // sale, so it can't already be inside totalCost; kept as its own field
+    // for visibility, and folded into financial drains below.
+    const totalShrinkage = shrinkage.totalValue;
+
     // Net Revenue (after manual income is folded in above)
     const totalCollectedNet = totalCollected - totalShipping;
 
@@ -126,8 +161,8 @@ export class GetFinancialAnalytics {
     const grossMarginPercentage =
       totalGrossRevenue > 0 ? (totalGrossProfit / totalGrossRevenue) * 100 : 0;
 
-    // Financial Drains: OPEX + Discounts
-    const totalFinancialDrains = totalOpex + totalDiscounts;
+    // Financial Drains: OPEX + Discounts + Shrinkage
+    const totalFinancialDrains = totalOpex + totalDiscounts + totalShrinkage;
 
     // Net Utility: (Gross Profit - Drains)
     const netUtility = totalGrossProfit - totalFinancialDrains;
@@ -143,6 +178,8 @@ export class GetFinancialAnalytics {
       totalGrossRevenue,
       totalDiscounts,
       totalOpex,
+      opexByBucket,
+      totalShrinkage,
       totalGrossProfit,
       grossMarginPercentage,
       totalFinancialDrains,
