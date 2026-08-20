@@ -1,4 +1,9 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
+import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
+import { FinancialTransaction } from "../domain/entities/Transaction";
+import { CurrencyType } from "../domain/entities/Account";
+
+const MANUAL_INCOME_CATEGORY = "Ingreso Manual";
 
 export interface SalesOverviewData {
   transactionCount: number;
@@ -34,24 +39,45 @@ export interface SalesStatsResult {
 }
 
 export class GetSalesStats {
-  constructor(private saleRepository: ISaleRepository) {}
+  constructor(
+    private saleRepository: ISaleRepository,
+    private financialRepository: IFinancialRepository,
+  ) {}
 
   async execute(startDate: string, endDate: string): Promise<SalesStatsResult> {
     const { previousStart, previousEnd } = this.computePreviousPeriod(startDate, endDate);
 
-    const [currentMetrics, currentOverview, prevMetrics, prevOverview] = await Promise.all([
+    const [
+      currentMetrics,
+      currentOverview,
+      prevMetrics,
+      prevOverview,
+      currentManualTransactions,
+      prevManualTransactions,
+    ] = await Promise.all([
       this.saleRepository.getSalesMetricsByCategory(startDate, endDate),
       this.saleRepository.getSalesOverview(startDate, endDate),
       this.saleRepository.getSalesMetricsByCategory(previousStart, previousEnd),
       this.saleRepository.getSalesOverview(previousStart, previousEnd),
+      this.financialRepository.getManualPnlTransactions(startDate, endDate),
+      this.financialRepository.getManualPnlTransactions(previousStart, previousEnd),
     ]);
 
-    const currentTotals = this.computeTotals(currentMetrics, currentOverview);
-    const previousTotals = this.computeTotals(prevMetrics, prevOverview);
+    const currentMetricsWithManual = this.withManualIncomeCategory(
+      currentMetrics,
+      currentManualTransactions,
+    );
+    const prevMetricsWithManual = this.withManualIncomeCategory(
+      prevMetrics,
+      prevManualTransactions,
+    );
+
+    const currentTotals = this.computeTotals(currentMetricsWithManual, currentOverview);
+    const previousTotals = this.computeTotals(prevMetricsWithManual, prevOverview);
     const deltas = this.computeDeltas(currentTotals, previousTotals);
 
     return {
-      categoryMetrics: currentMetrics,
+      categoryMetrics: currentMetricsWithManual,
       overview: {
         transactionCount: currentOverview.transactionCount,
         totalDiscounts: currentOverview.totalDiscounts,
@@ -66,6 +92,40 @@ export class GetSalesStats {
       previousPeriod: previousTotals,
       deltas,
     };
+  }
+
+  private convertToBob(
+    amount: number,
+    currency: CurrencyType,
+    exchangeRate?: number | null,
+  ): number {
+    if (currency === "BOB") return amount;
+    return amount * (exchangeRate ?? 0);
+  }
+
+  // Manual transactions marked affects_pnl=true, type INCOME, folded into a
+  // single virtual category row — categoryMetrics has no per-row id, and the
+  // UI keys the ranking table/pie chart by `category`, so one aggregated row
+  // (not one per transaction) is what fits this shape.
+  private withManualIncomeCategory(
+    metrics: { category: string; quantity: number; revenue: number; profit: number }[],
+    manualTransactions: FinancialTransaction[],
+  ) {
+    const manualIncomeBob = manualTransactions
+      .filter((tx) => tx.type === "INCOME")
+      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+
+    if (manualIncomeBob <= 0) return metrics;
+
+    return [
+      ...metrics,
+      {
+        category: MANUAL_INCOME_CATEGORY,
+        quantity: 0,
+        revenue: manualIncomeBob,
+        profit: manualIncomeBob,
+      },
+    ];
   }
 
   private computeTotals(

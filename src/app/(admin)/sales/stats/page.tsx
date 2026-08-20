@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRepository";
+import { SupabaseFinancialRepository } from "@/infrastructure/supabase/SupabaseFinancialRepository";
 import { GetSalesStats } from "@/core/use-cases/GetSalesStats";
 import SalesStatsClient from "./SalesStatsClient";
 import { getCurrentMonthRange } from "@/lib/utils/date";
@@ -24,7 +25,8 @@ export default async function SalesStatsPage({
 
   const supabase = await createClient();
   const repo = new SupabaseSaleRepository(supabase);
-  const useCase = new GetSalesStats(repo);
+  const financialRepo = new SupabaseFinancialRepository(supabase);
+  const useCase = new GetSalesStats(repo, financialRepo);
   const stats = await useCase.execute(startDate, endDate);
 
   return (
