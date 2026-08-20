@@ -9,6 +9,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { formatDate, getCurrentMonthRange } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
 import Link from "next/link";
+import { ArrowUpRightIcon } from "@heroicons/react/24/outline";
 
 export default async function DashboardContent({
   searchParams,
@@ -57,14 +58,21 @@ export default async function DashboardContent({
     totalReceivable = 0,
   } = analytics || {};
 
+  const isNetPositive = netUtility >= 0;
+
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <div className="px-4 py-2 bg-neutral-50 dark:bg-neutral-900 rounded-lg border border-card-border">
+        <div className="px-4 py-2 bg-card rounded-xl border border-card-border shadow-sm">
           <p className="text-[10px] font-bold uppercase text-muted tracking-wider">
             Total Facturado
           </p>
           <p className="text-sm font-black text-foreground">{formatCurrency(totalBilled)}</p>
+          {completedSales.length === 0 && totalBilled > 0 && (
+            <p className="mt-1 text-[9px] text-muted font-medium max-w-[170px]">
+              Incluye ingresos manuales sin venta asociada
+            </p>
+          )}
         </div>
       </div>
 
@@ -74,6 +82,9 @@ export default async function DashboardContent({
           href="/sales/stats"
           className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-foreground/50 transition-all active:scale-[0.98]"
         >
+          <span className="absolute top-3 right-3 flex items-center justify-center w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted group-hover:bg-foreground group-hover:text-background transition-colors">
+            <ArrowUpRightIcon className="w-3 h-3" />
+          </span>
           <dt className="text-sm font-medium text-muted truncate italic">
             Estadísticas de Ventas →
           </dt>
@@ -115,9 +126,9 @@ export default async function DashboardContent({
 
         {/* Card Utilidad Bruta */}
         <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group">
-          <div className="flex justify-between items-start">
-            <dt className="text-sm font-medium text-muted truncate">Utilidad Bruta</dt>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 uppercase tracking-tighter">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+            <dt className="text-sm font-medium text-muted">Utilidad Bruta</dt>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 uppercase tracking-tighter whitespace-nowrap flex-shrink-0">
               {grossMarginPercentage.toFixed(1)}% Margen
             </span>
           </div>
@@ -131,6 +142,9 @@ export default async function DashboardContent({
           href="/expenses/stats"
           className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-red-500/50 transition-all active:scale-[0.98]"
         >
+          <span className="absolute top-3 right-3 flex items-center justify-center w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted group-hover:bg-red-500 group-hover:text-white transition-colors">
+            <ArrowUpRightIcon className="w-3 h-3" />
+          </span>
           <dt className="text-sm font-medium text-muted truncate italic">Gastos Totales →</dt>
           <dd className="mt-2 text-3xl font-black text-red-600 dark:text-red-400">
             {formatCurrency(totalFinancialDrains)}
@@ -153,17 +167,41 @@ export default async function DashboardContent({
         </Link>
 
         {/* Card Utilidad Neta */}
-        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ring-green-500/20 dark:ring-green-400/20">
-          <div className="flex justify-between items-start">
-            <dt className="text-sm font-medium text-muted truncate">Utilidad Neta</dt>
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 uppercase tracking-tighter">
+        <div
+          className={`bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group ring-2 ${
+            isNetPositive
+              ? "ring-green-500/20 dark:ring-green-400/20"
+              : "ring-red-500/20 dark:ring-red-400/20"
+          }`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+            <dt className="text-sm font-medium text-muted">Utilidad Neta</dt>
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-tighter whitespace-nowrap flex-shrink-0 ${
+                isNetPositive
+                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                  : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+              }`}
+            >
               {netMarginPercentage.toFixed(1)}% Real
             </span>
           </div>
-          <dd className="mt-2 text-3xl font-black text-green-600 dark:text-green-400">
+          <dd
+            className={`mt-2 text-3xl font-black ${
+              isNetPositive
+                ? "text-green-600 dark:text-green-400"
+                : "text-red-600 dark:text-red-400"
+            }`}
+          >
             {formatCurrency(netUtility)}
           </dd>
-          <div className="absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity text-green-600 dark:text-green-400">
+          <div
+            className={`absolute -right-4 -bottom-4 opacity-[0.05] group-hover:opacity-[0.08] transition-opacity ${
+              isNetPositive
+                ? "text-green-600 dark:text-green-400"
+                : "text-red-600 dark:text-red-400 scale-y-[-1]"
+            }`}
+          >
             <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
               <path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z" />
             </svg>
@@ -184,16 +222,28 @@ export default async function DashboardContent({
         </div>
 
         {/* Card Productos */}
-        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm">
-          <dt className="text-sm font-medium text-muted truncate">Productos Base</dt>
+        <Link
+          href="/products"
+          className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-foreground/50 transition-all active:scale-[0.98]"
+        >
+          <span className="absolute top-3 right-3 flex items-center justify-center w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted group-hover:bg-foreground group-hover:text-background transition-colors">
+            <ArrowUpRightIcon className="w-3 h-3" />
+          </span>
+          <dt className="text-sm font-medium text-muted truncate italic">Productos Base →</dt>
           <dd className="mt-2 text-3xl font-semibold text-foreground">{productCount}</dd>
-        </div>
+        </Link>
 
         {/* Card Clientes */}
-        <div className="bg-card p-6 rounded-xl border border-card-border shadow-sm">
-          <dt className="text-sm font-medium text-muted truncate">Clientes Registrados</dt>
+        <Link
+          href="/customers"
+          className="bg-card p-6 rounded-xl border border-card-border shadow-sm relative overflow-hidden group hover:border-foreground/50 transition-all active:scale-[0.98]"
+        >
+          <span className="absolute top-3 right-3 flex items-center justify-center w-5 h-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-muted group-hover:bg-foreground group-hover:text-background transition-colors">
+            <ArrowUpRightIcon className="w-3 h-3" />
+          </span>
+          <dt className="text-sm font-medium text-muted truncate italic">Clientes Registrados →</dt>
           <dd className="mt-2 text-3xl font-semibold text-foreground">{customerCount}</dd>
-        </div>
+        </Link>
       </div>
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">

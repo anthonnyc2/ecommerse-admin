@@ -113,7 +113,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           tracking="normal"
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           Hoy
         </Button>
@@ -123,7 +123,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           tracking="normal"
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           7 días
         </Button>
@@ -133,7 +133,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           tracking="normal"
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           Mes
         </Button>
@@ -143,7 +143,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           variant={currentPreset === "lastMonth" ? "primary" : "outline"}
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           Mes Pasado
         </Button>
@@ -153,7 +153,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           tracking="normal"
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           Todo
         </Button>
@@ -163,7 +163,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
           tracking="normal"
           size="sm"
           isUppercase={false}
-          className="text-xs font-medium"
+          className="text-xs font-medium min-h-12"
         >
           Personalizado
         </Button>
@@ -195,6 +195,7 @@ export default function DashboardFilters({ basePath = "/dashboard" }: { basePath
             size="sm"
             isUppercase={false}
             tracking="normal"
+            className="min-h-12"
           >
             Filtrar
           </Button>
