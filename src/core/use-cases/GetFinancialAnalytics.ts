@@ -3,10 +3,10 @@ import { IExpenseRepository } from "../domain/repositories/IExpenseRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 import { SaleWithDetails } from "../domain/entities/Sale";
-import { CurrencyType } from "../domain/entities/Account";
 import { FinancialTransaction } from "../domain/entities/Transaction";
 import { Expense } from "../domain/entities/Expense";
 import { PnLBucket, PNL_BUCKETS, BUCKET_OTROS, getPnLBucket } from "@/lib/expense-constants";
+import { convertToBob } from "@/lib/financial-calculations";
 
 export interface FinancialAnalytics {
   totalBilled: number;
@@ -40,15 +40,6 @@ export class GetFinancialAnalytics {
     private inventoryRepository: IInventoryRepository,
   ) {}
 
-  private convertToBob(
-    amount: number,
-    currency: CurrencyType,
-    exchangeRate?: number | null,
-  ): number {
-    if (currency === "BOB") return amount;
-    return amount * (exchangeRate ?? 0);
-  }
-
   // Manual transactions marked affects_pnl=true fold directly into Sales
   // (income) or OPEX (expense) — no separate "Otros Ingresos/Gastos" bucket,
   // per the approved design (docs/superpowers/specs/2026-08-18-manual-transactions-pnl-design.md).
@@ -58,10 +49,10 @@ export class GetFinancialAnalytics {
   } {
     const manualIncomeBob = manualTransactions
       .filter((tx) => tx.type === "INCOME")
-      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+      .reduce((acc, tx) => acc + convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
     const manualExpenseBob = manualTransactions
       .filter((tx) => tx.type === "EXPENSE")
-      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+      .reduce((acc, tx) => acc + convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
     return { manualIncomeBob, manualExpenseBob };
   }
 

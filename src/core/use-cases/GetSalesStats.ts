@@ -1,7 +1,7 @@
 import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { FinancialTransaction } from "../domain/entities/Transaction";
-import { CurrencyType } from "../domain/entities/Account";
+import { convertToBob, computePreviousPeriod, delta } from "@/lib/financial-calculations";
 
 const MANUAL_INCOME_CATEGORY = "Ingreso Manual";
 
@@ -45,7 +45,7 @@ export class GetSalesStats {
   ) {}
 
   async execute(startDate: string, endDate: string): Promise<SalesStatsResult> {
-    const { previousStart, previousEnd } = this.computePreviousPeriod(startDate, endDate);
+    const { previousStart, previousEnd } = computePreviousPeriod(startDate, endDate);
 
     const [
       currentMetrics,
@@ -94,15 +94,6 @@ export class GetSalesStats {
     };
   }
 
-  private convertToBob(
-    amount: number,
-    currency: CurrencyType,
-    exchangeRate?: number | null,
-  ): number {
-    if (currency === "BOB") return amount;
-    return amount * (exchangeRate ?? 0);
-  }
-
   // Manual transactions marked affects_pnl=true, type INCOME, folded into a
   // single virtual category row — categoryMetrics has no per-row id, and the
   // UI keys the ranking table/pie chart by `category`, so one aggregated row
@@ -113,7 +104,7 @@ export class GetSalesStats {
   ) {
     const manualIncomeBob = manualTransactions
       .filter((tx) => tx.type === "INCOME")
-      .reduce((acc, tx) => acc + this.convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
+      .reduce((acc, tx) => acc + convertToBob(tx.amount, tx.currency, tx.exchangeRate), 0);
 
     if (manualIncomeBob <= 0) return metrics;
 
@@ -146,22 +137,6 @@ export class GetSalesStats {
     };
   }
 
-  private computePreviousPeriod(startDate: string, endDate: string) {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const durationMs = end.getTime() - start.getTime();
-    const previousEnd = new Date(start.getTime() - 1);
-    const previousStart = new Date(previousEnd.getTime() - durationMs);
-    return {
-      previousStart: this.toISODate(previousStart),
-      previousEnd: this.toISODate(previousEnd),
-    };
-  }
-
-  private toISODate(d: Date): string {
-    return d.toISOString().split("T")[0];
-  }
-
   private computeDeltas(
     current: {
       revenue: number;
@@ -181,17 +156,12 @@ export class GetSalesStats {
     },
   ) {
     return {
-      revenue: this.delta(current.revenue, previous.revenue),
-      profit: this.delta(current.profit, previous.profit),
-      quantity: this.delta(current.quantity, previous.quantity),
-      transactionCount: this.delta(current.transactionCount, previous.transactionCount),
-      totalDiscounts: this.delta(current.totalDiscounts, previous.totalDiscounts),
-      averageTicket: this.delta(current.averageTicket, previous.averageTicket),
+      revenue: delta(current.revenue, previous.revenue),
+      profit: delta(current.profit, previous.profit),
+      quantity: delta(current.quantity, previous.quantity),
+      transactionCount: delta(current.transactionCount, previous.transactionCount),
+      totalDiscounts: delta(current.totalDiscounts, previous.totalDiscounts),
+      averageTicket: delta(current.averageTicket, previous.averageTicket),
     };
-  }
-
-  private delta(current: number, previous: number): number {
-    if (previous === 0) return current > 0 ? 100 : 0;
-    return ((current - previous) / Math.abs(previous)) * 100;
   }
 }

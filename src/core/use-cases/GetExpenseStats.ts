@@ -3,7 +3,7 @@ import { ISaleRepository } from "../domain/repositories/ISaleRepository";
 import { IInventoryRepository } from "../domain/repositories/IInventoryRepository";
 import { IFinancialRepository } from "../domain/repositories/IFinancialRepository";
 import { FinancialTransaction } from "../domain/entities/Transaction";
-import { CurrencyType } from "../domain/entities/Account";
+import { convertToBob, computePreviousPeriod, delta } from "@/lib/financial-calculations";
 
 const MANUAL_EXPENSE_CATEGORY = "Transacción Manual";
 
@@ -39,7 +39,7 @@ export class GetExpenseStats {
   ) {}
 
   async execute(startDate: string, endDate: string): Promise<ExpenseStatsResult> {
-    const { previousStart, previousEnd } = this.computePreviousPeriod(startDate, endDate);
+    const { previousStart, previousEnd } = computePreviousPeriod(startDate, endDate);
 
     const [
       currentExpenses,
@@ -108,8 +108,8 @@ export class GetExpenseStats {
         totalRevenue: prevRevenue,
       },
       deltas: {
-        totalAmount: this.delta(currentTotalAmount, prevTotalAmount),
-        totalRevenue: this.delta(currentRevenue, prevRevenue),
+        totalAmount: delta(currentTotalAmount, prevTotalAmount),
+        totalRevenue: delta(currentRevenue, prevRevenue),
         expenseToRevenueRatio: this.ratioDelta(currentRatio, prevRatio),
       },
     };
@@ -165,15 +165,6 @@ export class GetExpenseStats {
     return result;
   }
 
-  private convertToBob(
-    amount: number,
-    currency: CurrencyType,
-    exchangeRate?: number | null,
-  ): number {
-    if (currency === "BOB") return amount;
-    return amount * (exchangeRate ?? 0);
-  }
-
   // Manual transactions marked affects_pnl=true, type EXPENSE. Each keeps its
   // own real description/date instead of being aggregated into a single
   // virtual line, since (unlike discounts/shrinkage) they're already
@@ -184,32 +175,11 @@ export class GetExpenseStats {
       .map((tx) => ({
         id: tx.id,
         description: tx.description || "Egreso manual",
-        amount: this.convertToBob(tx.amount, tx.currency, tx.exchangeRate),
+        amount: convertToBob(tx.amount, tx.currency, tx.exchangeRate),
         category: MANUAL_EXPENSE_CATEGORY,
         date: new Date(tx.createdAt),
         note: "Transacción manual marcada como relevante para el Estado de Resultados",
       }));
-  }
-
-  private computePreviousPeriod(startDate: string, endDate: string) {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const durationMs = end.getTime() - start.getTime();
-    const previousEnd = new Date(start.getTime() - 1);
-    const previousStart = new Date(previousEnd.getTime() - durationMs);
-    return {
-      previousStart: this.toISODate(previousStart),
-      previousEnd: this.toISODate(previousEnd),
-    };
-  }
-
-  private toISODate(d: Date): string {
-    return d.toISOString().split("T")[0];
-  }
-
-  private delta(current: number, previous: number): number {
-    if (previous === 0) return current > 0 ? 100 : 0;
-    return ((current - previous) / Math.abs(previous)) * 100;
   }
 
   private ratioDelta(current: number, previous: number): number {

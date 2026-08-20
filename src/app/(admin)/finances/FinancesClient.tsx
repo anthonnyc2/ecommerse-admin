@@ -242,14 +242,22 @@ export default function FinancesClient({ initialAccounts, initialLedger }: Props
 
       {/* SECCIÓN 2: El Historial (Ledger) */}
       <div className="bg-card rounded-2xl border border-card-border/50 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-card-border flex items-center justify-between">
+        <div className="p-5 border-b border-card-border flex items-center justify-between gap-4">
           <h2 className="font-bold text-lg">Libro Mayor (Últimos Movimientos)</h2>
-          <Link
-            href="/finances/ledger"
-            className="text-xs font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-80 transition-opacity"
-          >
-            Ver Historial Completo →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/finances/statement"
+              className="text-xs font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-80 transition-opacity"
+            >
+              Estado de Resultados →
+            </Link>
+            <Link
+              href="/finances/ledger"
+              className="text-xs font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:opacity-80 transition-opacity"
+            >
+              Ver Historial Completo →
+            </Link>
+          </div>
         </div>
 
         {ledger.length === 0 ? (
