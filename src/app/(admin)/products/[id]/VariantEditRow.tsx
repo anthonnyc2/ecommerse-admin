@@ -7,6 +7,8 @@ import { ProductVariant } from "@/core/domain/entities/Product";
 import ColorSelect from "@/components/ColorSelect";
 import SizeSelect from "@/components/SizeSelect";
 import { Input } from "@/components/ui/Input";
+import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
+import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 
 interface VariantEditRowProps {
   variant: ProductVariant;
@@ -31,6 +33,10 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
     updated.totalBs = (Number(updated.eur) + Number(updated.shipping)) * Number(updated.rate);
     setCosts(updated);
   };
+
+  const { suggestedRate } = useExchangeRatePrefill("EUR");
+  const suggestedRateRounded =
+    suggestedRate !== null ? Number(suggestedRate.toFixed(RATE_DECIMALS)) : null;
 
   // For existing variants, we disable SKU and Size changes to maintain traceability.
   // We also remove the reactive SKU update logic for existing items.
@@ -158,18 +164,32 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
             className="text-[11px]"
             labelClassName="text-[9px] text-muted/70 mb-1"
           />
-          <Input
-            label="Cambio (Bs/€)"
-            type="number"
-            name="exchangeRate"
-            step="0.01"
-            value={costs.rate}
-            onChange={(e) => handleCostChange("rate", Number(e.target.value))}
-            placeholder="1.00"
-            py="py-1.5"
-            className="text-[11px]"
-            labelClassName="text-[9px] text-muted/70 mb-1"
-          />
+          <div>
+            <Input
+              label="Cambio (Bs/€)"
+              type="number"
+              name="exchangeRate"
+              step="0.01"
+              value={costs.rate}
+              onChange={(e) => handleCostChange("rate", Number(e.target.value))}
+              placeholder="1.00"
+              py="py-1.5"
+              className="text-[11px]"
+              labelClassName="text-[9px] text-muted/70 mb-1"
+            />
+            {suggestedRateRounded !== null && Number(costs.rate) !== suggestedRateRounded && (
+              <p className="mt-1 text-[9px] text-muted">
+                Sugerida: {suggestedRateRounded.toFixed(RATE_DECIMALS)}{" "}
+                <button
+                  type="button"
+                  onClick={() => handleCostChange("rate", suggestedRateRounded)}
+                  className="underline font-bold text-foreground"
+                >
+                  Usar
+                </button>
+              </p>
+            )}
+          </div>
           <Input
             label="Costo (Bs)"
             type="number"

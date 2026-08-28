@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useTransition } from "react";
+import { useState, useMemo, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { XMarkIcon, ArchiveBoxIcon, PencilSquareIcon } from "@heroicons/react/20/solid";
 import ProductSearch, { Variant } from "@/components/ProductSearch";
@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
 import { getCurrentZonedDate } from "@/lib/utils/date";
+import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
+import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 import type { PaymentInput } from "@/core/use-cases/RegisterPurchaseOrder";
 
 interface PaymentRow {
@@ -67,6 +69,22 @@ export default function OrderModal({
 
   const [registerPayments, setRegisterPayments] = useState(false);
   const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
+
+  const { suggestedRate, isLoading: isLoadingRate } = useExchangeRatePrefill(
+    editingOrder ? null : "EUR",
+  );
+  const suggestedRateFormatted =
+    suggestedRate !== null ? suggestedRate.toFixed(RATE_DECIMALS) : null;
+
+  useEffect(() => {
+    if (!editingOrder && suggestedRateFormatted !== null && !orderForm.exchangeRate) {
+      // Prefilling from a suggestion fetched from an external API, not derived from render state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOrderForm((f) => ({ ...f, exchangeRate: suggestedRateFormatted }));
+    }
+    // Only meant to prefill once when a suggestion arrives for a brand-new order.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedRateFormatted, editingOrder]);
 
   const handleAddToOrder = (variant: Variant) => {
     setOrderLines((prev) => {
@@ -257,16 +275,39 @@ export default function OrderModal({
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <Input
-              label="Tasa EUR→Bs. *"
-              type="number"
-              required
-              step="0.01"
-              min="0"
-              value={orderForm.exchangeRate}
-              onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))}
-              placeholder="42.50"
-            />
+            <div>
+              <Input
+                label="Tasa EUR→Bs. *"
+                type="number"
+                required
+                step="0.01"
+                min="0"
+                value={orderForm.exchangeRate}
+                onChange={(e) => setOrderForm((f) => ({ ...f, exchangeRate: e.target.value }))}
+                placeholder="42.50"
+              />
+              {isLoadingRate && (
+                <p className="mt-1.5 ml-1 text-[10px] text-muted">
+                  Obteniendo tasa de cambio sugerida...
+                </p>
+              )}
+              {!isLoadingRate &&
+                suggestedRateFormatted !== null &&
+                orderForm.exchangeRate !== suggestedRateFormatted && (
+                  <p className="mt-1.5 ml-1 text-[10px] text-muted">
+                    Sugerida: {suggestedRateFormatted}{" "}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOrderForm((f) => ({ ...f, exchangeRate: suggestedRateFormatted }))
+                      }
+                      className="underline font-bold text-foreground"
+                    >
+                      Usar sugerida
+                    </button>
+                  </p>
+                )}
+            </div>
             <Input
               label="Envío estimado (EUR)"
               type="number"

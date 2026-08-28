@@ -26,6 +26,7 @@ import { Pagination } from "@/components/Pagination";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
+import { ExchangeRateInput } from "@/components/ExchangeRateInput";
 import { EXPENSE_CATEGORIES } from "@/lib/expense-constants";
 
 export default function ExpensesClient({
@@ -324,15 +325,14 @@ export default function ExpensesClient({
               </div>
 
               {isForeignCurrency && (
-                <Input
+                <ExchangeRateInput
                   key={selectedAccountId}
-                  label={`Tasa de Cambio (${selectedAccount!.currency} → Bs.)`}
-                  type="number"
+                  currency={selectedAccount!.currency as "USD" | "EUR"}
                   name="exchangeRate"
                   step="0.0001"
                   min="0.0001"
                   required
-                  defaultValue={existingExchangeRate ?? ""}
+                  defaultValue={existingExchangeRate}
                   placeholder="Ej: 6.96"
                   description="1 unidad de moneda extranjera equivale a cuántos Bs."
                 />

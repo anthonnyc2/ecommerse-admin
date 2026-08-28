@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState, useActionState, useEffect } from "react";
 import { createProductAction } from "./actions";
 import { Category } from "@/core/domain/entities/Product";
 import ColorSelect from "@/components/ColorSelect";
@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
 import { XMarkIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
+import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 
 interface NewProductClientProps {
   action?: (
@@ -43,6 +45,18 @@ export default function NewProductClient({ action = createProductAction }: NewPr
     },
   ]);
   const [images, setImages] = useState<ImageMetadata[]>([]);
+
+  const { suggestedRate } = useExchangeRatePrefill("EUR");
+  const suggestedRateFormatted =
+    suggestedRate !== null ? suggestedRate.toFixed(RATE_DECIMALS) : null;
+
+  useEffect(() => {
+    if (suggestedRateFormatted === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time prefill when the async suggestion arrives, only for rows still empty
+    setVariants((prev) =>
+      prev.map((v) => (v.exchangeRate ? v : { ...v, exchangeRate: suggestedRateFormatted })),
+    );
+  }, [suggestedRateFormatted]);
 
   const updateVariant = (id: number, updates: Record<string, string>) => {
     setVariants((prev) =>
@@ -77,7 +91,7 @@ export default function NewProductClient({ action = createProductAction }: NewPr
         colorId: "",
         costEur: "",
         shippingEur: "",
-        exchangeRate: "",
+        exchangeRate: suggestedRateFormatted ?? "",
         costPriceBs: "",
       },
     ]);
@@ -376,28 +390,51 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                         className="text-xs"
                         labelClassName="text-[9px] text-muted/80 mb-1.5"
                       />
-                      <Input
-                        label="Cambio (Bs/€)"
-                        type="number"
-                        id={`rate-eur-${variant.id}`}
-                        step="0.01"
-                        name="variant_exchange_rate"
-                        value={variant.exchangeRate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const eur = Number(variant.costEur) || 0;
-                          const ship = Number(variant.shippingEur) || 0;
-                          const rate = Number(val) || 0;
-                          const totalBs = (eur + ship) * rate;
-                          updateVariant(variant.id, {
-                            exchangeRate: val,
-                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                          });
-                        }}
-                        placeholder="7.50"
-                        className="text-xs"
-                        labelClassName="text-[9px] text-muted/80 mb-1.5"
-                      />
+                      <div>
+                        <Input
+                          label="Cambio (Bs/€)"
+                          type="number"
+                          id={`rate-eur-${variant.id}`}
+                          step="0.01"
+                          name="variant_exchange_rate"
+                          value={variant.exchangeRate}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const eur = Number(variant.costEur) || 0;
+                            const ship = Number(variant.shippingEur) || 0;
+                            const rate = Number(val) || 0;
+                            const totalBs = (eur + ship) * rate;
+                            updateVariant(variant.id, {
+                              exchangeRate: val,
+                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                            });
+                          }}
+                          placeholder="7.50"
+                          className="text-xs"
+                          labelClassName="text-[9px] text-muted/80 mb-1.5"
+                        />
+                        {suggestedRateFormatted !== null &&
+                          variant.exchangeRate !== suggestedRateFormatted && (
+                            <p className="mt-1 text-[9px] text-muted">
+                              Sugerida: {suggestedRateFormatted}{" "}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const eur = Number(variant.costEur) || 0;
+                                  const ship = Number(variant.shippingEur) || 0;
+                                  const totalBs = (eur + ship) * Number(suggestedRateFormatted);
+                                  updateVariant(variant.id, {
+                                    exchangeRate: suggestedRateFormatted,
+                                    costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                                  });
+                                }}
+                                className="underline font-bold text-foreground"
+                              >
+                                Usar
+                              </button>
+                            </p>
+                          )}
+                      </div>
                       <Input
                         label="Costo Total (Bs)"
                         type="number"

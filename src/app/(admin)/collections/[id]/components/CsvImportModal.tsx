@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useTransition } from "react";
+import { useState, useMemo, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { XMarkIcon, PlusIcon, ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import { AccountWithBalance } from "@/core/domain/entities/Account";
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
 import { getCurrentZonedDate } from "@/lib/utils/date";
+import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
+import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 
 interface PaymentRow {
   accountId: string;
@@ -133,6 +135,20 @@ export default function CsvImportModal({
   });
   const [importRegisterFinance, setImportRegisterFinance] = useState(false);
   const [paymentRows, setPaymentRows] = useState<PaymentRow[]>([]);
+
+  const { suggestedRate, isLoading: isLoadingRate } = useExchangeRatePrefill("EUR");
+  const suggestedRateFormatted =
+    suggestedRate !== null ? suggestedRate.toFixed(RATE_DECIMALS) : null;
+
+  useEffect(() => {
+    if (suggestedRateFormatted !== null && !importConfig.exchangeRate) {
+      // Prefilling from a suggestion fetched from an external API, not derived from render state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setImportConfig((c) => ({ ...c, exchangeRate: suggestedRateFormatted }));
+    }
+    // Only meant to prefill once when a suggestion arrives for the still-empty field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedRateFormatted]);
 
   const addPaymentRow = () =>
     setPaymentRows((prev) => [...prev, { accountId: "none", amount: "", amountEur: "" }]);
@@ -331,14 +347,42 @@ export default function CsvImportModal({
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <Input
-                  label="Tasa EUR→Bs. *"
-                  type="number"
-                  step="0.01"
-                  value={importConfig.exchangeRate}
-                  onChange={(e) => setImportConfig((c) => ({ ...c, exchangeRate: e.target.value }))}
-                  placeholder="42.50"
-                />
+                <div>
+                  <Input
+                    label="Tasa EUR→Bs. *"
+                    type="number"
+                    step="0.01"
+                    value={importConfig.exchangeRate}
+                    onChange={(e) =>
+                      setImportConfig((c) => ({ ...c, exchangeRate: e.target.value }))
+                    }
+                    placeholder="42.50"
+                  />
+                  {isLoadingRate && (
+                    <p className="mt-1.5 ml-1 text-[10px] text-muted">
+                      Obteniendo tasa de cambio sugerida...
+                    </p>
+                  )}
+                  {!isLoadingRate &&
+                    suggestedRateFormatted !== null &&
+                    importConfig.exchangeRate !== suggestedRateFormatted && (
+                      <p className="mt-1.5 ml-1 text-[10px] text-muted">
+                        Sugerida: {suggestedRateFormatted}{" "}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImportConfig((c) => ({
+                              ...c,
+                              exchangeRate: suggestedRateFormatted,
+                            }))
+                          }
+                          className="underline font-bold text-foreground"
+                        >
+                          Usar sugerida
+                        </button>
+                      </p>
+                    )}
+                </div>
                 <Input
                   label="Costo Envío (EUR)"
                   type="number"

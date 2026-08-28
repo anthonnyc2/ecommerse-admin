@@ -7,6 +7,7 @@ import { createManualTransactionAction, createTransferAction } from "../actions"
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { ExchangeRateInput } from "@/components/ExchangeRateInput";
 
 type NewTransactionModalProps = {
   isOpen: boolean;
@@ -129,10 +130,10 @@ function ManualForm({
       </div>
 
       {selectedManualAccount && selectedManualAccount.currency !== "BOB" && (
-        <Input
+        <ExchangeRateInput
+          key={selectedManualAccount.id}
           id="manual-exchange-rate"
-          label={`Tasa de Cambio (${selectedManualAccount.currency} → Bs.)`}
-          type="number"
+          currency={selectedManualAccount.currency as "USD" | "EUR"}
           name="exchangeRate"
           step="0.0001"
           min="0.0001"

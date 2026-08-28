@@ -7,6 +7,8 @@ import SizeSelect from "@/components/SizeSelect";
 import { Input } from "@/components/ui/Input";
 import { formatSKU, generateProductCode } from "@/lib/sku";
 import { ProductWithDetails, Color } from "@/core/domain/entities/Product";
+import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
+import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 
 interface AddVariantFormProps {
   productId: string;
@@ -44,9 +46,27 @@ export default function AddVariantForm({
     setCosts(updated);
   };
 
+  const { suggestedRate } = useExchangeRatePrefill("EUR");
+  const suggestedRateFormatted =
+    suggestedRate !== null ? suggestedRate.toFixed(RATE_DECIMALS) : null;
+
+  useEffect(() => {
+    if (!isOpen || suggestedRateFormatted === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time prefill when the async suggestion arrives, only if the user hasn't typed a rate
+    setCosts((prev) => {
+      if (prev.rate) return prev;
+      return {
+        ...prev,
+        rate: suggestedRateFormatted,
+        totalBs: (Number(prev.eur) + Number(prev.shipping)) * Number(suggestedRateFormatted),
+      };
+    });
+  }, [isOpen, suggestedRateFormatted]);
+
   // Close form on success
   useEffect(() => {
     if (state?.success) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- closing the form in reaction to the server action's result, not derived render state
       setIsOpen(false);
     }
   }, [state]);
@@ -91,6 +111,7 @@ export default function AddVariantForm({
   // Initial SKU generation - we only run this once when the form is opened
   useEffect(() => {
     if (!sku && (product.categoryCode || product.category) && isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time SKU init when the form opens, guarded by the `!sku` check
       setSku(
         formatSKU(
           product.categoryCode || product.category?.substring(0, 3).toUpperCase() || "",
@@ -264,19 +285,33 @@ export default function AddVariantForm({
             className="text-[11px]"
             labelClassName="text-[9px] text-muted/70 mb-1"
           />
-          <Input
-            id="variant-rate-eur"
-            type="number"
-            name="exchangeRate"
-            label="Cambio (Bs/€)"
-            step="0.01"
-            value={costs.rate}
-            onChange={(e) => handleCostChange("rate", e.target.value)}
-            placeholder="1.00"
-            py="py-1.5"
-            className="text-[11px]"
-            labelClassName="text-[9px] text-muted/70 mb-1"
-          />
+          <div>
+            <Input
+              id="variant-rate-eur"
+              type="number"
+              name="exchangeRate"
+              label="Cambio (Bs/€)"
+              step="0.01"
+              value={costs.rate}
+              onChange={(e) => handleCostChange("rate", e.target.value)}
+              placeholder="1.00"
+              py="py-1.5"
+              className="text-[11px]"
+              labelClassName="text-[9px] text-muted/70 mb-1"
+            />
+            {suggestedRateFormatted !== null && costs.rate !== suggestedRateFormatted && (
+              <p className="mt-1 text-[9px] text-muted">
+                Sugerida: {suggestedRateFormatted}{" "}
+                <button
+                  type="button"
+                  onClick={() => handleCostChange("rate", suggestedRateFormatted)}
+                  className="underline font-bold text-foreground"
+                >
+                  Usar
+                </button>
+              </p>
+            )}
+          </div>
           <Input
             id="variant-total-bs"
             type="number"

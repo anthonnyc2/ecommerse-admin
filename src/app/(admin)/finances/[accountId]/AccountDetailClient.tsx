@@ -25,6 +25,7 @@ import Papa from "papaparse";
 import NewTransactionModal from "../components/NewTransactionModal";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Button } from "@/components/ui/Button";
+import { ExchangeRateInput } from "@/components/ExchangeRateInput";
 
 type Props = {
   account: AccountWithBalance;
@@ -623,20 +624,14 @@ export default function AccountDetailClient({
               {editingTransaction.referenceType === "MANUAL" && (
                 <>
                   {editingTransaction.currency !== "BOB" && (
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-widest text-muted mb-2 ml-1">
-                        {`Tasa de Cambio (${editingTransaction.currency} → Bs.)`}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        min="0.0001"
-                        name="exchangeRate"
-                        required
-                        defaultValue={editingTransaction.exchangeRate ?? ""}
-                        className="w-full rounded-xl border-card-border bg-neutral-50 dark:bg-neutral-900 py-3 px-4 text-foreground focus:ring-2 focus:ring-foreground transition-all"
-                      />
-                    </div>
+                    <ExchangeRateInput
+                      currency={editingTransaction.currency as "USD" | "EUR"}
+                      name="exchangeRate"
+                      step="0.0001"
+                      min="0.0001"
+                      required
+                      defaultValue={editingTransaction.exchangeRate}
+                    />
                   )}
                   <label className="flex items-start gap-3 rounded-xl border border-card-border bg-neutral-50 dark:bg-neutral-900 px-4 py-3 cursor-pointer">
                     <input
