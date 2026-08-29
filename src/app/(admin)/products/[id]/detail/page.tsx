@@ -3,6 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
 import ProductDetailClient from "./ProductDetailClient";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export async function generateMetadata({
   params,
@@ -31,6 +32,7 @@ export default async function ProductDetailPage({ params }: Props) {
   const { id } = await params;
   const supabase = await createClient();
   const repository = new SupabaseProductRepository(supabase);
+  const role = await getCurrentRole(supabase);
 
   const product = await repository.getProductById(id);
 
@@ -132,6 +134,7 @@ export default async function ProductDetailPage({ params }: Props) {
         bestSellingVariantName,
       }}
       movements={movementsInfo.slice(0, 20)} // Pass only the 20 most recent
+      showCost={isAdmin(role)}
     />
   );
 }

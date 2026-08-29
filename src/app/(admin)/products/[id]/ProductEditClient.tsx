@@ -11,8 +11,16 @@ import AddVariantForm from "./AddVariantForm";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { Input } from "@/components/ui/Input";
 import { TextArea } from "@/components/ui/TextArea";
+import { isAdmin, type Role } from "@/lib/auth/role";
 
-export default function ProductEditClient({ product }: { product: ProductWithDetails }) {
+export default function ProductEditClient({
+  product,
+  role,
+}: {
+  product: ProductWithDetails;
+  role: Role;
+}) {
+  const showCost = isAdmin(role);
   const [state, formAction, pending] = useActionState(
     updateProductAction,
     null as { error?: string } | null,
@@ -201,13 +209,18 @@ export default function ProductEditClient({ product }: { product: ProductWithDet
         ) : (
           <div className="space-y-3">
             {product.variants.map((v) => (
-              <VariantEditRow key={`${v.id}-${v.updatedAt}`} variant={v} productId={product.id} />
+              <VariantEditRow
+                key={`${v.id}-${v.updatedAt}`}
+                variant={v}
+                productId={product.id}
+                showCost={showCost}
+              />
             ))}
           </div>
         )}
 
         <div className="mt-6 pt-6 border-t border-neutral-100">
-          <AddVariantForm productId={product.id} product={product} />
+          <AddVariantForm productId={product.id} product={product} showCost={showCost} />
         </div>
       </div>
     </div>

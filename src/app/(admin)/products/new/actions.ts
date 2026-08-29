@@ -7,9 +7,16 @@ import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabasePro
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { revalidateCatalog } from "@/lib/revalidate";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export async function createProductAction(prevState: unknown, formData: FormData) {
   try {
+    const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    // Un employee no puede setear costo al crear un producto: se fuerza a 0
+    // en vez de aceptar lo que haya llegado en el FormData.
+    const isEmployee = !isAdmin(role);
+
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
     const category = formData.get("category") as string;
@@ -40,10 +47,10 @@ export async function createProductAction(prevState: unknown, formData: FormData
       size: sizes[index] || null,
       color: colors[index] || null,
       colorId: colorIds[index] || null,
-      costEur: Number(costEurs[index] || 0),
-      shippingEur: Number(shippingEurs[index] || 0),
-      exchangeRate: Number(exchangeRates[index] || 0),
-      costPriceBs: Number(costPriceBss[index] || 0),
+      costEur: isEmployee ? 0 : Number(costEurs[index] || 0),
+      shippingEur: isEmployee ? 0 : Number(shippingEurs[index] || 0),
+      exchangeRate: isEmployee ? 0 : Number(exchangeRates[index] || 0),
+      costPriceBs: isEmployee ? 0 : Number(costPriceBss[index] || 0),
     }));
 
     // Parse images from JSON
@@ -64,7 +71,6 @@ export async function createProductAction(prevState: unknown, formData: FormData
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)+/g, "");
 
-    const supabase = await createClient();
     const repository = new SupabaseProductRepository(supabase);
     const useCase = new CreateProduct(repository);
 

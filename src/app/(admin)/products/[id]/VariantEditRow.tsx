@@ -13,9 +13,10 @@ import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 interface VariantEditRowProps {
   variant: ProductVariant;
   productId: string;
+  showCost: boolean;
 }
 
-export default function VariantEditRow({ variant, productId }: VariantEditRowProps) {
+export default function VariantEditRow({ variant, productId, showCost }: VariantEditRowProps) {
   const [state, formAction, pending] = useActionState(
     updateVariantAction,
     null as { success?: boolean; error?: string } | null,
@@ -116,92 +117,94 @@ export default function VariantEditRow({ variant, productId }: VariantEditRowPro
         </div>
       </div>
 
-      {/* SHEIN Calculator for individual variant */}
-      <div className="bg-neutral-50 dark:bg-neutral-900/40 p-4 rounded-xl border border-card-border/50 space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="bg-amber-100 dark:bg-amber-950/30 p-1.5 rounded-lg">
-            <svg
-              className="w-3.5 h-3.5 text-amber-600"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path
-                d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+      {/* SHEIN Calculator for individual variant — solo admin ve/edita costos */}
+      {showCost && (
+        <div className="bg-neutral-50 dark:bg-neutral-900/40 p-4 rounded-xl border border-card-border/50 space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="bg-amber-100 dark:bg-amber-950/30 p-1.5 rounded-lg">
+              <svg
+                className="w-3.5 h-3.5 text-amber-600"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              >
+                <path
+                  d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+              Ajuste de Costos
+            </span>
           </div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-muted">
-            Ajuste de Costos
-          </span>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Input
-            label="Items (€)"
-            type="number"
-            name="costEur"
-            step="0.01"
-            value={costs.eur}
-            onChange={(e) => handleCostChange("eur", Number(e.target.value))}
-            placeholder="0.00"
-            py="py-1.5"
-            className="text-[11px]"
-            labelClassName="text-[9px] text-muted/70 mb-1"
-          />
-          <Input
-            label="Envío (€)"
-            type="number"
-            name="shippingEur"
-            step="0.01"
-            value={costs.shipping}
-            onChange={(e) => handleCostChange("shipping", Number(e.target.value))}
-            placeholder="0.00"
-            py="py-1.5"
-            className="text-[11px]"
-            labelClassName="text-[9px] text-muted/70 mb-1"
-          />
-          <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Input
-              label="Cambio (Bs/€)"
+              label="Items (€)"
               type="number"
-              name="exchangeRate"
+              name="costEur"
               step="0.01"
-              value={costs.rate}
-              onChange={(e) => handleCostChange("rate", Number(e.target.value))}
-              placeholder="1.00"
+              value={costs.eur}
+              onChange={(e) => handleCostChange("eur", Number(e.target.value))}
+              placeholder="0.00"
               py="py-1.5"
               className="text-[11px]"
               labelClassName="text-[9px] text-muted/70 mb-1"
             />
-            {suggestedRateRounded !== null && Number(costs.rate) !== suggestedRateRounded && (
-              <p className="mt-1 text-[9px] text-muted">
-                Sugerida: {suggestedRateRounded.toFixed(RATE_DECIMALS)}{" "}
-                <button
-                  type="button"
-                  onClick={() => handleCostChange("rate", suggestedRateRounded)}
-                  className="underline font-bold text-foreground"
-                >
-                  Usar
-                </button>
-              </p>
-            )}
+            <Input
+              label="Envío (€)"
+              type="number"
+              name="shippingEur"
+              step="0.01"
+              value={costs.shipping}
+              onChange={(e) => handleCostChange("shipping", Number(e.target.value))}
+              placeholder="0.00"
+              py="py-1.5"
+              className="text-[11px]"
+              labelClassName="text-[9px] text-muted/70 mb-1"
+            />
+            <div>
+              <Input
+                label="Cambio (Bs/€)"
+                type="number"
+                name="exchangeRate"
+                step="0.01"
+                value={costs.rate}
+                onChange={(e) => handleCostChange("rate", Number(e.target.value))}
+                placeholder="1.00"
+                py="py-1.5"
+                className="text-[11px]"
+                labelClassName="text-[9px] text-muted/70 mb-1"
+              />
+              {suggestedRateRounded !== null && Number(costs.rate) !== suggestedRateRounded && (
+                <p className="mt-1 text-[9px] text-muted">
+                  Sugerida: {suggestedRateRounded.toFixed(RATE_DECIMALS)}{" "}
+                  <button
+                    type="button"
+                    onClick={() => handleCostChange("rate", suggestedRateRounded)}
+                    className="underline font-bold text-foreground"
+                  >
+                    Usar
+                  </button>
+                </p>
+              )}
+            </div>
+            <Input
+              label="Costo (Bs)"
+              type="number"
+              name="costPriceBs"
+              value={costs.totalBs.toFixed(2)}
+              readOnly
+              py="py-1.5"
+              className="font-black text-[11px] cursor-not-allowed"
+              labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1"
+            />
           </div>
-          <Input
-            label="Costo (Bs)"
-            type="number"
-            name="costPriceBs"
-            value={costs.totalBs.toFixed(2)}
-            readOnly
-            py="py-1.5"
-            className="font-black text-[11px] cursor-not-allowed"
-            labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1"
-          />
         </div>
-      </div>
+      )}
 
       <div className="flex justify-end pt-2">
         <button

@@ -7,6 +7,7 @@ import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabasePro
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { revalidateCatalog } from "@/lib/revalidate";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export async function updateProductAction(prevState: unknown, formData: FormData) {
   try {
@@ -94,6 +95,11 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
     }
 
     const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    // Un employee no puede tocar el costo: se omiten las claves por completo
+    // (no se envían como 0) para que updateVariant() preserve el valor existente.
+    const costFields = isAdmin(role) ? { costEur, shippingEur, exchangeRate, costPriceBs } : {};
+
     const repository = new SupabaseProductRepository(supabase);
     await repository.updateVariant(variantId, {
       sku,
@@ -102,10 +108,7 @@ export async function updateVariantAction(prevState: unknown, formData: FormData
       color: color || null,
       colorId: colorId || null,
       size: size || null,
-      costEur,
-      shippingEur,
-      exchangeRate,
-      costPriceBs,
+      ...costFields,
     });
 
     revalidatePath(`/products/${productId}`);
@@ -144,6 +147,11 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
     }
 
     const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    // Un employee no puede setear costo en una variante nueva: se fuerza a 0
+    // en vez de aceptar lo que haya llegado en el FormData.
+    const isEmployee = !isAdmin(role);
+
     const repository = new SupabaseProductRepository(supabase);
     await repository.createProductVariants([
       {
@@ -154,10 +162,10 @@ export async function addVariantAction(prevState: unknown, formData: FormData) {
         color: color || null,
         colorId: colorId || null,
         size: size || null,
-        costEur,
-        shippingEur,
-        exchangeRate,
-        costPriceBs,
+        costEur: isEmployee ? 0 : costEur,
+        shippingEur: isEmployee ? 0 : shippingEur,
+        exchangeRate: isEmployee ? 0 : exchangeRate,
+        costPriceBs: isEmployee ? 0 : costPriceBs,
       },
     ]);
 

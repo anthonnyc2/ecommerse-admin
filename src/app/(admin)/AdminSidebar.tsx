@@ -22,20 +22,22 @@ import {
   QuestionMarkCircleIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
+import { isAdmin, type Role } from "@/lib/auth/role";
+
 const navLinks = [
-  { href: "/dashboard", label: "Dashboard", icon: Squares2X2Icon },
-  { href: "/sales", label: "Ventas", icon: CreditCardIcon },
-  { href: "/finances", label: "Finanzas", icon: CurrencyDollarIcon },
-  { href: "/bot", label: "Bot WhatsApp", icon: ChatBubbleLeftRightIcon },
-  { href: "/products", label: "Productos", icon: ShoppingBagIcon },
-  { href: "/customers", label: "Clientes", icon: UsersIcon },
-  { href: "/inventory", label: "Inventario", icon: InboxStackIcon },
-  { href: "/expenses", label: "Gastos", icon: BanknotesIcon },
-  { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon },
-  { href: "/attributes", label: "Atributos", icon: TagIcon },
-  { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
-  { href: "/help", label: "Ayuda", icon: QuestionMarkCircleIcon },
-  { href: "?support=true", label: "Soporte", icon: LifebuoyIcon },
+  { href: "/dashboard", label: "Dashboard", icon: Squares2X2Icon, adminOnly: true },
+  { href: "/sales", label: "Ventas", icon: CreditCardIcon, adminOnly: false },
+  { href: "/finances", label: "Finanzas", icon: CurrencyDollarIcon, adminOnly: true },
+  { href: "/bot", label: "Bot WhatsApp", icon: ChatBubbleLeftRightIcon, adminOnly: true },
+  { href: "/products", label: "Productos", icon: ShoppingBagIcon, adminOnly: false },
+  { href: "/customers", label: "Clientes", icon: UsersIcon, adminOnly: false },
+  { href: "/inventory", label: "Inventario", icon: InboxStackIcon, adminOnly: false },
+  { href: "/expenses", label: "Gastos", icon: BanknotesIcon, adminOnly: true },
+  { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon, adminOnly: true },
+  { href: "/attributes", label: "Atributos", icon: TagIcon, adminOnly: false },
+  { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon, adminOnly: false },
+  { href: "/help", label: "Ayuda", icon: QuestionMarkCircleIcon, adminOnly: false },
+  { href: "?support=true", label: "Soporte", icon: LifebuoyIcon, adminOnly: false },
 ];
 
 function linkClass(pathname: string, href: string) {
@@ -52,12 +54,22 @@ function linkClass(pathname: string, href: string) {
   }`;
 }
 
-function SidebarContent({ onLinkClick, pathname }: { onLinkClick: () => void; pathname: string }) {
+function SidebarContent({
+  onLinkClick,
+  pathname,
+  homeHref,
+  visibleLinks,
+}: {
+  onLinkClick: () => void;
+  pathname: string;
+  homeHref: string;
+  visibleLinks: typeof navLinks;
+}) {
   return (
     <>
       <div className="h-20 flex items-center px-6 border-b border-card-border/50 shrink-0">
         <Link
-          href="/dashboard"
+          href={homeHref}
           className="font-black text-xl tracking-tighter text-foreground group flex items-center gap-2"
           onClick={onLinkClick}
         >
@@ -69,7 +81,7 @@ function SidebarContent({ onLinkClick, pathname }: { onLinkClick: () => void; pa
       </div>
 
       <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto custom-scrollbar">
-        {navLinks.map((link) => {
+        {visibleLinks.map((link) => {
           const Icon = link.icon;
           const isActive = pathname === link.href || pathname.startsWith(link.href + "/");
 
@@ -102,22 +114,30 @@ function SidebarContent({ onLinkClick, pathname }: { onLinkClick: () => void; pa
   );
 }
 
-export default function AdminSidebar() {
+export default function AdminSidebar({ role }: { role: Role }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
 
   const close = () => setIsOpen(false);
+  const admin = isAdmin(role);
+  const homeHref = admin ? "/dashboard" : "/sales";
+  const visibleLinks = navLinks.filter((link) => admin || !link.adminOnly);
 
   return (
     <>
       {/* Desktop Sidebar */}
       <aside className="w-64 bg-card border-r border-card-border hidden md:flex flex-col shrink-0 animate-in fade-in slide-in-from-left duration-500 h-screen sticky top-0 print:hidden">
-        <SidebarContent onLinkClick={close} pathname={pathname} />
+        <SidebarContent
+          onLinkClick={close}
+          pathname={pathname}
+          homeHref={homeHref}
+          visibleLinks={visibleLinks}
+        />
       </aside>
 
       {/* Mobile Top Bar */}
       <header className="md:hidden fixed top-0 left-0 right-0 z-30 h-16 bg-card border-b border-card-border/50 flex items-center justify-between px-6 shadow-sm print:hidden">
-        <Link href="/dashboard" className="font-black text-lg tracking-tighter text-foreground">
+        <Link href={homeHref} className="font-black text-lg tracking-tighter text-foreground">
           RAQUEL BOUTIQUE
         </Link>
         <Button
@@ -145,7 +165,12 @@ export default function AdminSidebar() {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } shadow-2xl print:hidden`}
       >
-        <SidebarContent onLinkClick={close} pathname={pathname} />
+        <SidebarContent
+          onLinkClick={close}
+          pathname={pathname}
+          homeHref={homeHref}
+          visibleLinks={visibleLinks}
+        />
       </aside>
     </>
   );

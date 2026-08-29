@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import * as Sentry from "@sentry/nextjs";
+import { getRole, isAdmin } from "@/lib/auth/role";
 
 const ALLOWED_ORIGINS = [
   "https://rb-admin-panel.vercel.app",
@@ -10,6 +11,26 @@ const ALLOWED_ORIGINS = [
 ];
 
 const SUPABASE_AUTH_TIMEOUT_MS = 4000;
+
+// Secciones 100% financieras/operativas — un employee nunca las ve.
+// Incluye tanto secciones completas (/dashboard, /finances) como sub-rutas
+// específicas dentro de secciones que el employee sí puede usar en general
+// (/sales/stats, /inventory/report) porque exponen datos de costo/margen.
+const EMPLOYEE_BLOCKED_PATHS = [
+  "/dashboard",
+  "/finances",
+  "/expenses",
+  "/collections",
+  "/bot",
+  "/sales/stats",
+  "/inventory/report",
+];
+
+function isBlockedForEmployee(path: string): boolean {
+  return EMPLOYEE_BLOCKED_PATHS.some(
+    (blocked) => path === blocked || path.startsWith(blocked + "/"),
+  );
+}
 
 function isForbiddenApiOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
@@ -124,9 +145,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Si está auth y trata de ir al login o a la raíz, llévalo al dashboard
-  if (user && (path === "/login" || path === "/")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (user) {
+    const role = getRole(user);
+    const landingPath = isAdmin(role) ? "/dashboard" : "/sales";
+
+    // Si está auth y trata de ir al login o a la raíz, llévalo a su landing según rol
+    if (path === "/login" || path === "/") {
+      return NextResponse.redirect(new URL(landingPath, request.url));
+    }
+
+    // Un employee no puede ver secciones financieras/operativas, sin importar la URL exacta
+    if (!isAdmin(role) && isBlockedForEmployee(path)) {
+      return NextResponse.redirect(new URL("/sales", request.url));
+    }
   }
 
   return response;

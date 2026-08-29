@@ -3,6 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import { notFound } from "next/navigation";
 import ProductEditClient from "./ProductEditClient";
+import { getCurrentRole } from "@/lib/auth/role";
 
 export async function generateMetadata({
   params,
@@ -19,14 +20,11 @@ export async function generateMetadata({
   };
 }
 
-export default async function EditProductPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
   const supabase = await createClient();
   const repository = new SupabaseProductRepository(supabase);
+  const role = await getCurrentRole(supabase);
 
   const product = await repository.getProductById(resolvedParams.id).catch(() => null);
 
@@ -34,5 +32,5 @@ export default async function EditProductPage({
     notFound();
   }
 
-  return <ProductEditClient product={product} />;
+  return <ProductEditClient product={product} role={role} />;
 }

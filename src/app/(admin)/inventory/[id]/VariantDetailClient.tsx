@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 
 interface Props {
   detail: VariantDetail;
+  canManageStock?: boolean;
 }
 
 interface StockStatus {
@@ -55,7 +56,7 @@ const getStockStatus = (stock: number): StockStatus => {
 const isStockReduction = (mov: InventoryMovement): boolean =>
   mov.type === "SALE" || (mov.type === "ADJUSTMENT" && mov.adjustmentReason != null);
 
-export default function VariantDetailClient({ detail }: Props) {
+export default function VariantDetailClient({ detail, canManageStock = true }: Props) {
   const [modalMode, setModalMode] = useState<"RESTOCK" | "ADJUSTMENT" | null>(null);
 
   const stockStatus = getStockStatus(detail.stock);
@@ -260,34 +261,36 @@ export default function VariantDetailClient({ detail }: Props) {
             <div className="absolute -right-8 -bottom-8 h-40 w-40 bg-foreground/5 rounded-full blur-3xl pointer-events-none group-hover/stock:scale-110 transition-transform duration-700" />
           </div>
 
-          {/* Quick Actions */}
-          <div className="bg-card rounded-xl border border-card-border shadow-sm p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
-              Acciones de Inventario
-            </h3>
+          {/* Quick Actions — solo admin puede mutar stock */}
+          {canManageStock && (
+            <div className="bg-card rounded-xl border border-card-border shadow-sm p-6 space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-muted mb-2">
+                Acciones de Inventario
+              </h3>
 
-            <Button
-              className="w-full"
-              variant="primary"
-              leftIcon={<ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />}
-              onClick={() => setModalMode("RESTOCK")}
-            >
-              Ingresar Mercadería
-            </Button>
+              <Button
+                className="w-full"
+                variant="primary"
+                leftIcon={<ArrowTrendingUpIcon className="h-4 w-4 stroke-[3]" />}
+                onClick={() => setModalMode("RESTOCK")}
+              >
+                Ingresar Mercadería
+              </Button>
 
-            <Button
-              className="w-full"
-              variant="secondary"
-              leftIcon={<ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />}
-              onClick={() => setModalMode("ADJUSTMENT")}
-            >
-              Ajuste Manual
-            </Button>
-          </div>
+              <Button
+                className="w-full"
+                variant="secondary"
+                leftIcon={<ArrowsRightLeftIcon className="h-4 w-4 stroke-[3]" />}
+                onClick={() => setModalMode("ADJUSTMENT")}
+              >
+                Ajuste Manual
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
-      {modalMode && (
+      {modalMode && canManageStock && (
         <InventoryActionModal
           variantId={detail.variantId}
           sku={detail.variantData.sku}

@@ -17,13 +17,17 @@ import { useExchangeRatePrefill } from "@/lib/hooks/useExchangeRatePrefill";
 import { RATE_DECIMALS } from "@/lib/exchange-rate-constants";
 
 interface NewProductClientProps {
+  showCost?: boolean;
   action?: (
     prevState: { error?: string } | null,
     formData: FormData,
   ) => Promise<{ error?: string } | null>;
 }
 
-export default function NewProductClient({ action = createProductAction }: NewProductClientProps) {
+export default function NewProductClient({
+  showCost = true,
+  action = createProductAction,
+}: NewProductClientProps) {
   const [state, formAction, pending] = useActionState(action, null as { error?: string } | null);
 
   const [productCode] = useState(() => generateProductCode());
@@ -322,131 +326,133 @@ export default function NewProductClient({ action = createProductAction }: NewPr
                     containerClassName="sm:col-span-6"
                   />
 
-                  {/* Calculator Section */}
-                  <div className="sm:col-span-12 mt-4 pt-6 border-t border-card-border/30">
-                    <div className="flex items-center gap-2 mb-4">
-                      <div className="bg-amber-100 dark:bg-amber-950/30 p-1 rounded-lg">
-                        <svg
-                          className="w-4 h-4 text-amber-600"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path
-                            d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
+                  {/* Calculator Section — solo admin ve/edita costos */}
+                  {showCost && (
+                    <div className="sm:col-span-12 mt-4 pt-6 border-t border-card-border/30">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="bg-amber-100 dark:bg-amber-950/30 p-1 rounded-lg">
+                          <svg
+                            className="w-4 h-4 text-amber-600"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path
+                              d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
+                          Calculadora Tasa de Cambio (Euros)
+                        </h3>
                       </div>
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
-                        Calculadora Tasa de Cambio (Euros)
-                      </h3>
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
-                      <Input
-                        label="Costo en proveedor(€)"
-                        type="number"
-                        id={`cost-eur-${variant.id}`}
-                        step="0.01"
-                        name="variant_cost_eur"
-                        value={variant.costEur}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const eur = Number(val) || 0;
-                          const ship = Number(variant.shippingEur) || 0;
-                          const rate = Number(variant.exchangeRate) || 0;
-                          const totalBs = (eur + ship) * rate;
-                          updateVariant(variant.id, {
-                            costEur: val,
-                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                          });
-                        }}
-                        placeholder="0.00"
-                        className="text-xs"
-                        labelClassName="text-[9px] text-muted/80 mb-1.5"
-                      />
-                      <Input
-                        label="Envío (€)"
-                        type="number"
-                        id={`ship-eur-${variant.id}`}
-                        step="0.01"
-                        name="variant_shipping_eur"
-                        value={variant.shippingEur}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const eur = Number(variant.costEur) || 0;
-                          const ship = Number(val) || 0;
-                          const rate = Number(variant.exchangeRate) || 0;
-                          const totalBs = (eur + ship) * rate;
-                          updateVariant(variant.id, {
-                            shippingEur: val,
-                            costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                          });
-                        }}
-                        placeholder="0.00"
-                        className="text-xs"
-                        labelClassName="text-[9px] text-muted/80 mb-1.5"
-                      />
-                      <div>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-neutral-50 dark:bg-neutral-900/40 p-5 rounded-xl border border-card-border/50">
                         <Input
-                          label="Cambio (Bs/€)"
+                          label="Costo en proveedor(€)"
                           type="number"
-                          id={`rate-eur-${variant.id}`}
+                          id={`cost-eur-${variant.id}`}
                           step="0.01"
-                          name="variant_exchange_rate"
-                          value={variant.exchangeRate}
+                          name="variant_cost_eur"
+                          value={variant.costEur}
                           onChange={(e) => {
                             const val = e.target.value;
-                            const eur = Number(variant.costEur) || 0;
+                            const eur = Number(val) || 0;
                             const ship = Number(variant.shippingEur) || 0;
-                            const rate = Number(val) || 0;
+                            const rate = Number(variant.exchangeRate) || 0;
                             const totalBs = (eur + ship) * rate;
                             updateVariant(variant.id, {
-                              exchangeRate: val,
+                              costEur: val,
                               costPriceBs: totalBs ? totalBs.toFixed(2) : "",
                             });
                           }}
-                          placeholder="7.50"
+                          placeholder="0.00"
                           className="text-xs"
                           labelClassName="text-[9px] text-muted/80 mb-1.5"
                         />
-                        {suggestedRateFormatted !== null &&
-                          variant.exchangeRate !== suggestedRateFormatted && (
-                            <p className="mt-1 text-[9px] text-muted">
-                              Sugerida: {suggestedRateFormatted}{" "}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const eur = Number(variant.costEur) || 0;
-                                  const ship = Number(variant.shippingEur) || 0;
-                                  const totalBs = (eur + ship) * Number(suggestedRateFormatted);
-                                  updateVariant(variant.id, {
-                                    exchangeRate: suggestedRateFormatted,
-                                    costPriceBs: totalBs ? totalBs.toFixed(2) : "",
-                                  });
-                                }}
-                                className="underline font-bold text-foreground"
-                              >
-                                Usar
-                              </button>
-                            </p>
-                          )}
+                        <Input
+                          label="Envío (€)"
+                          type="number"
+                          id={`ship-eur-${variant.id}`}
+                          step="0.01"
+                          name="variant_shipping_eur"
+                          value={variant.shippingEur}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const eur = Number(variant.costEur) || 0;
+                            const ship = Number(val) || 0;
+                            const rate = Number(variant.exchangeRate) || 0;
+                            const totalBs = (eur + ship) * rate;
+                            updateVariant(variant.id, {
+                              shippingEur: val,
+                              costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                            });
+                          }}
+                          placeholder="0.00"
+                          className="text-xs"
+                          labelClassName="text-[9px] text-muted/80 mb-1.5"
+                        />
+                        <div>
+                          <Input
+                            label="Cambio (Bs/€)"
+                            type="number"
+                            id={`rate-eur-${variant.id}`}
+                            step="0.01"
+                            name="variant_exchange_rate"
+                            value={variant.exchangeRate}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              const eur = Number(variant.costEur) || 0;
+                              const ship = Number(variant.shippingEur) || 0;
+                              const rate = Number(val) || 0;
+                              const totalBs = (eur + ship) * rate;
+                              updateVariant(variant.id, {
+                                exchangeRate: val,
+                                costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                              });
+                            }}
+                            placeholder="7.50"
+                            className="text-xs"
+                            labelClassName="text-[9px] text-muted/80 mb-1.5"
+                          />
+                          {suggestedRateFormatted !== null &&
+                            variant.exchangeRate !== suggestedRateFormatted && (
+                              <p className="mt-1 text-[9px] text-muted">
+                                Sugerida: {suggestedRateFormatted}{" "}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const eur = Number(variant.costEur) || 0;
+                                    const ship = Number(variant.shippingEur) || 0;
+                                    const totalBs = (eur + ship) * Number(suggestedRateFormatted);
+                                    updateVariant(variant.id, {
+                                      exchangeRate: suggestedRateFormatted,
+                                      costPriceBs: totalBs ? totalBs.toFixed(2) : "",
+                                    });
+                                  }}
+                                  className="underline font-bold text-foreground"
+                                >
+                                  Usar
+                                </button>
+                              </p>
+                            )}
+                        </div>
+                        <Input
+                          label="Costo Total (Bs)"
+                          type="number"
+                          id={`total-bs-${variant.id}`}
+                          name="variant_cost_price_bs"
+                          value={variant.costPriceBs}
+                          readOnly
+                          className="font-black text-xs cursor-not-allowed"
+                          labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1.5"
+                        />
                       </div>
-                      <Input
-                        label="Costo Total (Bs)"
-                        type="number"
-                        id={`total-bs-${variant.id}`}
-                        name="variant_cost_price_bs"
-                        value={variant.costPriceBs}
-                        readOnly
-                        className="font-black text-xs cursor-not-allowed"
-                        labelClassName="text-[9px] text-amber-700 dark:text-amber-500 mb-1.5"
-                      />
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>

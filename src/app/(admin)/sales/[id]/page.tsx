@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { formatDate } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Button } from "@/components/ui/Button";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export async function generateMetadata({
   params,
@@ -34,6 +35,8 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
   const supabase = await createClient();
   const saleRepo = new SupabaseSaleRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
+  const role = await getCurrentRole(supabase);
+  const showCost = isAdmin(role);
 
   const [sale, payments] = await Promise.all([
     saleRepo.getSaleById(resolvedParams.id).catch(() => null),
@@ -94,8 +97,8 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
             Imprimir Recibo
           </Button>
 
-          {/* Show cancel button only if sale is not already cancelled */}
-          {sale.status !== "CANCELLED" && <CancelSaleButton saleId={sale.id} />}
+          {/* Show cancel button only if sale is not already cancelled, and only to admin */}
+          {sale.status !== "CANCELLED" && isAdmin(role) && <CancelSaleButton saleId={sale.id} />}
         </div>
       </div>
 
@@ -376,64 +379,66 @@ export default async function SaleReceiptPage({ params }: { params: Promise<{ id
               </span>
             </div>
 
-            {/* Profit Analysis - Internal Only */}
-            <div className="mt-8 pt-6 border-t border-dashed border-card-border print:hidden">
-              <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-2xl p-5 space-y-3">
-                <p className="text-[10px] font-black uppercase text-muted tracking-widest mb-2 flex items-center gap-2">
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={3}
-                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                    />
-                  </svg>
-                  Análisis de Rentabilidad
-                </p>
+            {/* Profit Analysis - Internal Only, admin-only */}
+            {showCost && (
+              <div className="mt-8 pt-6 border-t border-dashed border-card-border print:hidden">
+                <div className="bg-neutral-50 dark:bg-neutral-900/50 rounded-2xl p-5 space-y-3">
+                  <p className="text-[10px] font-black uppercase text-muted tracking-widest mb-2 flex items-center gap-2">
+                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                      />
+                    </svg>
+                    Análisis de Rentabilidad
+                  </p>
 
-                {(() => {
-                  const saleSubtotal = sale.items.reduce(
-                    (acc, item) => acc + item.price * item.quantity,
-                    0,
-                  );
-                  const saleCost = sale.items.reduce(
-                    (acc, item) => acc + Number(item.costPrice || 0) * item.quantity,
-                    0,
-                  );
-                  const saleProfit = saleSubtotal - Number(sale.discount || 0) - saleCost;
-                  const margin =
-                    saleSubtotal > 0
-                      ? (saleProfit / (saleSubtotal - Number(sale.discount || 0))) * 100
-                      : 0;
+                  {(() => {
+                    const saleSubtotal = sale.items.reduce(
+                      (acc, item) => acc + item.price * item.quantity,
+                      0,
+                    );
+                    const saleCost = sale.items.reduce(
+                      (acc, item) => acc + Number(item.costPrice || 0) * item.quantity,
+                      0,
+                    );
+                    const saleProfit = saleSubtotal - Number(sale.discount || 0) - saleCost;
+                    const margin =
+                      saleSubtotal > 0
+                        ? (saleProfit / (saleSubtotal - Number(sale.discount || 0))) * 100
+                        : 0;
 
-                  return (
-                    <>
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-muted font-medium">Costo Total de Mercadería</span>
-                        <span className="font-bold text-foreground opacity-60">
-                          {formatCurrency(saleCost)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm font-bold text-foreground">Utilidad Bruta</span>
-                        <div className="text-right">
-                          <p className="text-lg font-black text-green-600 dark:text-green-400">
-                            {formatCurrency(saleProfit)}
-                          </p>
-                          <p className="text-[10px] font-black text-green-700 dark:text-green-500 uppercase tracking-tighter bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-lg inline-block mt-1">
-                            {margin.toFixed(1)}% Margen
-                          </p>
+                    return (
+                      <>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-muted font-medium">Costo Total de Mercadería</span>
+                          <span className="font-bold text-foreground opacity-60">
+                            {formatCurrency(saleCost)}
+                          </span>
                         </div>
-                      </div>
-                    </>
-                  );
-                })()}
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-bold text-foreground">Utilidad Bruta</span>
+                          <div className="text-right">
+                            <p className="text-lg font-black text-green-600 dark:text-green-400">
+                              {formatCurrency(saleProfit)}
+                            </p>
+                            <p className="text-[10px] font-black text-green-700 dark:text-green-500 uppercase tracking-tighter bg-green-100 dark:bg-green-900/30 px-2 py-0.5 rounded-lg inline-block mt-1">
+                              {margin.toFixed(1)}% Margen
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+                <p className="mt-3 text-[9px] text-muted italic text-center px-4">
+                  * Cálculos internos basados en los costos históricos capturados al momento de la
+                  venta.
+                </p>
               </div>
-              <p className="mt-3 text-[9px] text-muted italic text-center px-4">
-                * Cálculos internos basados en los costos históricos capturados al momento de la
-                venta.
-              </p>
-            </div>
+            )}
           </div>
         </div>
 

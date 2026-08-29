@@ -25,9 +25,16 @@ interface Props {
     quantity: number;
     createdAt?: string;
   }[];
+  showCost?: boolean;
 }
 
-export default function ProductDetailClient({ product, stockMap, kpis, movements }: Props) {
+export default function ProductDetailClient({
+  product,
+  stockMap,
+  kpis,
+  movements,
+  showCost = true,
+}: Props) {
   const displayId = product.id.split("-")[0].toUpperCase();
 
   const getStockStatusClass = (stock: number) => {
@@ -179,29 +186,35 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
         <div className="md:col-span-2 space-y-6">
           {/* KPIs Section */}
           {kpis && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div
+              className={`grid grid-cols-2 gap-4 ${showCost ? "lg:grid-cols-4" : "lg:grid-cols-2"}`}
+            >
               <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
                 <p className="text-[10px] uppercase font-black tracking-widest text-muted">
                   Stock Total
                 </p>
                 <p className="text-xl font-black text-foreground mt-1">{kpis.totalStock}</p>
               </div>
-              <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
-                <p className="text-[10px] uppercase font-black tracking-widest text-muted">
-                  Valor Inventario
-                </p>
-                <p className="text-xl font-black text-foreground mt-1 text-blue-600 dark:text-blue-400">
-                  {formatCurrency(kpis.inventoryValue)}
-                </p>
-              </div>
-              <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
-                <p className="text-[10px] uppercase font-black tracking-widest text-muted">
-                  Ganancia Esperada
-                </p>
-                <p className="text-xl font-black text-foreground mt-1 text-green-600 dark:text-green-400">
-                  {formatCurrency(kpis.expectedProfit)}
-                </p>
-              </div>
+              {showCost && (
+                <>
+                  <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
+                    <p className="text-[10px] uppercase font-black tracking-widest text-muted">
+                      Valor Inventario
+                    </p>
+                    <p className="text-xl font-black text-foreground mt-1 text-blue-600 dark:text-blue-400">
+                      {formatCurrency(kpis.inventoryValue)}
+                    </p>
+                  </div>
+                  <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
+                    <p className="text-[10px] uppercase font-black tracking-widest text-muted">
+                      Ganancia Esperada
+                    </p>
+                    <p className="text-xl font-black text-foreground mt-1 text-green-600 dark:text-green-400">
+                      {formatCurrency(kpis.expectedProfit)}
+                    </p>
+                  </div>
+                </>
+              )}
               <div className="bg-card p-4 rounded-2xl border border-card-border shadow-sm flex flex-col justify-center">
                 <p className="text-[10px] uppercase font-black tracking-widest text-muted">
                   Unidades Vendidas
@@ -233,9 +246,9 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                   <tr className="bg-neutral-50 dark:bg-neutral-900/30 text-[10px] font-black uppercase tracking-widest text-muted border-b border-card-border/50">
                     <th className="px-5 py-4">SKU / Variante</th>
                     <th className="px-5 py-4 text-center">Stock</th>
-                    <th className="px-5 py-4 text-right">Costo (Bs.)</th>
+                    {showCost && <th className="px-5 py-4 text-right">Costo (Bs.)</th>}
                     <th className="px-5 py-4 text-right">Precio (Bs.)</th>
-                    <th className="px-5 py-4 text-right">Margen</th>
+                    {showCost && <th className="px-5 py-4 text-right">Margen</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-card-border/50">
@@ -280,13 +293,15 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                               {stock}
                             </span>
                           </td>
-                          <td className="px-5 py-4 text-right align-middle font-medium text-muted">
-                            {formatCurrency(cost)}
-                            <div className="text-[10px] mt-0.5 opacity-50">
-                              (€{formatNumber(v.costEur || 0)} + €{formatNumber(v.shippingEur || 0)}
-                              ) × {v.exchangeRate || 1}
-                            </div>
-                          </td>
+                          {showCost && (
+                            <td className="px-5 py-4 text-right align-middle font-medium text-muted">
+                              {formatCurrency(cost)}
+                              <div className="text-[10px] mt-0.5 opacity-50">
+                                (€{formatNumber(v.costEur || 0)} + €
+                                {formatNumber(v.shippingEur || 0)}) × {v.exchangeRate || 1}
+                              </div>
+                            </td>
+                          )}
                           <td className="px-5 py-4 text-right align-middle">
                             <div className="font-black text-foreground">
                               {formatCurrency(price)}
@@ -297,16 +312,18 @@ export default function ProductDetailClient({ product, stockMap, kpis, movements
                               </div>
                             )}
                           </td>
-                          <td className="px-5 py-4 text-right align-middle">
-                            <span
-                              className={`inline-flex items-center justify-center font-black ${getMarginClass(margin)}`}
-                            >
-                              {margin.toFixed(1)}%
-                            </span>
-                            <div className="text-[10px] text-muted font-medium mt-0.5">
-                              Utilidad: {formatCurrency(price - cost)}
-                            </div>
-                          </td>
+                          {showCost && (
+                            <td className="px-5 py-4 text-right align-middle">
+                              <span
+                                className={`inline-flex items-center justify-center font-black ${getMarginClass(margin)}`}
+                              >
+                                {margin.toFixed(1)}%
+                              </span>
+                              <div className="text-[10px] text-muted font-medium mt-0.5">
+                                Utilidad: {formatCurrency(price - cost)}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })

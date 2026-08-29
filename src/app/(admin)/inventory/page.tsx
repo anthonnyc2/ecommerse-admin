@@ -3,6 +3,7 @@ import { createClient } from "@/infrastructure/supabase/server";
 import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseInventoryRepository";
 import { SupabaseProductRepository } from "@/infrastructure/supabase/SupabaseProductRepository";
 import InventoryClient from "./InventoryClient";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export const revalidate = 15;
 
@@ -25,6 +26,7 @@ export default async function InventoryPage({
   const supabase = await createClient();
   const inventoryRepo = new SupabaseInventoryRepository(supabase);
   const productRepo = new SupabaseProductRepository(supabase);
+  const role = await getCurrentRole(supabase);
 
   const [paginatedResult, allProducts] = await Promise.all([
     inventoryRepo
@@ -64,6 +66,7 @@ export default async function InventoryPage({
       stockStatus={stockStatus}
       itemsPerPage={ITEMS_PER_PAGE}
       availableVariants={availableVariants}
+      canManageStock={isAdmin(role)}
     />
   );
 }

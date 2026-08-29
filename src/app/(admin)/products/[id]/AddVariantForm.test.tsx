@@ -179,4 +179,22 @@ describe("AddVariantForm Component", () => {
     const errorAlert = await screen.findByText(errorMsg);
     expect(errorAlert).toBeInTheDocument();
   });
+
+  /**
+   * TEST 7: Ocultar costos para employee
+   */
+  it("no debe mostrar el bloque de Ajuste de Costos cuando showCost es false", () => {
+    render(
+      <AddVariantForm
+        productId="prod-123"
+        product={mockProduct}
+        action={mockAction}
+        showCost={false}
+      />,
+    );
+    fireEvent.click(screen.getByText(/Agregar nueva variante/i));
+
+    expect(screen.queryByText(/Ajuste de Costos/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Items \(€\)/i)).not.toBeInTheDocument();
+  });
 });

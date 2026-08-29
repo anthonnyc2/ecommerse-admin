@@ -68,3 +68,19 @@ describe("VariantDetailClient - Historial de Movimientos", () => {
     expect(positiveAdjustmentAmount).toHaveClass(INCREASE_CLASS);
   });
 });
+
+describe("VariantDetailClient - Permisos de employee", () => {
+  it("no muestra las acciones de inventario cuando canManageStock es false", () => {
+    render(<VariantDetailClient detail={baseDetail} canManageStock={false} />);
+
+    expect(screen.queryByRole("button", { name: /Ingresar Mercadería/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ajuste Manual/i })).not.toBeInTheDocument();
+  });
+
+  it("muestra las acciones de inventario por defecto (canManageStock=true)", () => {
+    render(<VariantDetailClient detail={baseDetail} />);
+
+    expect(screen.getByRole("button", { name: /Ingresar Mercadería/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ajuste Manual/i })).toBeInTheDocument();
+  });
+});

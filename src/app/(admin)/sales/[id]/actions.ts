@@ -6,10 +6,16 @@ import { SupabaseSaleRepository } from "@/infrastructure/supabase/SupabaseSaleRe
 import { CancelSale } from "@/core/use-cases/CancelSale";
 import { UpdateSaleCustomer } from "@/core/use-cases/UpdateSaleCustomer";
 import { revalidatePath } from "next/cache";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 export async function cancelSaleAction(saleId: string) {
   try {
     const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    if (!isAdmin(role)) {
+      return { error: "No autorizado" };
+    }
+
     const repository = new SupabaseSaleRepository(supabase);
     const useCase = new CancelSale(repository);
 

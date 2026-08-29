@@ -36,6 +36,7 @@ interface InventoryClientProps {
   stockStatus?: "in-stock" | "out-of-stock";
   itemsPerPage: number;
   availableVariants: ProductVariantSearch[];
+  canManageStock: boolean;
 }
 
 export default function InventoryClient({
@@ -46,6 +47,7 @@ export default function InventoryClient({
   stockStatus,
   itemsPerPage,
   availableVariants,
+  canManageStock,
 }: InventoryClientProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -105,26 +107,30 @@ export default function InventoryClient({
           </p>
         </div>
         <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex items-center gap-3">
-          <Link href="/inventory/report">
+          {canManageStock && (
+            <Link href="/inventory/report">
+              <Button
+                type="button"
+                variant="outline"
+                isUppercase={false}
+                tracking="wide"
+                leftIcon={<DocumentChartBarIcon className="w-5 h-5" />}
+              >
+                Reporte Stock
+              </Button>
+            </Link>
+          )}
+          {canManageStock && (
             <Button
               type="button"
-              variant="outline"
               isUppercase={false}
               tracking="wide"
-              leftIcon={<DocumentChartBarIcon className="w-5 h-5" />}
+              onClick={() => setIsRestockModalOpen(true)}
+              leftIcon={<PlusIcon className="w-5 h-5" />}
             >
-              Reporte Stock
+              Ingresar Stock
             </Button>
-          </Link>
-          <Button
-            type="button"
-            isUppercase={false}
-            tracking="wide"
-            onClick={() => setIsRestockModalOpen(true)}
-            leftIcon={<PlusIcon className="w-5 h-5" />}
-          >
-            Ingresar Stock
-          </Button>
+          )}
         </div>
       </div>
 

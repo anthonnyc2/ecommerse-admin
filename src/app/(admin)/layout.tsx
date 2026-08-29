@@ -1,9 +1,14 @@
 import AdminSidebar from "./AdminSidebar";
+import { createClient } from "@/infrastructure/supabase/server";
+import { getCurrentRole } from "@/lib/auth/role";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createClient();
+  const role = await getCurrentRole(supabase);
+
   return (
     <div className="min-h-screen bg-background text-foreground flex">
-      <AdminSidebar />
+      <AdminSidebar role={role} />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">

@@ -7,6 +7,7 @@ import { SupabaseInventoryRepository } from "@/infrastructure/supabase/SupabaseI
 import { AdjustmentReason } from "@/core/domain/entities/Inventory";
 import { revalidatePath } from "next/cache";
 import { revalidateCatalog } from "@/lib/revalidate";
+import { getCurrentRole, isAdmin } from "@/lib/auth/role";
 
 const VALID_ADJUSTMENT_REASONS: AdjustmentReason[] = ["LOSS", "DAMAGE", "THEFT", "CORRECTION"];
 
@@ -29,6 +30,11 @@ export async function restockAction(prevState: unknown, formData: FormData) {
       throw new Error("La cantidad debe ser un número mayor a 0.");
 
     const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    if (!isAdmin(role)) {
+      return { error: "No autorizado" };
+    }
+
     const repository = new SupabaseInventoryRepository(supabase);
     const useCase = new UpdateStock(repository);
 
@@ -56,6 +62,11 @@ export async function inventoryAdjustmentAction(prevState: unknown, formData: Fo
       throw new Error("La cantidad debe ser un número distinto de 0.");
 
     const supabase = await createClient();
+    const role = await getCurrentRole(supabase);
+    if (!isAdmin(role)) {
+      return { error: "No autorizado" };
+    }
+
     const repository = new SupabaseInventoryRepository(supabase);
     const useCase = new UpdateStock(repository);
 

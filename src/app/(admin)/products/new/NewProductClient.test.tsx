@@ -224,4 +224,14 @@ describe("NewProductClient Component", () => {
     const errorAlert = await screen.findByText(errorMsg);
     expect(errorAlert).toBeInTheDocument();
   });
+
+  /**
+   * TEST 7: Ocultar costos para employee
+   */
+  it("no debe mostrar la calculadora de costos cuando showCost es false", () => {
+    render(<NewProductClient action={mockAction} showCost={false} />);
+
+    expect(screen.queryByText(/Calculadora Tasa de Cambio/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Costo en proveedor\(€\)/i)).not.toBeInTheDocument();
+  });
 });
