@@ -41,3 +41,17 @@ export const getCurrentRole = cache(async (supabase: SupabaseClient): Promise<Ro
 
   return getRole(user);
 });
+
+// Guard for admin-only Server Actions. Throws instead of returning a boolean
+// so a call site can't accidentally ignore the result and proceed anyway.
+export async function requireAdmin(supabase: SupabaseClient): Promise<User> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || getRole(user) !== "admin") {
+    throw new Error("No autorizado");
+  }
+
+  return user;
+}

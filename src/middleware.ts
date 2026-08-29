@@ -24,6 +24,7 @@ const EMPLOYEE_BLOCKED_PATHS = [
   "/bot",
   "/sales/stats",
   "/inventory/report",
+  "/users",
 ];
 
 function isBlockedForEmployee(path: string): boolean {

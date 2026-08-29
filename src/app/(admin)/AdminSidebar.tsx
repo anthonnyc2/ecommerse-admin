@@ -20,6 +20,7 @@ import {
   LifebuoyIcon,
   ChatBubbleLeftRightIcon,
   QuestionMarkCircleIcon,
+  UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
 import { isAdmin, type Role } from "@/lib/auth/role";
@@ -36,6 +37,7 @@ const navLinks = [
   { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon, adminOnly: true },
   { href: "/attributes", label: "Atributos", icon: TagIcon, adminOnly: false },
   { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon, adminOnly: false },
+  { href: "/users", label: "Usuarios", icon: UserGroupIcon, adminOnly: true },
   { href: "/help", label: "Ayuda", icon: QuestionMarkCircleIcon, adminOnly: false },
   { href: "?support=true", label: "Soporte", icon: LifebuoyIcon, adminOnly: false },
 ];

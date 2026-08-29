@@ -1,0 +1,17 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+// Cliente server-only con el service role key. Nunca importar desde un
+// client component: se salta RLS por completo y puede administrar
+// cualquier usuario de Supabase Auth (crear, editar rol, listar).
+export function createAdminClient(): SupabaseClient {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    },
+  );
+}

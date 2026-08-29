@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as Sentry from "@sentry/nextjs";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { getRole, isAdmin, getCurrentRole } from "./role";
+import { getRole, isAdmin, getCurrentRole, requireAdmin } from "./role";
 
 vi.mock("@sentry/nextjs", () => ({
   captureMessage: vi.fn(),
@@ -12,6 +12,14 @@ function makeUser(appMetadata: Record<string, unknown>): User {
     id: "user-1",
     app_metadata: appMetadata,
   } as User;
+}
+
+function makeSupabase(user: User | null): SupabaseClient {
+  return {
+    auth: {
+      getUser: vi.fn().mockResolvedValue({ data: { user } }),
+    },
+  } as unknown as SupabaseClient;
 }
 
 describe("getRole", () => {
@@ -60,14 +68,6 @@ describe("isAdmin", () => {
 });
 
 describe("getCurrentRole", () => {
-  function makeSupabase(user: User | null): SupabaseClient {
-    return {
-      auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user } }),
-      },
-    } as unknown as SupabaseClient;
-  }
-
   it("devuelve el rol del usuario autenticado", async () => {
     const supabase = makeSupabase(makeUser({ role: "admin" }));
     expect(await getCurrentRole(supabase)).toBe("admin");
@@ -76,5 +76,23 @@ describe("getCurrentRole", () => {
   it("devuelve employee cuando no hay usuario autenticado", async () => {
     const supabase = makeSupabase(null);
     expect(await getCurrentRole(supabase)).toBe("employee");
+  });
+});
+
+describe("requireAdmin", () => {
+  it("devuelve el usuario cuando es admin", async () => {
+    const admin = makeUser({ role: "admin" });
+    const supabase = makeSupabase(admin);
+    expect(await requireAdmin(supabase)).toBe(admin);
+  });
+
+  it("lanza error cuando el usuario es employee", async () => {
+    const supabase = makeSupabase(makeUser({ role: "employee" }));
+    await expect(requireAdmin(supabase)).rejects.toThrow("No autorizado");
+  });
+
+  it("lanza error cuando no hay usuario autenticado", async () => {
+    const supabase = makeSupabase(null);
+    await expect(requireAdmin(supabase)).rejects.toThrow("No autorizado");
   });
 });
