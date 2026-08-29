@@ -19,6 +19,7 @@ import {
   CurrencyDollarIcon,
   LifebuoyIcon,
   ChatBubbleLeftRightIcon,
+  QuestionMarkCircleIcon,
 } from "@heroicons/react/24/outline";
 import { Button } from "@/components/ui/Button";
 const navLinks = [
@@ -33,6 +34,7 @@ const navLinks = [
   { href: "/collections", label: "Colecciones", icon: ArchiveBoxIcon },
   { href: "/attributes", label: "Atributos", icon: TagIcon },
   { href: "/catalog/print", label: "Catálogo PDF", icon: PrinterIcon },
+  { href: "/help", label: "Ayuda", icon: QuestionMarkCircleIcon },
   { href: "?support=true", label: "Soporte", icon: LifebuoyIcon },
 ];
 
