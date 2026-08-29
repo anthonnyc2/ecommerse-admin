@@ -10,6 +10,16 @@ type HelpSection = {
   body: React.ReactNode;
 };
 
+const deliveryZones = [
+  { zone: "Santa Cruz (ciudad)", carrier: "Yango", payment: "Efectivo, QR o transferencia" },
+  { zone: "Santa Cruz (provincias)", carrier: "Flota / bus", payment: "Solo QR o transferencia" },
+  {
+    zone: "Otros departamentos de Bolivia",
+    carrier: "Flota nacional (ej. Trans-Copacabana)",
+    payment: "Solo QR o transferencia",
+  },
+];
+
 const sections: HelpSection[] = [
   {
     id: "reglas-del-negocio",
@@ -20,7 +30,19 @@ const sections: HelpSection[] = [
           <h3 className="font-black text-sm uppercase tracking-[0.1em] text-foreground mb-2">
             Zonas de entrega y métodos de pago
           </h3>
-          <div className="overflow-x-auto rounded-xl border border-card-border">
+
+          {/* Mobile: stacked cards — a 3-column table is too cramped under 640px */}
+          <div className="sm:hidden space-y-2">
+            {deliveryZones.map((row) => (
+              <div key={row.zone} className="rounded-xl border border-card-border p-3 text-sm">
+                <p className="font-black text-foreground">{row.zone}</p>
+                <p className="text-muted mt-1">{row.carrier}</p>
+                <p className="text-muted">{row.payment}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto rounded-xl border border-card-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-neutral-50 dark:bg-neutral-900 text-left">
@@ -32,21 +54,13 @@ const sections: HelpSection[] = [
                 </tr>
               </thead>
               <tbody className="divide-y divide-card-border/60">
-                <tr>
-                  <td className="px-4 py-2">Santa Cruz (ciudad)</td>
-                  <td className="px-4 py-2">Yango</td>
-                  <td className="px-4 py-2">Efectivo, QR o transferencia</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2">Santa Cruz (provincias)</td>
-                  <td className="px-4 py-2">Flota / bus</td>
-                  <td className="px-4 py-2">Solo QR o transferencia</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2">Otros departamentos de Bolivia</td>
-                  <td className="px-4 py-2">Flota nacional (ej. Trans-Copacabana)</td>
-                  <td className="px-4 py-2">Solo QR o transferencia</td>
-                </tr>
+                {deliveryZones.map((row) => (
+                  <tr key={row.zone}>
+                    <td className="px-4 py-2">{row.zone}</td>
+                    <td className="px-4 py-2">{row.carrier}</td>
+                    <td className="px-4 py-2">{row.payment}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
