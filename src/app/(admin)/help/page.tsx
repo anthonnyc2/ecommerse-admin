@@ -8,6 +8,7 @@ type HelpSection = {
   id: string;
   title: string;
   body: React.ReactNode;
+  highlight?: boolean;
 };
 
 const deliveryZones = [
@@ -24,6 +25,7 @@ const sections: HelpSection[] = [
   {
     id: "reglas-del-negocio",
     title: "Reglas del negocio",
+    highlight: true,
     body: (
       <div className="space-y-4">
         <div>
@@ -224,8 +226,15 @@ export default function HelpPage() {
         <section
           key={section.id}
           id={section.id}
-          className="rounded-xl border border-card-border bg-card p-6 scroll-mt-20"
+          className={`rounded-xl bg-card p-6 scroll-mt-20 ${
+            section.highlight ? "border-2 border-foreground" : "border border-card-border"
+          }`}
         >
+          {section.highlight && (
+            <p className="font-black text-xs uppercase tracking-[0.15em] text-muted mb-2">
+              Política del negocio
+            </p>
+          )}
           <h2 className="font-black text-lg text-foreground mb-3">{section.title}</h2>
           {section.body}
         </section>
