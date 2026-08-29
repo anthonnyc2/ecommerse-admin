@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState, useEffect, Fragment, Suspense } from "react";
+import { useState, useActionState, useEffect, useCallback, Fragment, Suspense } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import {
   XMarkIcon,
@@ -10,7 +10,7 @@ import {
   LightBulbIcon,
 } from "@heroicons/react/24/outline";
 import { createTicketAction } from "@/app/(admin)/tickets/actions";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { TextArea } from "../ui/TextArea";
@@ -21,6 +21,7 @@ function FeedbackButtonContent() {
   const [isDismissed, setIsDismissed] = useState(true); // Default to true to avoid flash on SSR
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const router = useRouter();
 
   const [state, formAction, pending] = useActionState(createTicketAction, { success: false } as {
     success: boolean;
@@ -41,6 +42,17 @@ function FeedbackButtonContent() {
     }
   }, [searchParams, isDismissed]);
 
+  const handleClose = useCallback(() => {
+    setIsOpen(false);
+
+    if (searchParams.get("support") === "true") {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("support");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    }
+  }, [pathname, router, searchParams]);
+
   const handleDismiss = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -51,12 +63,12 @@ function FeedbackButtonContent() {
   useEffect(() => {
     if (state?.success) {
       const timer = setTimeout(() => {
-        setIsOpen(false);
+        handleClose();
         alert("¡Recibido! Tu reporte se ha enviado a Notion.");
       }, 100);
       return () => clearTimeout(timer);
     }
-  }, [state]);
+  }, [state, handleClose]);
 
   return (
     <>
@@ -101,7 +113,7 @@ function FeedbackButtonContent() {
 
       {/* Modal */}
       <Transition show={isOpen} as={Fragment}>
-        <Dialog as="div" className="relative z-[100]" onClose={() => !pending && setIsOpen(false)}>
+        <Dialog as="div" className="relative z-[100]" onClose={() => !pending && handleClose()}>
           <TransitionChild
             as={Fragment}
             enter="ease-out duration-300"
@@ -139,7 +151,8 @@ function FeedbackButtonContent() {
                       variant="ghost"
                       size="icon"
                       disabled={pending}
-                      onClick={() => setIsOpen(false)}
+                      onClick={handleClose}
+                      aria-label="Cerrar"
                       className="rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-900 h-10 w-10 p-0"
                     >
                       <XMarkIcon className="h-6 w-6" />

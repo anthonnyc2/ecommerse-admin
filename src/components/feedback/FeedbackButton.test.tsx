@@ -34,10 +34,19 @@ vi.mock("react", async (importOriginal) => {
 });
 
 // Mock de navigation
+const { mockRouterReplace, mockSearchParamsGet } = vi.hoisted(() => ({
+  mockRouterReplace: vi.fn(),
+  mockSearchParamsGet: vi.fn().mockReturnValue(null),
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: vi.fn().mockReturnValue("/test-path"),
-  useSearchParams: vi.fn().mockReturnValue({
-    get: vi.fn().mockReturnValue(null),
+  useSearchParams: vi.fn().mockImplementation(() => ({
+    get: mockSearchParamsGet,
+    toString: vi.fn().mockReturnValue(""),
+  })),
+  useRouter: vi.fn().mockReturnValue({
+    replace: mockRouterReplace,
   }),
 }));
 
@@ -49,6 +58,7 @@ vi.mock("@/app/(admin)/tickets/actions", () => ({
 describe("FeedbackButton Component", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSearchParamsGet.mockReturnValue(null);
     Storage.prototype.getItem = vi.fn().mockReturnValue(null);
     Storage.prototype.setItem = vi.fn();
   });
@@ -95,5 +105,18 @@ describe("FeedbackButton Component", () => {
     const featureRadio = screen.getByDisplayValue("FEATURE") as HTMLInputElement;
     expect(featureRadio.checked).toBe(true);
     expect(bugRadio.checked).toBe(false);
+  });
+
+  it("debe abrir el modal via ?support=true y limpiar el query param al cerrarlo", async () => {
+    mockSearchParamsGet.mockImplementation((key: string) => (key === "support" ? "true" : null));
+
+    render(<FeedbackButton />);
+
+    expect(await screen.findByText(/Soporte Técnico/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Cerrar/i }));
+
+    expect(mockRouterReplace).toHaveBeenCalledWith("/test-path", { scroll: false });
+    expect(screen.queryByText(/Soporte Técnico/i)).not.toBeInTheDocument();
   });
 });
