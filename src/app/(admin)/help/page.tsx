@@ -184,8 +184,8 @@ export default function HelpPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black tracking-tight text-foreground">Ayuda</h1>
-        <p className="text-muted text-sm mt-1">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Ayuda</h1>
+        <p className="text-muted mt-1">
           Guía básica de cómo funciona el panel y las reglas del negocio.
         </p>
       </div>
